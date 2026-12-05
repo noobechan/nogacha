@@ -1,43 +1,14 @@
 <!doctype html>
-<html lang="ko">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="냥코대전쟁 무과금 공략 기록: 스테이지·유닛·맵 4개 국어(JDB) 검색, 플레이어 순위, 검토 목록">
-  <title>무과금 공략 기록</title>
-  <link rel="stylesheet" href="style-upgrade.css?v=0.8">
-</head>
-<body>
-<div class="wrap">
-  <header class="top"><div class="brand" id="brand">무과금 공략 기록</div>
-    <div class="controls">
-      <button id="kr" onclick="setLang('kr')">KR</button>
-      <button id="jp" onclick="setLang('jp')">JP</button>
-      <button id="en" onclick="setLang('en')">EN</button>
-    </div>
-  </header>
-  <main id="app"></main>
-  <footer class="footer">Data: <a href="https://docs.google.com/spreadsheets/d/12bhVk1tfC9N-U2eU9xie-XoW2gw85acQAukR-W2k3KY/edit" target="_blank" rel="noopener noreferrer">무과금 원본 시트</a> · <span id="sync"></span></footer>
-</div>
-<script src="config.js"></script>
-<script>
-// The legacy app initializes KR/JP/EN before the fourth language is installed.
-// Preserve Traditional Chinese across reloads without breaking its first render.
-try {
-  if (localStorage.getItem('lang') === 'tw') {
-    window.__restoreNogachaTraditionalChinese = true;
-    localStorage.setItem('lang', 'kr');
-  }
-} catch (_) {}
-</script>
-<script src="app.js?v=0.8"></script>
-<script src="manual-review.js?v=20261205"></script>
-<script src="site-upgrade.js?v=0.8"></script>
-<script>
-if (window.__restoreNogachaTraditionalChinese) {
-  try { setLang('tw'); } catch (error) { console.warn('Language restore failed', error); }
-}
-</script>
-<script src="jdb-translate.js?v=0.8"></script>
-</body>
-</html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="냥코대전쟁 무과금 공략 기록과 스테이지·유닛·플레이어 순위">
+<title>무과금 공략 기록</title>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=M+PLUS+Rounded+1c:wght@400;700&display=swap">
+<link rel="stylesheet" href="style-upgrade.css?v=0.9">
+</head><body><div class="wrap">
+<header class="top"><a id="brand" class="brand" href="#/">무과금 공략 기록</a>
+<div class="controls"><button id="kr" lang="ko">KR</button><button id="jp" lang="ja">JP</button>
+<div class="theme"><button id="light" aria-label="라이트 모드">☀︎</button><button id="dark" aria-label="다크 모드">☾</button></div></div></header>
+<nav class="site-nav" id="nav"></nav><main id="app"></main>
+<footer class="footer"><a id="source" href="https://docs.google.com/spreadsheets/d/12bhVk1tfC9N-U2eU9xie-XoW2gw85acQAukR-W2k3KY/edit" target="_blank" rel="noopener"></a> · <span id="sync"></span> · <a href="https://github.com/JarJarBlink/JDB">JDB</a></footer>
+</div><script src="config.js"></script><script src="manual-review.js"></script><script src="site-upgrade.js?v=0.9"></script><script src="app.js?v=0.9"></script><script src="jdb-translate.js?v=0.9"></script></body></html>

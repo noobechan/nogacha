@@ -1,80 +1,169 @@
-
-const SOURCE="https://docs.google.com/spreadsheets/d/12bhVk1tfC9N-U2eU9xie-XoW2gw85acQAukR-W2k3KY/edit";
-const categories=["旧レ","真レ","零レ","塔","降臨","強襲","超獣","開眼","コラボ","他"];
-const names={kr:{"旧レ":"레전드 스토리","真レ":"신 레전드 스토리","零レ":"레전드 스토리 제로","塔":"탑 스테이지","降臨":"강림 스테이지","強襲":"강습 스테이지","超獣":"초수 스테이지","開眼":"각성·광란 스테이지","コラボ":"콜라보 스테이지","他":"기타"},jp:{"旧レ":"旧レジェンド","真レ":"真レジェンド","零レ":"零レジェンド","塔":"塔","降臨":"降臨","強襲":"強襲","超獣":"超獣","開眼":"開眼","コラボ":"コラボ","他":"その他"},en:{"旧レ":"Stories of Legend","真レ":"Uncanny Legends","零レ":"Zero Legends","塔":"Towers","降臨":"Advent","強襲":"Barons","超獣":"Behemoth","開眼":"Awakening","コラボ":"Collaborations","他":"Other"}};
-const labels={kr:{title:"무과금 공략 기록",sub:"스테이지·덱·유닛·플레이어 기록 탐색",search:"스테이지 검색 (한국어·일본어·영어)",rules:"기록 규칙",rule:"치트 및 BCU 공략은 포함되지 않습니다. 기록은 원본 시트에 현재 등록된 내용만 표시합니다.",cats:"스테이지 분류",deck:"스테이지별 덱 수 순위",units:"가장 많이 쓰인 유닛",players:"플레이어",stage:"스테이지",count:"덱 수",date:"기록일",link:"게시물 보기",none:"기록 없음",back:"← 메인으로",unit:"유닛",uses:"사용 횟수",all:"전체",forms:"형태별",combined:"진화 통합 (매핑 필요)",player:"플레이어",record:"기록",searchResult:"검색 결과",notice:"실제 데이터 연결 전입니다. config.js에 Apps Script 주소를 설정하세요.",loading:"시트 데이터 불러오는 중…",error:"데이터를 불러오지 못했습니다. 배포 설정을 확인하세요.",details:"상세 기록",source:"시트 원본 보기",unknown:"정보 없음"},jp:{title:"無課金攻略記録",sub:"ステージ・編成・キャラ・プレイヤーの記録",search:"ステージ検索",rules:"掲載ルール",rule:"チート・BCUの攻略は対象外。現在のシートにある記録のみ掲載します。",cats:"ステージ分類",deck:"ステージ別枠数ランキング",units:"使用キャラランキング",players:"プレイヤー",stage:"ステージ",count:"枠数",date:"記録日",link:"投稿を見る",none:"記録なし",back:"← トップへ",unit:"キャラ",uses:"使用回数",all:"すべて",forms:"形態別",combined:"進化統合（対応表が必要）",player:"プレイヤー",record:"記録",searchResult:"検索結果",notice:"データ未接続。config.jsにApps Script URLを設定してください。",loading:"データを読み込み中…",error:"データの読み込みに失敗しました。",details:"記録詳細",source:"元のシート",unknown:"不明"},en:{title:"No-Gacha Records",sub:"Stages, lineups, units and players",search:"Search stages in Korean, Japanese or English",rules:"Rules",rule:"Cheats and BCU runs are excluded. Only records currently listed in the source sheet are shown.",cats:"Stage categories",deck:"Stage slot ranking",units:"Most-used units",players:"Players",stage:"Stage",count:"Slots",date:"Record date",link:"View post",none:"No records",back:"← Home",unit:"Unit",uses:"Appearances",all:"All",forms:"By form",combined:"Combined evolutions (mapping required)",player:"Player",record:"Record",searchResult:"Search results",notice:"Live data not connected. Add the Apps Script URL in config.js.",loading:"Loading sheet records…",error:"Unable to load data. Check deployment settings.",details:"Record details",source:"Source sheet",unknown:"Unknown"}};
-let lang=localStorage.getItem("lang")||"kr",records=[],ready=false,error="",updated="",searchTerm="",unitMode="forms";
-let favorites=new Set(JSON.parse(localStorage.getItem("nyankoFavorites")||"[]"));
-function toggleFavorite(key){if(favorites.has(key))favorites.delete(key);else favorites.add(key);localStorage.setItem("nyankoFavorites",JSON.stringify([...favorites]));render()}
-function favButton(key){return `<button onclick="toggleFavorite(${JSON.stringify(key).replace(/"/g,"&quot;")})">${favorites.has(key)?"★":"☆"}</button>`}
-const $=id=>document.getElementById(id),t=k=>labels[lang][k]||k,esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const stageName=r=>r.names?.[lang]||r.stage||"",displayStage=r=>stageName(r)+(r.crown?" ★"+r.crown:"");
-const validRecords=()=>records.filter(r=>!(r.slots===11&&r.url==="未出"));
-const getStages=()=>{const m=new Map();for(const r of records){let key=r.category+"|"+r.map+"|"+r.stage+"|"+r.crown;if(!m.has(key))m.set(key,{...r,key});}return [...m.values()]};
-const link=(u,label)=>/^https?:\/\//.test(u||"")?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:`<span class="muted">${esc(t("unknown"))}</span>`;
-const btn=(s,action)=>`<button onclick="${esc(action)}">${esc(s)}</button>`;
-function setLang(x){lang=x;localStorage.setItem("lang",x);render()}
-function navigate(view="",key=""){location.hash="#/"+encodeURIComponent(view)+"/"+encodeURIComponent(key);render()}
-function parseRoute(){const x=location.hash.slice(2).split("/");return [decodeURIComponent(x[0]||""),decodeURIComponent(x[1]||"")]}
-function stageRows(cat){return getStages().filter(r=>!cat||r.category===cat)}
-function findRecord(key){return getStages().find(r=>r.key===key)}
-function render(){document.documentElement.lang=lang==="kr"?"ko":lang==="jp"?"ja":"en";$("brand").textContent=t("title");for(let l of ["kr","jp","en"])$(l).classList.toggle("active",l===lang);$("sync").textContent=updated;const [view,key]=parseRoute();$("app").innerHTML=!ready?`<section class="notice">${esc(error|| (window.SITE_CONFIG.endpoint?t("loading"):t("notice")))}</section>`:view==="stage"?stagePage(key):view==="category"?categoryPage(key):view==="decks"?rankPage():view==="units"?unitPage():view==="unit"?unitDetail(key):view==="players"?playerPage():view==="player"?playerDetail(key):home();if(ready&&!view)bindSearch();}
-function home(){let stages=getStages(),counts=unitCounts();return `<div class="hero"><h1>${t("title")}</h1><p class="muted">${t("sub")}</p><input id="search" class="search" type="text" placeholder="${esc(t("search"))}" value="${esc(searchTerm)}" autocomplete="off"><div id="suggestions" class="suggestions"></div></div><section><h2 class="section-title">${t("rules")}</h2><div class="notice">${t("rule")} ${link(SOURCE,t("source"))}</div></section><section><h2 class="section-title">${lang==="kr"?"즐겨찾는 스테이지":lang==="jp"?"お気に入りステージ":lang==="tw"?"收藏關卡":"Favorite stages"}</h2><div class="links">${getStages().filter(r=>favorites.has(r.key)).slice(0,30).map(r=>btn(displayStage(r),`navigate('stage',${JSON.stringify(r.key)})`)).join("")||`<span class="muted">${t("none")}</span>`}</div></section><section><h2 class="section-title">${t("cats")}</h2><div class="grid">${categories.map(c=>`<button class="card" onclick="navigate('category','${c}')">${esc(names[lang][c])}<div class="muted small">${stageRows(c).length}</div></button>`).join("")}</div></section><section class="grid"><div class="card"><h3>${t("deck")}</h3><div class="stat">${validRecords().length}</div>${btn(t("deck"),"navigate('decks')")}</div><div class="card"><h3>${t("units")}</h3><div class="stat">${counts.length}</div>${btn(t("units"),"navigate('units')")}</div><div class="card"><h3>${t("players")}</h3><div class="stat">${new Set(records.map(r=>r.player).filter(Boolean)).size}</div>${btn(t("players"),"navigate('players')")}</div></section>`}
-function bindSearch(){const el=$("search");if(!el)return;el.addEventListener("input",()=>{searchTerm=el.value;const q=searchTerm.trim().toLowerCase();$("suggestions").innerHTML=q?getStages().filter(r=>[r.stage,r.map,...Object.values(r.names||{})].some(x=>String(x||"").toLowerCase().includes(q))).slice(0,15).map(r=>`<button onclick="navigate('stage',${JSON.stringify(r.key).replace(/"/g,"&quot;")})">${esc(displayStage(r))} <span class="muted">· ${esc(names[lang][r.category])}</span></button>`).join(""):` `});if(searchTerm)el.dispatchEvent(new Event("input"))}
-function table(headers,rows){return `<div class="tablebox"><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")||`<tr><td colspan="${headers.length}" class="empty">${t("none")}</td></tr>`}</tbody></table></div>`}
-function rowStage(r){return `<tr><td><a class="link" onclick="navigate('stage',${JSON.stringify(r.key).replace(/"/g,"&quot;")})">${esc(displayStage(r))}</a></td><td>${r.slots===11&&r.url==="未出"?"—":esc(r.slots)}</td><td>${esc(r.player||"—")}</td></tr>`}
-function categoryPage(c){return `${btn(t("back"),"navigate()")}<h1>${esc(names[lang][c]||c)}</h1>${table([t("stage"),t("count"),t("player")],stageRows(c).map(rowStage))}`}
-function stagePage(key){let s=findRecord(key);if(!s)return `${btn(t("back"),"navigate()")}<p>${t("none")}</p>`;let rs=records.filter(r=>r.category+"|"+r.map+"|"+r.stage+"|"+r.crown===key&&!(r.slots===11&&r.url==="未出"));return `${btn(t("back"),"navigate()")}<h1>${esc(displayStage(s))} ${favButton(key)}</h1><p class="muted">${esc(names[lang][s.category])} / ${esc(s.map)}</p><section class="card"><h3>${t("details")}</h3>${table([t("count"),t("unit"),t("player"),t("date"),t("link")],rs.map(r=>`<tr><td>${esc(r.slots)}</td><td>${esc(r.units.join(", ")||"—")}</td><td><a class="link" onclick="navigate('player',${JSON.stringify(r.player).replace(/"/g,"&quot;")})">${esc(r.player||"—")}</a></td><td>${esc(r.date||"—")}</td><td>${link(r.url,t("link"))}</td></tr>`))}</section>`}
-function rankPage(){let rows=getStages().filter(r=>!(r.slots===11&&r.url==="未出")).sort((a,b)=>(Number(b.slots)||0)-(Number(a.slots)||0));return `${btn(t("back"),"navigate()")}<h1>${t("deck")}</h1>${table([t("stage"),t("count"),t("player")],rows.map(rowStage))}`}
-function unitCounts(){let m=new Map();for(const r of validRecords())for(const u of new Set(r.units.filter(x=>x&&!/^(推定|不明|Not Found)$/i.test(x)))){let k=unitMode==="combined"?(window.UNIT_EVOLUTIONS?.[u]||u):u;m.set(k,(m.get(k)||0)+1)}return [...m].sort((a,b)=>b[1]-a[1])}
-function unitPage(){let arr=unitCounts();return `${btn(t("back"),"navigate()")}<h1>${t("units")}</h1><div class="tabs">${btn(t("forms"),"unitMode='forms';render()")}${btn(t("combined"),"unitMode='combined';render()")}</div>${unitMode==="combined"&&!window.UNIT_EVOLUTIONS?`<div class="notice">${esc(t("combined"))}</div>`:""}${table(["# ",t("unit"),t("uses")],arr.map(([u,n],i)=>`<tr><td>${i+1}</td><td><a class="link" onclick="navigate('unit',${JSON.stringify(u).replace(/"/g,"&quot;")})">${esc(u)}</a></td><td>${n}</td></tr>`))}`}
-function unitDetail(u){const matched=validRecords().filter(r=>r.units.includes(u));const unique=new Map();for(const r of matched){const key=r.category+"|"+r.map+"|"+r.stage+"|"+r.crown;if(!unique.has(key))unique.set(key,{...r,key})}return `${btn(t("back"),"navigate('units')")}<h1>${esc(u)}</h1><p class="muted">${t("uses")}: ${matched.length} · ${t("stage")}: ${unique.size}</p>${table([t("stage"),t("count"),t("player")],[...unique.values()].map(rowStage))}`}
-
-// 원본 Nogachasheet/index.html의 동일인 병합, 제외 및 동점 순위 규칙을 반영.
-const PLAYER_ALIASES={"brack rabbit":"black rabbit","black rabbit":"black rabbit","被神眷顾的小初":"被神眷顧的小初"};
-const PLAYER_DISPLAY={"black rabbit":"Black Rabbit","sour":"기플","hmmm":"Hmmm"};
-const KOREAN_PLAYERS=new Set(["퓨츄","싱싱한뉴비","black rabbit","ノノ","sour","푸하하","hmmm","윾띵","프츠","light","인사","포적"]);
-function playerKey(raw){
- const value=String(raw??"").trim();
- if(!value)return "";
- if(/^noname(?:\b|[\d._-])/i.test(value)||/^deleted\d*$/i.test(value)||value==="不明")return "__unknown__";
- const key=value.toLocaleLowerCase("en-US");
- return PLAYER_ALIASES[key]||PLAYER_ALIASES[value]||key;
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const href=(view='',key='',star='')=>'#/'+[view,key,star].map(encodeURIComponent).join('/').replace(/\/+$/,'');
+const anchor=(view,key,label,cls='link')=>`<a class="${cls}" href="${esc(href(view,key))}">${esc(label)}</a>`;
+let lang=localStorage.getItem('lang')==='jp'?'jp':'kr';
+let updated='',loaded=false,loadError=false,region='all';
+const tr=(kr,jp)=>lang==='kr'?kr:jp;
+function navItems(){return [
+  ['',tr('홈','ホーム')],['decks',tr('스테이지 랭킹','ステージランキング')],
+  ['units',tr('유닛 순위','キャラランキング')],['players',tr('플레이어 순위','プレイヤーランキング')],
+  ['translations',tr('번역 현황','翻訳状況')]];}
+const title=v=>navItems().find(([key])=>key===v)?.[1]||'';
+const none=()=>tr('기록 없음','記録なし');
+const stageText=()=>tr('스테이지','ステージ');
+const playerText=()=>tr('플레이어','プレイヤー');
+const unitText=()=>tr('유닛','キャラ');
+const countText=()=>tr('덱 수','枠数');
+const dateText=()=>tr('등록일','登録日');
+const heading=s=>`<h1>${esc(s)}</h1>`;
+const table=(heads,rows)=>`<div class="tablebox"><table><thead><tr>${heads.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${heads.length}">${none()}</td></tr>`}</tbody></table></div>`;
+const row=(...cells)=>'<tr>'+cells.map(c=>`<td>${c}</td>`).join('')+'</tr>';
+const list=items=>`<div class="directory">${items.join('')||none()}</div>`;
+const stageLink=r=>anchor('stage',stageKey(r),stageLabel(r));
+const catLabel=c=>names[lang][c]||c;
+const back=(v,k,s)=>anchor(v,k,'‹ '+s,'back');
+const queryLabel=k=>({stage:tr('스테이지 검색','ステージ検索'),unit:tr('유닛 검색','キャラ検索'),player:tr('플레이어 검색','プレイヤー検索')})[k];
+const queryBox=k=>`<label class="query"><span>${esc(queryLabel(k))}</span><input type="search" data-query="${k}" aria-label="${esc(queryLabel(k))}" placeholder="${esc(queryLabel(k))}" autocomplete="off"></label><div class="suggestions" id="results-${k}"></div>`;
+const normalize=s=>String(s||'').normalize('NFKC').toLowerCase().trim();
+function search(input){
+  const kind=input.dataset.query, q=normalize(input.value), box=$('results-'+kind);
+  if(!q){box.innerHTML='';return;}
+  const matches=(...fields)=>fields.some(s=>normalize(s).includes(q));
+  let options=[];
+  if(kind==='stage') for(const [id,{row:r}] of stages){
+    if(matches(r.stage,r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)))
+      options.push(anchor('stage',id,stageLabel(r)+' · '+mapLabel(r)));
+  } else if(kind==='unit') for(const u of units.keys()){
+    if(matches(u,translated('units',u))) options.push(anchor('unit',u,unitLabel(u)));
+  } else for(const p of players){
+    if(matches(p.name,p.key,...p.raws)) options.push(anchor('player',p.key,p.name));
+  }
+  box.innerHTML=options.slice(0,40).join('')||`<span>${tr('검색 결과 없음','検索結果なし')}</span>`;
 }
-function playerRanking(){
- const m=new Map();let unknown=0;
- // 원본 순위 사이트와 동일하게 시트 플레이어명 열의 비어 있지 않은 셀을 기준으로 계산.
- for(const r of records){
-  const key=playerKey(r.player);
-  if(key==="__unknown__"){unknown++;continue}
-  if(!key)continue;
-  if(!m.has(key))m.set(key,{key,name:PLAYER_DISPLAY[key]||r.player,count:0,cats:{},raws:new Set(),posts:[]});
-  const p=m.get(key);p.count++;p.cats[r.category]=(p.cats[r.category]||0)+1;p.raws.add(r.player);p.posts.push(r);
- }
- const result=[...m.values()].sort((a,b)=>b.count-a.count||(Number(KOREAN_PLAYERS.has(b.key))-Number(KOREAN_PLAYERS.has(a.key)))||a.name.localeCompare(b.name));
- let lastCount=null,rank=0;
- result.forEach((p,i)=>{if(p.count!==lastCount){rank=i+1;lastCount=p.count}p.rank=rank});
- return {result,unknown};
+let favorites;
+try{favorites=new Set(JSON.parse(localStorage.getItem('nyankoFavorites')||'[]').map(s=>s.split('|').length===4?s.slice(0,s.lastIndexOf('|')):s));}catch{favorites=new Set();}
+function home(){
+  const favs=[...favorites].filter(k=>stages.has(k)).map(k=>stageLink(stages.get(k).row));
+  return `<div class="hero">${heading(tr('무과금 공략 기록','無課金攻略記録'))}${['stage','unit','player'].map(queryBox).join('')}</div>
+  <section><h2>${tr('기록 규칙','記録ルール')}</h2><div class="notice">${tr('치트 및 BCU 공략은 제외하며, 원본 시트에 등록된 기록을 표시합니다.','チート・BCU攻略を除き、元シートに掲載された記録を表示します。')}</div></section>
+  <section><h2>${tr('즐겨찾는 스테이지','お気に入りステージ')}</h2><div class="links">${favs.join('')||none()}</div></section>
+  <section><h2>${tr('스테이지 분류','ステージ分類')}</h2><div class="grid">${categories.map(c=>anchor('category',c,catLabel(c),'card')).join('')}</div></section>`;
+}
+function categoryPage(c){
+  return back('','',title(''))+heading(catLabel(c))+list([...maps].filter(([,ids])=>stages.get(ids[0]).row.category===c)
+    .map(([key,ids])=>anchor('map',key,mapLabel(stages.get(ids[0]).row),'entry')));
+}
+function mapPage(key){
+  const ids=maps.get(key)||[];if(!ids.length)return none();
+  const r=stages.get(ids[0]).row;
+  return back('category',r.category,catLabel(r.category))+heading(mapLabel(r))+list(ids.map(id=>anchor('stage',id,stageLabel(stages.get(id).row),'entry')));
+}
+function stagePage(key,requested){
+  if(!stages.has(key) && key.split('|').length===4){requested=key.split('|').pop();key=key.slice(0,key.lastIndexOf('|'));}
+  const g=stages.get(key);if(!g)return none();
+  const r=g.row,stars=[...g.crowns.keys()].sort((a,b)=>a-b);
+  const selected=g.crowns.has(Number(requested))?Number(requested):stars[0];
+  const starTabs=stars.length===1&&stars[0]===1?'':`<div class="tabs stars">${stars.map(n=>`<a href="${esc(href('stage',key,n))}" aria-current="${selected===n?'true':'false'}">★${n}</a>`).join('')}</div>`;
+  const rows=g.crowns.get(selected).map(record=>{
+    const p=playerKey(record.player);
+    const name=p&&p!=='__unknown__'?anchor('player',p,valueLabel(record.player)):esc(valueLabel(record.player));
+    const url=/^https?:\/\//i.test(record.url)?`<a href="${esc(record.url)}" target="_blank" rel="noopener">${tr('게시물','投稿')}</a>`:'—';
+    return row(esc(record.slots),record.units.map(u=>isUnit(u)?anchor('unit',u,unitLabel(u)):esc(unitLabel(u))).join(', '),name,esc(valueLabel(record.date)),url);
+  });
+  return back('map',mapKey(r),mapLabel(r))+`<div class="stage-heading">${heading(stageLabel(r))}<button id="favorite" data-key="${esc(key)}" aria-pressed="${favorites.has(key)}" aria-label="${tr('즐겨찾기','お気に入り')}">${favorites.has(key)?'♥':'♡'}</button></div>`+
+    starTabs+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],rows);
+}
+function rankPage(){
+  return heading(title('decks'))+table(['#',stageText(),countText(),dateText()],stageRanking().map(({g,rank})=>
+    row(rank,stageLink(g.row),esc(g.best.slots),esc(valueLabel(g.best.date)))));
+}
+function unitPage(){
+  const sorted=[...units].sort(([a,x],[b,y])=>y.count-x.count||a.localeCompare(b,'ja'));
+  let last=0,rank=0;
+  return heading(title('units'))+queryBox('unit')+table(['#',unitText(),tr('사용 횟수','使用回数')],sorted.map(([u,e],i)=>{
+    if(last!==e.count){last=e.count;rank=i+1;}return row(rank,anchor('unit',u,unitLabel(u)),e.count);
+  }));
+}
+function unitDetail(u){
+  const info=units.get(u);if(!info)return none();
+  return back('units','',title('units'))+heading(unitLabel(u))+
+    `<p>${tr('사용 기록','使用記録')} ${info.count} · ${stageText()} ${info.stages.size}</p>`+
+    table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row(anchor('map',mapKey(r),mapLabel(r)),stageLink(r));}));
 }
 function playerPage(){
- const {result,unknown}=playerRanking();
- const notice=lang==="kr"?"기존 Nogachasheet 순위 규칙 적용 · 동일 수록 건수는 공동 순위":lang==="jp"?"既存サイトと同じ集計規則 · 同数は同順位":"Same counting rules as Nogachasheet · equal counts share a rank";
- return `${btn(t("back"),"navigate()")}<h1>${t("players")}</h1><p class="muted small">${esc(notice)} · ${lang==="kr"?"제외된 불명 기록":lang==="jp"?"不明の記録":"Unknown records"}: ${unknown}</p>`+
- table(["#",t("player"),t("record")],result.map(p=>`<tr><td>${p.rank}</td><td><a class="link" onclick="navigate('player',${JSON.stringify(p.key).replace(/"/g,"&quot;")})">${esc(p.name)}</a>${KOREAN_PLAYERS.has(p.key)?' <span class="pill small">KR</span>':''}<div class="muted small">${Object.entries(p.cats).sort((a,b)=>b[1]-a[1]).map(([c,n])=>esc(names[lang][c]||c)+" "+n).join(" · ")}</div></td><td>${p.count}</td></tr>`));
+  const subset=region==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;
+  let last=0,rank=0;
+  const tabs=`<div class="tabs">${[['all',tr('전체','すべて')],['kr',tr('한국 플레이어','韓国プレイヤー')]].map(([k,label])=>`<button data-region="${k}" aria-pressed="${k===region}">${label}</button>`).join('')}</div>`;
+  return heading(title('players'))+queryBox('player')+tabs+table(['#',playerText(),tr('기록 수','記録数')],subset.map((p,i)=>{
+    if(last!==p.count){last=p.count;rank=i+1;}return row(rank,anchor('player',p.key,valueLabel(p.name)),p.count);
+  }));
 }
 function playerDetail(key){
- const p=playerRanking().result.find(x=>x.key===key);
- if(!p)return `${btn(t("back"),"navigate('players')")}<p>${t("none")}</p>`;
- const rows=[...p.posts].sort((a,b)=>parsePlayerDate(b.date)-parsePlayerDate(a.date));
- return `${btn(t("back"),"navigate('players')")}<h1>${esc(p.name)}</h1><p class="muted">${lang==="kr"?"전체 순위":lang==="jp"?"総合順位":"Overall rank"} #${p.rank} · ${p.count} ${t("record")}</p>`+
- table([t("stage"),t("count"),t("date"),t("link")],rows.map(r=>`<tr><td><a class="link" onclick="navigate('stage',${JSON.stringify(r.category+"|"+r.map+"|"+r.stage+"|"+r.crown).replace(/"/g,"&quot;")})">${esc(displayStage(r))}</a></td><td>${esc(r.slots)}</td><td>${esc(r.date||"—")}</td><td>${link(r.url,t("link"))}</td></tr>`));
+  const p=players.find(x=>x.key===key);if(!p)return none();
+  const posts=[...p.posts].sort((a,b)=>(Number.isFinite(dateValue(b))?dateValue(b):0)-(Number.isFinite(dateValue(a))?dateValue(a):0));
+  return back('players','',title('players'))+heading(valueLabel(p.name))+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p>`+
+    table([stageText(),countText(),dateText(),tr('링크','リンク')],posts.map(r=>row(stageLink(r),esc(r.slots),esc(valueLabel(r.date)),/^https?:\/\//.test(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${tr('게시물','投稿')}</a>`:'—')));
 }
-function parsePlayerDate(s){const m=String(s||"").match(/^(\d{2})\/(\d{1,2})\/(\d{1,2})$/);return m?new Date(2000+Number(m[1]),Number(m[2])-1,Number(m[3])).getTime():0}
-window.receiveSheetData=function(payload){if(!payload||!Array.isArray(payload.records)){error=t("error");render();return}records=payload.records.filter(r=>r&&typeof r==="object"&&r.category&&r.stage&&Array.isArray(r.units));updated=payload.updated?`${lang==="kr"?"데이터 기준":lang==="jp"?"データ更新":"Data updated"}: ${payload.updated.slice(0,10)}`:"";ready=true;render()};
+function translationPage(){
+  const groups=[
+    [tr('맵','マップ'),'maps',[...new Set(records.map(r=>r.map))].map(k=>[k,translated('maps',k),k])],
+    [stageText(),'stages',[...stages].map(([k,g])=>[k,g.row.names?.kr||translated('stages',k),g.row.stage])],
+    [unitText(),'units',[...units.keys()].map(k=>[k,translated('units',k),k])]];
+  const gaps=groups.flatMap(([label,kind,items])=>items.filter(([k,v])=>!v&&!manual.excluded[kind].includes(k)).map(([, ,name])=>[label,name]));
+  return heading(title('translations'))+table([tr('분류','分類'),tr('한국어 번역','韓国語訳')],groups.map(([label,,items])=>row(label,items.filter(([,v])=>v).length+' / '+items.length)))+
+    `<h2>${tr('미번역','未翻訳')} (${gaps.length})</h2>`+table([tr('분류','分類'),tr('원문','原文')],gaps.map(([kind,name])=>row(kind,esc(name))))+
+    `<p><a href="jdb-review.csv" download>${tr('JDB 검토 CSV','JDB 確認用 CSV')}</a></p>`;
+}
+function render(){
+  const [v='',key='',star='']=location.hash.slice(2).split('/').map(s=>{try{return decodeURIComponent(s);}catch{return '';}});
+  const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players'})[v]??v;
+  const brand=tr('무과금 공략 기록','無課金攻略記録');
+  document.documentElement.lang=lang==='kr'?'ko':'ja';document.title=brand;$('brand').textContent=brand;
+  $('source').textContent=tr('무과금 원본 시트','無課金元シート');$('sync').textContent=updated;
+  for(const l of ['kr','jp']) $(l).setAttribute('aria-pressed',l===lang);
+  $('nav').innerHTML=navItems().map(([view,name])=>`<a href="${href(view)}" aria-current="${active===view?'page':'false'}">${esc(name)}</a>`).join('');
+  const pages={'':home,category:()=>categoryPage(key),map:()=>mapPage(key),stage:()=>stagePage(key,star),decks:rankPage,
+    units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key),translations:translationPage};
+  $('app').innerHTML=loaded?(Object.hasOwn(pages,v)?pages[v]:home)():loadError?tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。'):tr('기록을 불러오는 중…','読み込み中…');
+  applyTheme();
+}
+const systemTheme=matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){
+  const choice=localStorage.getItem('siteTheme');
+  const theme=['light','dark'].includes(choice)?choice:systemTheme.matches?'dark':'light';
+  document.documentElement.dataset.theme=theme;
+  for(const [id,label] of [['light',tr('라이트 모드','ライトモード')],['dark',tr('다크 모드','ダークモード')]]){
+    $(id).setAttribute('aria-pressed',theme===id);$(id).setAttribute('aria-label',label);$(id).title=label;
+  }
+}
+systemTheme.addEventListener('change',applyTheme);
+for(const l of ['kr','jp']) $(l).onclick=()=>{lang=l;localStorage.setItem('lang',l);render();};
+for(const id of ['light','dark']) $(id).onclick=()=>{localStorage.setItem('siteTheme',id);applyTheme();};
+$('app').addEventListener('input',e=>{if(e.target.dataset.query)search(e.target);});
+$('app').addEventListener('click',e=>{
+  const button=e.target.closest('button');if(!button)return;
+  if(button.dataset.region){region=button.dataset.region;render();}
+  if(button.id==='favorite'){
+    const k=button.dataset.key;if(favorites.has(k))favorites.delete(k);else favorites.add(k);
+    localStorage.setItem('nyankoFavorites',JSON.stringify([...favorites]));render();
+  }
+});
+window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0);});
+window.receiveSheetData=data=>{
+  if(!Array.isArray(data?.records))return;
+  rebuild(data.records);updated=(data.updated||'').slice(0,10);loaded=true;render();
+};
+window.nogachaApplyJDBTranslations=data=>{jdb=data||{};render();};
 async function load(){
- try{const response=await fetch("data.json",{cache:"no-store"});if(!response.ok)throw new Error("snapshot HTTP "+response.status);const data=await response.json();window.receiveSheetData(data)}
- catch(e){error=t("error");render()}
- const ep=window.SITE_CONFIG.endpoint;
- if(ep){const script=document.createElement("script");script.src=ep+(ep.includes("?")?"&":"?")+"callback=receiveSheetData&_="+Date.now();script.onerror=()=>{if(!ready){error=t("error");render()}};document.head.appendChild(script)}
+  render();
+  const json=async path=>{const res=await fetch(path,{cache:'no-store'});if(!res.ok)throw Error(res.status);return res.json();};
+  try{
+    const [data,labels]=await Promise.all([json('data.json'),json('translations.json').catch(()=>({}))]);
+    curated=labels;window.receiveSheetData(data);
+  }catch{loadError=true;render();}
+  const ep=window.SITE_CONFIG?.endpoint;
+  if(ep){const script=document.createElement('script');script.src=ep+(ep.includes('?')?'&':'?')+'callback=receiveSheetData&_='+Date.now();document.head.appendChild(script);}
 }
-window.addEventListener("hashchange",()=>render());load();
+load();
