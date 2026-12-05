@@ -316,7 +316,7 @@ def build(records, file_map, udata, aliases=None, alias_reviews=None,
             subs=[x for x in all_units if n in normalize(x['jp'])]
             if len(subs)==1:
                 matched=subs[0];rule='unique-substring-unit'
-        if matched and any(matched['names'].get(cc) for cc in ('kr','en','tw')):
+        if matched and matched['names'].get('ja'):
             trans['units'][unit]=matched['names']
             meta['units'][unit]={'id':matched['id'],'nameIndex':matched['form'],'rule':rule}
             missing=[cc for cc in ('kr','en','tw') if not matched['names'].get(cc)]

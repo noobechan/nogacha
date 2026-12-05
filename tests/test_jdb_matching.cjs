@@ -47,3 +47,9 @@ assert.strictEqual(checked.report.excludedCount.units,5);
 assert(!checked.review.units.some(r=>r.unit===manual.compound||manual.excluded.units.includes(r.unit)));
 assert(checked.review.units.some(r=>r.unit==='ごろにゃん'));
 console.log('PASS: browser manual review and compound split');
+
+// Japanese-only units must remain visible with their official names.
+unit.ja.push({id:99,forms:[{name:'ネコ店長＆ネコ店員'}]});
+const jpOnly=ctx.window.NogachaJDB.calculate([{...rec[0],units:['店長']}],file,unit,{'店長':[99,0]});
+assert.strictEqual(jpOnly.translations.units['店長'].ja,'ネコ店長＆ネコ店員');
+console.log('PASS: Japanese-only official unit name');

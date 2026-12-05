@@ -62,3 +62,22 @@ main{min-width:0;padding:26px 0 20px}h1,h2{line-height:1.24;letter-spacing:-.045
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.24s;animation-timing-function:ease-in-out}
 .theme button{display:grid;place-items:center}.theme svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* v0.11: intrinsic table columns, responsive typography, full-bleed header. */
+.top{background:var(--bg)}
+@media(min-width:801px){.top{box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}}
+.tablebox{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.tablebox table{table-layout:auto;width:100%;min-width:max-content}
+.tablebox th,.tablebox td,.tablebox td a,.unit-line{white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.tablebox th{font-weight:700}
+.tablebox td .link{max-width:none}
+.unit-list{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.unit-line{display:block;line-height:1.45}
+.site-nav a{white-space:nowrap}
+@media(max-width:800px){
+ .top{margin-inline:-13px;padding-inline:13px}
+ .tablebox td,.tablebox th{font-size:clamp(11px,3.2vw,13px);padding:8px clamp(4px,1.45vw,7px);line-height:1.45}
+ .tablebox .post-link{padding:2px 3px}
+ .site-nav{gap:3px}
+ .site-nav a{font-size:clamp(11px,3.1vw,12px);padding:5px clamp(4px,1.7vw,7px)}
+}

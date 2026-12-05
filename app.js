@@ -8,8 +8,7 @@ let updated='',loaded=false,loadError=false,region='all';
 const tr=(kr,jp)=>lang==='kr'?kr:jp;
 function navItems(){return [
   ['',tr('홈','ホーム')],['decks',tr('스테이지 랭킹','ステージランキング')],
-  ['units',tr('유닛 순위','キャラランキング')],['players',tr('플레이어 순위','プレイヤーランキング')],
-  ['translations',tr('번역 현황','翻訳状況')]];}
+  ['units',tr('유닛 순위','キャラランキング')],['players',tr('플레이어 순위','プレイヤーランキング')]];}
 const title=v=>navItems().find(([key])=>key===v)?.[1]||'';
 const none=()=>tr('기록 없음','記録なし');
 const stageText=()=>tr('스테이지','ステージ');
@@ -36,7 +35,7 @@ function search(input){
     if(matches(r.stage,r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)))
       options.push(anchor('stage',id,stageLabel(r)+' · '+mapLabel(r)));
   } else if(kind==='unit') for(const u of units.keys()){
-    if(matches(u,translated('units',u))) options.push(anchor('unit',u,unitLabel(u)));
+    if(matches(u,unitLabel(u),translated('units',u),translated('units',u,'ja'))) options.push(anchor('unit',u,unitLabel(u)));
   } else for(const p of players){
     if(matches(p.name,p.key,...p.raws)) options.push(anchor('player',p.key,p.name));
   }
@@ -82,7 +81,7 @@ function stagePage(key,requested){
     const p=playerKey(record.player);
     const name=p&&p!=='__unknown__'?anchor('player',p,valueLabel(record.player)):esc(valueLabel(record.player));
     const url=/^https?:\/\//i.test(record.url)?`<a class="post-link" href="${esc(record.url)}" target="_blank" rel="noopener" aria-label="${tr('게시물 열기','投稿を開く')}" title="${tr('게시물 열기','投稿を開く')}">🔗</a>`:'—';
-    return row(esc(record.slots),record.units.map(u=>isUnit(u)?anchor('unit',u,unitLabel(u)):esc(unitLabel(u))).join(', '),name,esc(valueLabel(record.date)),url);
+    return row(esc(record.slots),'<div class="unit-list">'+record.units.map(u=>'<span class="unit-line">'+(isUnit(u)?anchor('unit',u,unitLabel(u)):esc(unitLabel(u)))+'</span>').join('')+'</div>',name,esc(valueLabel(record.date)),url);
   });
   return back('map',mapKey(r),mapLabel(r))+`<div class="stage-heading">${heading(stageLabel(r))}</div>`+
     starTabs+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],rows);
@@ -118,26 +117,16 @@ function playerDetail(key){
   return back('players','',title('players'))+heading(valueLabel(p.name))+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p>`+
     table([stageText(),countText(),dateText(),tr('링크','リンク')],posts.map(r=>row(stageLink(r),esc(r.slots),esc(valueLabel(r.date)),/^https?:\/\//.test(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${tr('게시물','投稿')}</a>`:'—')));
 }
-function translationPage(){
-  const groups=[
-    [tr('맵','マップ'),'maps',[...new Set(records.map(r=>r.map))].map(k=>[k,translated('maps',k),k])],
-    [stageText(),'stages',[...stages].map(([k,g])=>[k,g.row.names?.kr||translated('stages',k),g.row.stage])],
-    [unitText(),'units',[...units.keys()].map(k=>[k,translated('units',k),k])]];
-  const gaps=groups.flatMap(([label,kind,items])=>items.filter(([k,v])=>!v&&!manual.excluded[kind].includes(k)).map(([, ,name])=>[label,name]));
-  return heading(title('translations'))+table([tr('분류','分類'),tr('한국어 번역','韓国語訳')],groups.map(([label,,items])=>row(label,items.filter(([,v])=>v).length+' / '+items.length)))+
-    `<h2>${tr('미번역','未翻訳')} (${gaps.length})</h2>`+table([tr('분류','分類'),tr('원문','原文')],gaps.map(([kind,name])=>row(kind,esc(name))))+
-    `<p><a href="jdb-review.csv" download>${tr('검토표 다운로드','確認表をダウンロード')}</a></p>`;
-}
 function render(){
   const [v='',key='',star='']=location.hash.slice(2).split('/').map(s=>{try{return decodeURIComponent(s);}catch{return '';}});
-  const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players'})[v]??v;
+  const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:''})[v]??v;
   const brand=tr('무과금 공략 기록','無課金攻略記録');
   document.documentElement.lang=lang==='kr'?'ko':'ja';document.title=brand;$('brand').textContent=brand;
   $('source').textContent=tr('무과금 원본 시트','無課金元シート');$('sync').textContent=updated;
   for(const l of ['kr','jp']) $(l).setAttribute('aria-pressed',l===lang);
   $('nav').innerHTML=navItems().map(([view,name])=>`<a href="${href(view)}" aria-current="${active===view?'page':'false'}">${esc(name)}</a>`).join('');
   const pages={'':home,category:()=>categoryPage(key),map:()=>mapPage(key),stage:()=>stagePage(key,star),decks:rankPage,
-    units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key),translations:translationPage};
+    units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key)};
   $('app').innerHTML=loaded?(Object.hasOwn(pages,v)?pages[v]:home)():loadError?tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。'):tr('기록을 불러오는 중…','読み込み中…');
   applyTheme();
 }

@@ -183,3 +183,12 @@ if __name__=='__main__':
     test_curated_japanese_kanji_variant_uses_exact_verified_id()
     test_locale_consensus_keeps_safe_languages_only()
     print('PASS: JDB Python matcher (11 cases)')
+
+
+if __name__=='__main__':
+    files, units, records = dataset()
+    units['ja'].append({'id':99,'forms':[{'name':'ネコ店長＆ネコ店員'}]})
+    records[0]['units']=['店長']
+    result=build(records,files,units,aliases={'店長':[99,0]})
+    assert result['translations']['units']['店長']['ja']=='ネコ店長＆ネコ店員'
+    print('PASS: Japanese-only official unit name')

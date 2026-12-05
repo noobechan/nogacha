@@ -1,5 +1,5 @@
 const categories=["旧レ","真レ","零レ","塔","降臨","強襲","超獣","開眼","コラボ","他"];
-const names={kr:{"旧レ":"레전드 스토리","真レ":"신 레전드 스토리","零レ":"레전드 스토리 제로","塔":"탑 스테이지","降臨":"강림 스테이지","強襲":"강습 스테이지","超獣":"초수 스테이지","開眼":"각성·광란 스테이지","コラボ":"콜라보 스테이지","他":"기타"},jp:{"旧レ":"旧レジェンド","真レ":"真レジェンド","零レ":"零レジェンド","塔":"塔","降臨":"降臨","強襲":"強襲","超獣":"超獣","開眼":"開眼","コラボ":"コラボ","他":"その他"}};
+const names={kr:{"旧レ":"레전드 스토리","真レ":"신 레전드 스토리","零レ":"레전드 스토리 제로","塔":"탑 스테이지","降臨":"강림 스테이지","強襲":"강습 스테이지","超獣":"초수 스테이지","開眼":"각성 및 광란 스테이지","コラボ":"콜라보 스테이지","他":"기타"},jp:{"旧レ":"旧レジェンド","真レ":"真レジェンド","零レ":"零レジェンド","塔":"塔","降臨":"降臨","強襲":"強襲","超獣":"超獣","開眼":"開眼","コラボ":"コラボ","他":"その他"}};
 const PLAYER_ALIASES={"brack rabbit":"black rabbit","black rabbit":"black rabbit","被神眷顾的小初":"被神眷顧的小初"};
 const PLAYER_DISPLAY={"black rabbit":"Black Rabbit","sour":"기플","hmmm":"Hmmm"};
 const KOREAN_PLAYERS=new Set(["퓨츄","싱싱한뉴비","black rabbit","ノノ","sour","푸하하","hmmm","윾띵","프츠","light","인사","포적"]);
@@ -33,8 +33,11 @@ const isUnit = u => !['推定','不明','Not Found'].includes(u);
 const manual = window.NogachaManualReview;
 let records = [], stages = new Map(), maps = new Map(), units = new Map(), players = [];
 let curated = {}, jdb = {};
-function translated(kind,key) {
-  return manual.translations[kind]?.[key]?.kr || jdb[kind]?.[key]?.kr || curated[kind]?.[key]?.kr;
+// Locale-specific labels do not change source keys or ranking counts.
+// Two names verified against Japanese JDB unit IDs 724 and 823.
+const JP_UNIT_OVERRIDES=Object.freeze({"タマゴ":"ネコタマ号","店長":"ネコ店長＆ネコ店員"});
+function translated(kind,key,locale='kr') {
+  return manual.translations[kind]?.[key]?.[locale] || (kind==='units'&&locale==='ja'&&Object.hasOwn(JP_UNIT_OVERRIDES,key)?JP_UNIT_OVERRIDES[key]:undefined) || jdb[kind]?.[key]?.[locale] || curated[kind]?.[key]?.[locale];
 }
 function stageLabel(r) {
   return lang === 'jp' ? r.stage : manual.translations.stages[stageKey(r)]?.kr ||
@@ -47,7 +50,7 @@ function mapLabel(r) {
 function valueLabel(v) {
   return (lang === 'kr' && ({'推定':'추정','不明':'불명'})[v]) || v || '—';
 }
-function unitLabel(u) { return (lang === 'kr' && translated('units',u)) || valueLabel(u); }
+function unitLabel(u) { return translated('units',u,lang==='jp'?'ja':'kr') || valueLabel(u); }
 function dateValue(r) {
   const parts = /^(\d{2}|\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(r.date || '');
   return parts ? Date.UTC(parts[1].length===2 ? 2000+Number(parts[1]) : Number(parts[1]),parts[2]-1,parts[3]) : Infinity;

@@ -22,3 +22,19 @@ assert(run('[...units.values()].every(u=>[...u.stages].every(key=>stages.has(key
 console.log('PASS: grouped stages, crowns, KR markers, ranking ties, undated records and unit references');
 run("rebuild([1,2,3,4].map(crown=>({...records[0],crown,slots:crown})))");
 assert(run('stages.size===1 && [...stages.values()][0].crowns.size===4'));
+
+// v0.11: render page functions without browser event wiring.
+const ui={window:{},localStorage:{getItem:()=>null},console};vm.createContext(ui);
+const app=read('app.js').split('const systemTheme=')[0];
+vm.runInContext(read('manual-review.js')+'\n'+read('site-upgrade.js')+'\n'+app,ui);
+const uirun=s=>vm.runInContext(s,ui);
+uirun("jdb="+read('jdb-translations.json')+".translations;rebuild("+read('data.json')+".records);lang='jp'");
+assert(uirun("unitLabel('ラッパー')==='ネコラッパー'"));
+assert(uirun("unitLabel('タマゴ')==='ネコタマ号' && unitLabel('店長')==='ネコ店長＆ネコ店員'"));
+assert(uirun("Array.from(units.keys()).every(u=>translated('units',u,'ja'))"));
+assert(uirun("!navItems().some(([k])=>k==='translations')"));
+assert(uirun("names.kr['開眼']==='각성 및 광란 스테이지'"));
+assert(uirun("Array.from(stages).some(([k,g])=>g.best&&stagePage(k,g.best.crown).includes('class=\"unit-list\"'))"));
+assert(uirun("Array.from(stages).some(([k,g])=>g.best&&g.best.units.length>1&&stagePage(k,g.best.crown).includes('</span><span class=\"unit-line\">'))"));
+assert(read('style-upgrade.css').includes('white-space:nowrap;overflow-wrap:normal;word-break:normal'));
+console.log('PASS: official JP labels, navigation, category name and per-unit lines');

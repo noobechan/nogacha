@@ -10,7 +10,7 @@
   const CC = ['ja', 'kr', 'en', 'tw'];
   const SUFFIX = { ja: 'ja', kr: 'ko', en: 'en', tw: 'tw' };
   const TYPES = {N:0,S:1000,C:2000,E:4000,T:6000,V:7000,R:11000,M:12000,NA:13000,B:14000,D:16000,A:24000,H:25000,CA:27000,Q:31000,ND:34000,SR:36000,G:37000,PR:39000,DM:30000,L:33000,'0':3000,'1':3003,'2':3006,'0Z':20000,'1Z':21000,'2Z':22000,'2_Inv':23000,'2Z_Inv':38000};
-  const CACHE_KEY = 'nogacha_jdb_v07_20261205_manual1';
+  const CACHE_KEY = 'nogacha_jdb_v011_20261205';
   const CACHE_MS = 24 * 60 * 60 * 1000;
   const text = x => String(x ?? '').trim();
   const normalize = x => text(x).normalize('NFKC').toLowerCase().replace(/[\s\u3000・!！,，'’‘”“"「」()（）\-‐–—\.\[\]【】!?？☆★]+/g, '');
@@ -145,7 +145,7 @@
           const common=localeConsensus(candidates);
           if(common.kr||common.en||common.tw)chosen={...candidates[0],names:common,consensus:true};
         }
-        if(chosen && (chosen.names.kr||chosen.names.en||chosen.names.tw)){
+        if(chosen && chosen.names.ja){
           mapped.stages[stageKey]=chosen.names;
           meta.stages[stageKey]={id:chosen.id,index:chosen.index,rule:chosen.consensus?'locale-consensus-stage':'exact-stage'};
           const missing=['kr','en','tw'].filter(c=>!chosen.names[c]&&!r.names?.[c]);
