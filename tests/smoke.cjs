@@ -60,3 +60,10 @@ assert(uirun("updated='';syncLabel()===''"));
 assert(read('style-upgrade.css').includes('.controls .language button{font-family:"M PLUS Rounded 1c"'));
 assert(read('style-upgrade.css').includes('html[lang="ko"] body{-webkit-text-stroke:.25px currentColor}'));
 console.log('PASS: v0.12.1 compact navigation and localized refresh date');
+
+// User-confirmed Korean spacing; source IDs and Japanese names are unchanged.
+assert(uirun("lang='kr';unitLabel('カメカー')==='고양이 거북카'"));
+assert(uirun("stageLabel({category:'強襲',map:'ヒュージゴマ強襲',stage:'警戒 Lv.MAX',names:{kr:'경계Lv.MAX'}})==='경계 Lv.MAX'"));
+assert(uirun("translated('stages','強襲|ヒュージゴマ強襲|警戒 Lv.MAX')==='경계 Lv.MAX'"));
+assert(uirun("lang='jp';unitLabel('カメカー')==='ネコカメカー'"));
+console.log('PASS: Korean spelling corrections');

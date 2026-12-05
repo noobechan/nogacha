@@ -36,12 +36,16 @@ let curated = {}, jdb = {};
 // Locale-specific labels do not change source keys or ranking counts.
 // Two names verified against Japanese JDB unit IDs 724 and 823.
 const JP_UNIT_OVERRIDES=Object.freeze({"タマゴ":"ネコタマ号","店長":"ネコ店長＆ネコ店員"});
+// User-confirmed Korean spelling corrections; persist across sheet/JDB refreshes.
+const KR_LABEL_CORRECTIONS=Object.freeze({"경계Lv.MAX":"경계 Lv.MAX","고양이 거북 카":"고양이 거북카"});
+const correctKrLabel=value=>Object.hasOwn(KR_LABEL_CORRECTIONS,value)?KR_LABEL_CORRECTIONS[value]:value;
 function translated(kind,key,locale='kr') {
-  return manual.translations[kind]?.[key]?.[locale] || (kind==='units'&&locale==='ja'&&Object.hasOwn(JP_UNIT_OVERRIDES,key)?JP_UNIT_OVERRIDES[key]:undefined) || jdb[kind]?.[key]?.[locale] || curated[kind]?.[key]?.[locale];
+  const label=manual.translations[kind]?.[key]?.[locale] || (kind==='units'&&locale==='ja'&&Object.hasOwn(JP_UNIT_OVERRIDES,key)?JP_UNIT_OVERRIDES[key]:undefined) || jdb[kind]?.[key]?.[locale] || curated[kind]?.[key]?.[locale];
+  return locale==='kr'?correctKrLabel(label):label;
 }
 function stageLabel(r) {
-  return lang === 'jp' ? r.stage : manual.translations.stages[stageKey(r)]?.kr ||
-    r.names?.kr || translated('stages',stageKey(r)) || r.stage;
+  return lang === 'jp' ? r.stage : correctKrLabel(manual.translations.stages[stageKey(r)]?.kr ||
+    r.names?.kr || translated('stages',stageKey(r)) || r.stage);
 }
 function mapLabel(r) {
   return lang === 'jp' ? r.map : manual.translations.maps[r.map]?.kr ||
