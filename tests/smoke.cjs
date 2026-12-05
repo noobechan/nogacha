@@ -67,3 +67,15 @@ assert(uirun("stageLabel({category:'強襲',map:'ヒュージゴマ強襲',stage
 assert(uirun("translated('stages','強襲|ヒュージゴマ強襲|警戒 Lv.MAX')==='경계 Lv.MAX'"));
 assert(uirun("lang='jp';unitLabel('カメカー')==='ネコカメカー'"));
 console.log('PASS: Korean spelling corrections');
+
+// v0.12.3: typo-tolerant lookup across KR/JP, without changing source keys.
+assert(uirun("lang='kr';searchResults('unit','고양이거북카').direct.some(x=>x.id==='カメカー')"));
+assert(uirun("searchResults('unit','고양이 거북커').similar.some(x=>x.id==='カメカー')"));
+assert(uirun("searchResults('stage','경계Lv.MAX').direct.some(x=>x.id==='強襲|ヒュージゴマ強襲|警戒 Lv.MAX')"));
+assert(uirun("searchResults('stage','경계Lv.MXA').similar.some(x=>x.id==='強襲|ヒュージゴマ強襲|警戒 Lv.MAX')"));
+assert(uirun("lang='jp';searchResults('unit','ねこかめかー').direct.some(x=>x.id==='カメカー')"));
+assert(uirun("searchResults('unit','ネコカメコー').similar.some(x=>x.id==='カメカー')"));
+assert(uirun("searchResults('player','싱싱한누비').similar.some(x=>x.id==='싱싱한뉴비')"));
+assert(uirun("searchResults('unit','x').similar.length===0 && searchResults('unit','zzzzzzzzzz').similar.length===0"));
+assert(uirun("const sr=searchResults('unit','고양이');sr.similar.length<=8 && sr.direct.every(x=>!sr.similar.some(y=>y.id===x.id))"));
+console.log('PASS: fuzzy searches, spelling, exact priority and false-positive guards');

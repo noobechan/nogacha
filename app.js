@@ -29,21 +29,75 @@ const catLabel=c=>names[lang][c]||c;
 const back=(v,k,s)=>anchor(v,k,'‹ '+s,'back');
 const queryLabel=k=>({stage:tr('스테이지 검색','ステージ検索'),unit:tr('유닛 검색','キャラ検索'),player:tr('플레이어 검색','プレイヤー検索')})[k];
 const queryBox=k=>`<label class="query"><span>${esc(queryLabel(k))}</span><input type="search" data-query="${k}" aria-label="${esc(queryLabel(k))}" placeholder="${esc(queryLabel(k))}" autocomplete="off"></label><div class="suggestions" id="results-${k}"></div>`;
-const normalize=s=>String(s||'').normalize('NFKC').toLowerCase().trim();
-function search(input){
-  const kind=input.dataset.query, q=normalize(input.value), box=$('results-'+kind);
-  if(!q){box.innerHTML='';return;}
-  const matches=(...fields)=>fields.some(s=>normalize(s).includes(q));
-  let options=[];
-  if(kind==='stage') for(const [id,{row:r}] of stages){
-    if(matches(r.stage,r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)))
-      options.push(anchor('stage',id,stageLabel(r)+' · '+mapLabel(r)));
-  } else if(kind==='unit') for(const u of units.keys()){
-    if(matches(u,unitLabel(u),translated('units',u),translated('units',u,'ja'))) options.push(anchor('unit',u,unitLabel(u)));
-  } else for(const p of players){
-    if(matches(p.name,p.key,...p.raws)) options.push(anchor('player',p.key,p.name));
+// Search ignores spacing, punctuation, case, width and hiragana/katakana differences.
+const normalize=s=>String(s??'').normalize('NFKC').toLowerCase().trim();
+const searchKey=s=>normalize(s).replace(/[\s\p{P}\p{S}]/gu,'').replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
+// Damerau-Levenshtein-style substring distance: insertion, deletion, substitution and adjacent swaps.
+// A free prefix/suffix permits a typo within a longer name.
+function substringDistance(query,target){
+  const a=Array.from(query),b=Array.from(target);
+  if(!a.length||!b.length)return a.length||b.length;
+  let older=null,prev=new Array(b.length+1).fill(0);
+  for(let i=1;i<=a.length;i++){
+    const next=[i];
+    for(let j=1;j<=b.length;j++){
+      let cost=Math.min(prev[j]+1,next[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+      if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])cost=Math.min(cost,older[j-2]+1);
+      next[j]=cost;
+    }
+    older=prev;prev=next;
   }
-  box.innerHTML=options.slice(0,40).join('')||`<span>${tr('검색 결과 없음','検索結果なし')}</span>`;
+  return Math.min(...prev);
+}
+function searchScore(query,fields){
+  const keys=[...new Set(fields.map(searchKey).filter(Boolean))];
+  let direct=Infinity,similar=Infinity;
+  for(const key of keys){
+    if(key===query){direct=0;continue}
+    const at=key.indexOf(query);
+    if(at>=0){direct=Math.min(direct,1+Math.min(at,20)/100+Math.min(key.length-query.length,40)/1000);continue}
+  }
+  if(Number.isFinite(direct))return {direct,similar};
+  const length=Array.from(query).length;
+  // Keep short inputs precise; allow more edits only for longer queries.
+  const limit=length<3?0:length<6?1:length<10?2:3;
+  if(!limit||length>100)return {direct,similar};
+  for(const key of keys){
+    if(key.length<length-limit)continue;
+    const distance=substringDistance(query,key);
+    if(distance<=limit){
+      const score=distance/length+Math.min(Math.abs(key.length-length),20)/500;
+      similar=Math.min(similar,score);
+    }
+  }
+  return {direct,similar};
+}
+function searchResults(kind,input){
+  const q=searchKey(input),direct=[],similar=[];
+  if(!q)return {direct,similar};
+  const add=(id,label,fields)=>{
+    const score=searchScore(q,[label,...fields]);
+    const item={id,label,score:Number.isFinite(score.direct)?score.direct:score.similar};
+    if(Number.isFinite(score.direct))direct.push(item);
+    else if(Number.isFinite(score.similar))similar.push(item);
+  };
+  if(kind==='stage') for(const [id,{row:r}] of stages){
+    add(id,stageLabel(r)+' · '+mapLabel(r),[r.stage,stageLabel(r),r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)]);
+  } else if(kind==='unit') for(const u of units.keys()){
+    add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja')]);
+  } else if(kind==='player') for(const p of players){
+    add(p.key,p.name,[p.key,...p.raws]);
+  }
+  const order=(a,b)=>a.score-b.score||a.label.localeCompare(b.label,lang==='jp'?'ja':'ko');
+  direct.sort(order);similar.sort(order);
+  return {direct:direct.slice(0,40),similar:similar.slice(0,8)};
+}
+function search(input){
+  const kind=input.dataset.query,box=$('results-'+kind);
+  if(!searchKey(input.value)){box.innerHTML='';return}
+  const {direct,similar}=searchResults(kind,input.value);
+  const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map(item=>anchor(kind,item.id,item.label)).join('')+'</div>':'';
+  box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
 }
 const categoryPaths=[
   'M3 5q5-2 9 1 4-3 9-1v13q-5-2-9 1-4-3-9-1z M12 6v13',

@@ -114,3 +114,9 @@ html[lang="ja"] body{-webkit-text-stroke:0}
  html[lang="ja"] .site-nav a{flex:0 0 auto;font-size:clamp(10.5px,3vw,12px);padding:5px clamp(3px,1vw,5px);gap:3px;letter-spacing:-.025em}
  html[lang="ja"] .site-nav a:before{width:3px;height:3px}
 }
+
+/* v0.12.3: separate direct and approximate suggestions. */
+.search-group{min-width:0}
+.search-group+.search-group{border-top:1px solid var(--line)}
+.search-group-title{padding:7px 13px;font-size:12px;font-weight:700;color:var(--muted);background:var(--soft);border-bottom:1px solid var(--line)}
+.similar-results .search-group-title{color:var(--accent)}
