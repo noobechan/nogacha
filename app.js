@@ -42,14 +42,26 @@ function search(input){
   }
   box.innerHTML=options.slice(0,40).join('')||`<span>${tr('검색 결과 없음','検索結果なし')}</span>`;
 }
-let favorites;
-try{favorites=new Set(JSON.parse(localStorage.getItem('nyankoFavorites')||'[]').map(s=>s.split('|').length===4?s.slice(0,s.lastIndexOf('|')):s));}catch{favorites=new Set();}
+const categoryPaths=[
+  'M3 5q5-2 9 1 4-3 9-1v13q-5-2-9 1-4-3-9-1z M12 6v13',
+  'M4 7l8-4 8 4-8 4z M4 12l8 4 8-4 M4 17l8 4 8-4',
+  'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z',
+  'M5 21h14 M7 20l1-12h8l1 12 M7 8V3h3v3h4V3h3v5 M11 20v-4h2v4',
+  'M4 7h16 M7 11l5 5 5-5 M12 3v13 M5 20h14',
+  'M13 2L5 14h6l-1 8 9-13h-7z',
+  'M3 16l4-9 4 6 4-8 6 11 M4 20h16',
+  'M2 12q10-14 20 0-10 14-20 0z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  'M3 9l6-6 6 6-6 6z M9 15l6-6 6 6-6 6z',
+  'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z'
+];
 function home(){
-  const favs=[...favorites].filter(k=>stages.has(k)).map(k=>stageLink(stages.get(k).row));
-  return `<div class="hero">${heading(tr('무과금 공략 기록','無課金攻略記録'))}${['stage','unit','player'].map(queryBox).join('')}</div>
-  <section><h2>${tr('기록 규칙','記録ルール')}</h2><div class="notice">${tr('치트 및 BCU 공략은 제외하며, 원본 시트에 등록된 기록을 표시합니다.','チート・BCU攻略を除き、元シートに掲載された記録を表示します。')}</div></section>
-  <section><h2>${tr('즐겨찾는 스테이지','お気に入りステージ')}</h2><div class="links">${favs.join('')||none()}</div></section>
-  <section><h2>${tr('스테이지 분류','ステージ分類')}</h2><div class="grid">${categories.map(c=>anchor('category',c,catLabel(c),'card')).join('')}</div></section>`;
+  const cards=categories.map((c,i)=>`<a class="card" href="${esc(href('category',c))}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${categoryPaths[i]}"/></svg><span>${esc(catLabel(c))}</span></a>`);
+  return `<div class="hero"><div class="hero-copy">${heading(tr('무과금 공략 기록','無課金攻略記録'))}${['stage','unit','player'].map(queryBox).join('')}</div>
+    <svg class="atlas" aria-hidden="true" viewBox="0 0 240 200" fill="none">
+    <g stroke-linejoin="round"><path class="layer rear" d="m16 114 110-53 98 44-109 65z"/><path class="layer mid" d="m16 101 110-53 98 44-109 65z"/>
+    <path class="layer front" d="m16 88 110-53 98 44-109 65z"/><g class="mesh"><path d="m43 75 99 54m-71-68 99 51m-72-64 100 48M41 102l109-56M64 115l111-58m-86 72 113-60"/></g>
+    <path class="trail" d="m65 93 33-17 26 12 40-21"/><g class="pins"><circle cx="65" cy="93" r="4"/><circle cx="98" cy="76" r="3"/><circle cx="124" cy="88" r="3"/><circle cx="164" cy="67" r="4"/><path d="M164 66V37l19 4-19 9"/></g></g></svg></div>
+    <section><h2>${tr('스테이지 분류','ステージ分類')}</h2><div class="grid">${cards.join('')}</div></section>`;
 }
 function categoryPage(c){
   return back('','',title(''))+heading(catLabel(c))+list([...maps].filter(([,ids])=>stages.get(ids[0]).row.category===c)
@@ -69,10 +81,10 @@ function stagePage(key,requested){
   const rows=g.crowns.get(selected).map(record=>{
     const p=playerKey(record.player);
     const name=p&&p!=='__unknown__'?anchor('player',p,valueLabel(record.player)):esc(valueLabel(record.player));
-    const url=/^https?:\/\//i.test(record.url)?`<a href="${esc(record.url)}" target="_blank" rel="noopener">${tr('게시물','投稿')}</a>`:'—';
+    const url=/^https?:\/\//i.test(record.url)?`<a class="post-link" href="${esc(record.url)}" target="_blank" rel="noopener" aria-label="${tr('게시물 열기','投稿を開く')}" title="${tr('게시물 열기','投稿を開く')}">🔗</a>`:'—';
     return row(esc(record.slots),record.units.map(u=>isUnit(u)?anchor('unit',u,unitLabel(u)):esc(unitLabel(u))).join(', '),name,esc(valueLabel(record.date)),url);
   });
-  return back('map',mapKey(r),mapLabel(r))+`<div class="stage-heading">${heading(stageLabel(r))}<button id="favorite" data-key="${esc(key)}" aria-pressed="${favorites.has(key)}" aria-label="${tr('즐겨찾기','お気に入り')}">${favorites.has(key)?'♥':'♡'}</button></div>`+
+  return back('map',mapKey(r),mapLabel(r))+`<div class="stage-heading">${heading(stageLabel(r))}</div>`+
     starTabs+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],rows);
 }
 function rankPage(){
@@ -114,7 +126,7 @@ function translationPage(){
   const gaps=groups.flatMap(([label,kind,items])=>items.filter(([k,v])=>!v&&!manual.excluded[kind].includes(k)).map(([, ,name])=>[label,name]));
   return heading(title('translations'))+table([tr('분류','分類'),tr('한국어 번역','韓国語訳')],groups.map(([label,,items])=>row(label,items.filter(([,v])=>v).length+' / '+items.length)))+
     `<h2>${tr('미번역','未翻訳')} (${gaps.length})</h2>`+table([tr('분류','分類'),tr('원문','原文')],gaps.map(([kind,name])=>row(kind,esc(name))))+
-    `<p><a href="jdb-review.csv" download>${tr('JDB 검토 CSV','JDB 確認用 CSV')}</a></p>`;
+    `<p><a href="jdb-review.csv" download>${tr('검토표 다운로드','確認表をダウンロード')}</a></p>`;
 }
 function render(){
   const [v='',key='',star='']=location.hash.slice(2).split('/').map(s=>{try{return decodeURIComponent(s);}catch{return '';}});
@@ -138,19 +150,42 @@ function applyTheme(){
     $(id).setAttribute('aria-pressed',theme===id);$(id).setAttribute('aria-label',label);$(id).title=label;
   }
 }
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let pageAnimation;
+function transitionPage(){
+  render();
+  if(reducedMotion.matches)return;
+  pageAnimation?.cancel();
+  pageAnimation=$('app').animate([{opacity:.65,transform:'translateY(6px)'},{opacity:1,transform:'none'}],
+    {duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
+}
+// Keep tap feedback on the viewport when navigation replaces the original control.
+document.addEventListener('click',event=>{
+  const control=event.target.closest('a,button,input[type="search"]');
+  if(!control||reducedMotion.matches)return;
+  const rect=control.getBoundingClientRect(), pulse=document.createElement('i');
+  pulse.className='tap-pulse';pulse.setAttribute('aria-hidden','true');
+  pulse.style.left=(event.detail?event.clientX:rect.left+rect.width/2)+'px';
+  pulse.style.top=(event.detail?event.clientY:rect.top+rect.height/2)+'px';
+  document.body.append(pulse);
+  pulse.animate([{opacity:.6,transform:'translate(-50%,-50%) scale(.3)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.7)'}],
+    {duration:360,easing:'ease-out'}).finished.then(()=>pulse.remove());
+},true);
 systemTheme.addEventListener('change',applyTheme);
-for(const l of ['kr','jp']) $(l).onclick=()=>{lang=l;localStorage.setItem('lang',l);render();};
-for(const id of ['light','dark']) $(id).onclick=()=>{localStorage.setItem('siteTheme',id);applyTheme();};
+for(const l of ['kr','jp']) $(l).onclick=()=>{lang=l;localStorage.setItem('lang',l);transitionPage();};
+for(const id of ['light','dark']) $(id).onclick=()=>{
+  const switchTheme=()=>{localStorage.setItem('siteTheme',id);applyTheme();};
+  if(document.startViewTransition && !reducedMotion.matches && document.documentElement.dataset.theme!==id)
+    document.startViewTransition(switchTheme);
+  else switchTheme();
+};
 $('app').addEventListener('input',e=>{if(e.target.dataset.query)search(e.target);});
 $('app').addEventListener('click',e=>{
   const button=e.target.closest('button');if(!button)return;
-  if(button.dataset.region){region=button.dataset.region;render();}
-  if(button.id==='favorite'){
-    const k=button.dataset.key;if(favorites.has(k))favorites.delete(k);else favorites.add(k);
-    localStorage.setItem('nyankoFavorites',JSON.stringify([...favorites]));render();
-  }
+  if(button.dataset.region){region=button.dataset.region;transitionPage();}
+
 });
-window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0);});
+window.addEventListener('hashchange',()=>{transitionPage();window.scrollTo(0,0);});
 window.receiveSheetData=data=>{
   if(!Array.isArray(data?.records))return;
   rebuild(data.records);updated=(data.updated||'').slice(0,10);loaded=true;render();
