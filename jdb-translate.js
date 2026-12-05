@@ -145,7 +145,7 @@
           const common=localeConsensus(candidates);
           if(common.kr||common.en||common.tw)chosen={...candidates[0],names:common,consensus:true};
         }
-        if(chosen && chosen.names.ja){
+        if(chosen && (chosen.names.kr||chosen.names.en||chosen.names.tw)){
           mapped.stages[stageKey]=chosen.names;
           meta.stages[stageKey]={id:chosen.id,index:chosen.index,rule:chosen.consensus?'locale-consensus-stage':'exact-stage'};
           const missing=['kr','en','tw'].filter(c=>!chosen.names[c]&&!r.names?.[c]);
@@ -225,7 +225,7 @@
         const sub=allUnits.filter(x=>normalize(x.jp).includes(key));
         if(sub.length===1){chosen=sub[0];rule='unique-substring-unit';}
       }
-      if(chosen && (chosen.names.kr||chosen.names.en||chosen.names.tw)){
+      if(chosen && chosen.names.ja){
         mapped.units[unit]=chosen.names;meta.units[unit]={id:chosen.id,nameIndex:chosen.form,rule};
         const missing=['kr','en','tw'].filter(c=>!chosen.names[c]);
         if(missing.length)review.localeGaps.push({kind:'unit',name:unit,missing});
