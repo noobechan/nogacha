@@ -52,4 +52,5 @@ console.log('PASS: browser manual review and compound split');
 unit.ja.push({id:99,forms:[{name:'ネコ店長＆ネコ店員'}]});
 const jpOnly=ctx.window.NogachaJDB.calculate([{...rec[0],units:['店長']}],file,unit,{'店長':[99,0]});
 assert.strictEqual(jpOnly.translations.units['店長'].ja,'ネコ店長＆ネコ店員');
+assert.strictEqual(jpOnly.report.coverage.units.ja,1);
 console.log('PASS: Japanese-only official unit name');

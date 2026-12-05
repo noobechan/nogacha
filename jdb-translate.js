@@ -260,7 +260,7 @@
       maps:Object.fromEntries(['kr','en','tw'].map(c=>[c,Object.values(mapped.maps).filter(x=>x[c]).length])),
       stages:Object.fromEntries(['kr','en','tw'].map(c=>[c,[...uniqueStages].filter(([key,r])=>r.names?.[c]||mapped.stages[key]?.[c]).length])),
       stageRows:Object.fromEntries(['kr','en','tw'].map(c=>[c,validRecords.filter(r=>r.names?.[c]||mapped.stages[r.category+'|'+r.map+'|'+r.stage]?.[c]).length])),
-      units:Object.fromEntries(['kr','en','tw'].map(c=>[c,Object.values(mapped.units).filter(x=>x[c]).length]))
+      units:Object.fromEntries(['ja','kr','en','tw'].map(c=>[c,Object.values(mapped.units).filter(x=>x[c]).length]))
     };
     const report={manualVersion:manual.version,excludedCount:Object.fromEntries(Object.keys(sourceKeys).map(k=>[k,[...excluded[k]].filter(x=>sourceKeys[k].has(x)).length])),source:'https://github.com/JarJarBlink/JDB',dataTime:Date.now(),rows:snapshot.length,mapCount:mGrouped.size,unitCount:units.length,stageCount:uniqueStages.size,mapsMatched:Object.keys(mapped.maps).length,stagesMatched:Object.keys(mapped.stages).length,unitsMatched:Object.keys(mapped.units).length,before,after,coverage,reviewCount:Object.fromEntries(Object.entries(review).map(([k,v])=>[k,v.length]))};
     return {translations:mapped,meta,review,report};

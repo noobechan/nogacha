@@ -365,7 +365,7 @@ def build(records, file_map, udata, aliases=None, alias_reviews=None,
         'stageRows': {cc:sum(bool(r.get('names',{}).get(cc) or trans['stages'].get(
                 '|'.join((r['category'],r['map'],r['stage'])),{}).get(cc))
                 for r in valid) for cc in ('kr','en','tw')},
-        'units': {cc:sum(bool(x.get(cc)) for x in trans['units'].values()) for cc in ('kr','en','tw')},
+        'units': {cc:sum(bool(x.get(cc)) for x in trans['units'].values()) for cc in ('ja','kr','en','tw')},
     }
     result['report']={'source':'https://github.com/JarJarBlink/JDB',
                       'generatedUtc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),

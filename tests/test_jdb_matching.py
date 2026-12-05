@@ -191,4 +191,5 @@ if __name__=='__main__':
     records[0]['units']=['店長']
     result=build(records,files,units,aliases={'店長':[99,0]})
     assert result['translations']['units']['店長']['ja']=='ネコ店長＆ネコ店員'
+    assert result['report']['coverage']['units']['ja']==1
     print('PASS: Japanese-only official unit name')

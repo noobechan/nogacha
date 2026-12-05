@@ -31,7 +31,8 @@ const uirun=s=>vm.runInContext(s,ui);
 uirun("jdb="+read('jdb-translations.json')+".translations;rebuild("+read('data.json')+".records);lang='jp'");
 assert(uirun("unitLabel('ラッパー')==='ネコラッパー'"));
 assert(uirun("unitLabel('タマゴ')==='ネコタマ号' && unitLabel('店長')==='ネコ店長＆ネコ店員'"));
-assert(uirun("Array.from(units.keys()).every(u=>translated('units',u,'ja'))"));
+// Newly synced records may precede the next JDB refresh; preserve original names until matched.
+assert(uirun("Array.from(units.keys()).filter(u=>jdb.units[u]?.ja).every(u=>unitLabel(u)===translated('units',u,'ja'))"));
 assert(uirun("!navItems().some(([k])=>k==='translations')"));
 assert(uirun("names.kr['開眼']==='각성 및 광란 스테이지'"));
 assert(uirun("Array.from(stages).some(([k,g])=>g.best&&stagePage(k,g.best.crown).includes('class=\"unit-list\"'))"));
