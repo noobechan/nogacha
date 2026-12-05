@@ -18,6 +18,7 @@ const countText=()=>tr('덱 수','枠数');
 const dateText=()=>tr('등록일','登録日');
 const heading=s=>`<h1>${esc(s)}</h1>`;
 const table=(heads,rows)=>`<div class="tablebox"><table><thead><tr>${heads.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${heads.length}">${none()}</td></tr>`}</tbody></table></div>`;
+const postLink=url=>/^https?:\/\//i.test(url)?`<a class="post-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${tr('게시물 열기','投稿を開く')}" title="${tr('게시물 열기','投稿を開く')}">🔗</a>`:'—';
 const row=(...cells)=>'<tr>'+cells.map(c=>`<td>${c}</td>`).join('')+'</tr>';
 const list=items=>`<div class="directory">${items.join('')||none()}</div>`;
 const stageLink=r=>anchor('stage',stageKey(r),stageLabel(r));
@@ -80,7 +81,7 @@ function stagePage(key,requested){
   const rows=g.crowns.get(selected).map(record=>{
     const p=playerKey(record.player);
     const name=p&&p!=='__unknown__'?anchor('player',p,valueLabel(record.player)):esc(valueLabel(record.player));
-    const url=/^https?:\/\//i.test(record.url)?`<a class="post-link" href="${esc(record.url)}" target="_blank" rel="noopener" aria-label="${tr('게시물 열기','投稿を開く')}" title="${tr('게시물 열기','投稿を開く')}">🔗</a>`:'—';
+    const url=postLink(record.url);
     return row(esc(record.slots),'<div class="unit-list">'+record.units.map(u=>'<span class="unit-line">'+(isUnit(u)?anchor('unit',u,unitLabel(u)):esc(unitLabel(u)))+'</span>').join('')+'</div>',name,esc(valueLabel(record.date)),url);
   });
   return back('map',mapKey(r),mapLabel(r))+`<div class="stage-heading">${heading(stageLabel(r))}</div>`+
@@ -115,7 +116,7 @@ function playerDetail(key){
   const p=players.find(x=>x.key===key);if(!p)return none();
   const posts=[...p.posts].sort((a,b)=>(Number.isFinite(dateValue(b))?dateValue(b):0)-(Number.isFinite(dateValue(a))?dateValue(a):0));
   return back('players','',title('players'))+heading(valueLabel(p.name))+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p>`+
-    table([stageText(),countText(),dateText(),tr('링크','リンク')],posts.map(r=>row(stageLink(r),esc(r.slots),esc(valueLabel(r.date)),/^https?:\/\//.test(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${tr('게시물','投稿')}</a>`:'—')));
+    table([stageText(),countText(),dateText(),tr('링크','リンク')],posts.map(r=>row(stageLink(r),esc(r.slots),esc(valueLabel(r.date)),postLink(r.url))));
 }
 function render(){
   const [v='',key='',star='']=location.hash.slice(2).split('/').map(s=>{try{return decodeURIComponent(s);}catch{return '';}});
