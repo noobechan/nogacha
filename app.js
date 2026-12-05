@@ -56,11 +56,7 @@ const categoryPaths=[
 ];
 function home(){
   const cards=categories.map((c,i)=>`<a class="card" href="${esc(href('category',c))}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${categoryPaths[i]}"/></svg><span>${esc(catLabel(c))}</span></a>`);
-  return `<div class="hero"><div class="hero-copy">${heading(tr('무과금 공략 기록','無課金攻略記録'))}${['stage','unit','player'].map(queryBox).join('')}</div>
-    <svg class="atlas" aria-hidden="true" viewBox="0 0 240 200" fill="none">
-    <g stroke-linejoin="round"><path class="layer rear" d="m16 114 110-53 98 44-109 65z"/><path class="layer mid" d="m16 101 110-53 98 44-109 65z"/>
-    <path class="layer front" d="m16 88 110-53 98 44-109 65z"/><g class="mesh"><path d="m43 75 99 54m-71-68 99 51m-72-64 100 48M41 102l109-56M64 115l111-58m-86 72 113-60"/></g>
-    <path class="trail" d="m65 93 33-17 26 12 40-21"/><g class="pins"><circle cx="65" cy="93" r="4"/><circle cx="98" cy="76" r="3"/><circle cx="124" cy="88" r="3"/><circle cx="164" cy="67" r="4"/><path d="M164 66V37l19 4-19 9"/></g></g></svg></div>
+  return `<div class="hero"><div class="hero-copy">${heading(tr('기캐플 공략 기록','無課金攻略記録'))}${['stage','unit','player'].map(queryBox).join('')}</div></div>
     <section><h2>${tr('스테이지 분류','ステージ分類')}</h2><div class="grid">${cards.join('')}</div></section>`;
 }
 function categoryPage(c){
@@ -88,7 +84,7 @@ function stagePage(key,requested){
     starTabs+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],rows);
 }
 function rankPage(){
-  return heading(title('decks'))+table(['#',stageText(),countText(),dateText()],stageRanking().map(({g,rank})=>
+  return heading(title('decks'))+queryBox('stage')+table(['#',stageText(),countText(),dateText()],stageRanking().map(({g,rank})=>
     row(rank,stageLink(g.row),esc(g.best.slots),esc(valueLabel(g.best.date)))));
 }
 function unitPage(){
@@ -105,9 +101,9 @@ function unitDetail(u){
     table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row(anchor('map',mapKey(r),mapLabel(r)),stageLink(r));}));
 }
 function playerPage(){
-  const subset=region==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;
+  const subset=lang==='kr'&&region==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;
   let last=0,rank=0;
-  const tabs=`<div class="tabs">${[['all',tr('전체','すべて')],['kr',tr('한국 플레이어','韓国プレイヤー')]].map(([k,label])=>`<button data-region="${k}" aria-pressed="${k===region}">${label}</button>`).join('')}</div>`;
+  const tabs=lang==='kr'?`<div class="tabs">${[['all','전체'],['kr','한국 플레이어']].map(([k,label])=>`<button data-region="${k}" aria-pressed="${k===region}">${label}</button>`).join('')}</div>`:'';
   return heading(title('players'))+queryBox('player')+tabs+table(['#',playerText(),tr('기록 수','記録数')],subset.map((p,i)=>{
     if(last!==p.count){last=p.count;rank=i+1;}return row(rank,anchor('player',p.key,valueLabel(p.name)),p.count);
   }));
@@ -121,9 +117,10 @@ function playerDetail(key){
 function render(){
   const [v='',key='',star='']=location.hash.slice(2).split('/').map(s=>{try{return decodeURIComponent(s);}catch{return '';}});
   const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:''})[v]??v;
-  const brand=tr('무과금 공략 기록','無課金攻略記録');
+  const brand=tr('기캐플 공략 기록','無課金攻略記録');
   document.documentElement.lang=lang==='kr'?'ko':'ja';document.title=brand;$('brand').textContent=brand;
-  $('source').textContent=tr('무과금 원본 시트','無課金元シート');$('sync').textContent=updated;
+  $('sync').textContent=updated;
+  $('language-toggle').dataset.active=lang==='jp'?'second':'first';
   for(const l of ['kr','jp']) $(l).setAttribute('aria-pressed',l===lang);
   $('nav').innerHTML=navItems().map(([view,name])=>`<a href="${href(view)}" aria-current="${active===view?'page':'false'}">${esc(name)}</a>`).join('');
   const pages={'':home,category:()=>categoryPage(key),map:()=>mapPage(key),stage:()=>stagePage(key,star),decks:rankPage,
@@ -136,6 +133,7 @@ function applyTheme(){
   const choice=localStorage.getItem('siteTheme');
   const theme=['light','dark'].includes(choice)?choice:systemTheme.matches?'dark':'light';
   document.documentElement.dataset.theme=theme;
+  $('theme-toggle').dataset.active=theme==='dark'?'second':'first';
   for(const [id,label] of [['light',tr('라이트 모드','ライトモード')],['dark',tr('다크 모드','ダークモード')]]){
     $(id).setAttribute('aria-pressed',theme===id);$(id).setAttribute('aria-label',label);$(id).title=label;
   }
@@ -162,17 +160,18 @@ document.addEventListener('click',event=>{
     {duration:360,easing:'ease-out'}).finished.then(()=>pulse.remove());
 },true);
 systemTheme.addEventListener('change',applyTheme);
-for(const l of ['kr','jp']) $(l).onclick=()=>{lang=l;localStorage.setItem('lang',l);transitionPage();};
+for(const l of ['kr','jp']) $(l).onclick=()=>{
+  if(lang===l)return;
+  lang=l;if(l==='jp')region='all';
+  localStorage.setItem('lang',l);transitionPage();
+};
 for(const id of ['light','dark']) $(id).onclick=()=>{
-  const switchTheme=()=>{localStorage.setItem('siteTheme',id);applyTheme();};
-  if(document.startViewTransition && !reducedMotion.matches && document.documentElement.dataset.theme!==id)
-    document.startViewTransition(switchTheme);
-  else switchTheme();
+  localStorage.setItem('siteTheme',id);applyTheme();
 };
 $('app').addEventListener('input',e=>{if(e.target.dataset.query)search(e.target);});
 $('app').addEventListener('click',e=>{
   const button=e.target.closest('button');if(!button)return;
-  if(button.dataset.region){region=button.dataset.region;transitionPage();}
+  if(lang==='kr'&&button.dataset.region){region=button.dataset.region;transitionPage();}
 
 });
 window.addEventListener('hashchange',()=>{transitionPage();window.scrollTo(0,0);});

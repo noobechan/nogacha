@@ -39,3 +39,14 @@ assert(uirun("Array.from(stages).some(([k,g])=>g.best&&stagePage(k,g.best.crown)
 assert(uirun("Array.from(stages).some(([k,g])=>g.best&&g.best.units.length>1&&stagePage(k,g.best.crown).includes('</span><span class=\"unit-line\">'))"));
 assert(read('style-upgrade.css').includes('white-space:nowrap;overflow-wrap:normal;word-break:normal'));
 console.log('PASS: official JP labels, navigation, category name and per-unit lines');
+
+// v0.12: brand, ranking search and locale-specific player tabs.
+assert(uirun("lang='kr';home().includes('기캐플 공략 기록')&&!home().includes('class=\"atlas\"')"));
+assert(uirun("rankPage().includes('data-query=\"stage\"')"));
+assert(uirun("region='kr';playerPage().includes('data-region=\"kr\"')"));
+assert(uirun("lang='jp';!playerPage().includes('data-region=') && home().includes('無課金攻略記録')"));
+assert(uirun("region='kr';const jpFiltered=playerPage();region='all';jpFiltered===playerPage()"));
+assert(!read('index.html').includes('id=\"source\"'));
+assert(read('index.html').includes('id=\"language-toggle\"')&&read('index.html').includes('id=\"theme-toggle\"'));
+assert(read('style-upgrade.css').includes('translateX(calc(100% + 1px))'));
+console.log('PASS: v0.12 brand, stage search, JP player scope and shared controls');
