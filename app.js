@@ -10,6 +10,9 @@ function navItems(){return [
   ['',tr('홈','ホーム')],['decks',tr('스테이지 랭킹','ステージランキング')],
   ['units',tr('유닛 순위','キャラランキング')],['players',tr('플레이어 순위','プレイヤーランキング')]];}
 const title=v=>navItems().find(([key])=>key===v)?.[1]||'';
+// Compact Japanese navigation labels; preserve complete page titles.
+const navLabel=(view,name)=>lang==='jp'?({'decks':'ステージ順位','units':'キャラ順位','players':'プレイヤー順位'})[view]||name:name;
+const syncLabel=()=>updated?tr('마지막 새로고침: ','最終更新日: ')+updated:'';
 const none=()=>tr('기록 없음','記録なし');
 const stageText=()=>tr('스테이지','ステージ');
 const playerText=()=>tr('플레이어','プレイヤー');
@@ -119,10 +122,10 @@ function render(){
   const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:''})[v]??v;
   const brand=tr('기캐플 공략 기록','無課金攻略記録');
   document.documentElement.lang=lang==='kr'?'ko':'ja';document.title=brand;$('brand').textContent=brand;
-  $('sync').textContent=updated;
+  $('sync').textContent=syncLabel();
   $('language-toggle').dataset.active=lang==='jp'?'second':'first';
   for(const l of ['kr','jp']) $(l).setAttribute('aria-pressed',l===lang);
-  $('nav').innerHTML=navItems().map(([view,name])=>`<a href="${href(view)}" aria-current="${active===view?'page':'false'}">${esc(name)}</a>`).join('');
+  $('nav').innerHTML=navItems().map(([view,name])=>`<a href="${href(view)}" aria-current="${active===view?'page':'false'}" aria-label="${esc(name)}">${esc(navLabel(view,name))}</a>`).join('');
   const pages={'':home,category:()=>categoryPage(key),map:()=>mapPage(key),stage:()=>stagePage(key,star),decks:rankPage,
     units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key)};
   $('app').innerHTML=loaded?(Object.hasOwn(pages,v)?pages[v]:home)():loadError?tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。'):tr('기록을 불러오는 중…','読み込み中…');

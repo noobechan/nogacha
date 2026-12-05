@@ -90,7 +90,7 @@ main{min-width:0;padding:26px 0 20px}h1,h2{line-height:1.24;letter-spacing:-.045
 }
 
 /* v0.12: shared sliding segmented language/theme controls. */
-html[lang="ko"] body{-webkit-text-stroke:.15px currentColor}
+html[lang="ko"] body{-webkit-text-stroke:.25px currentColor}
 html[lang="ja"] body{-webkit-text-stroke:0}
 .controls{gap:7px;flex:none}
 .controls .seg-toggle{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,var(--segment-width));gap:1px;padding:2px;margin:0;border:1px solid var(--line);border-radius:24px;background:var(--soft);--segment-width:29px;--segment-height:29px;--segment-active:var(--raised)}
@@ -99,8 +99,18 @@ html[lang="ja"] body{-webkit-text-stroke:0}
 .controls .seg-toggle[data-active="second"]::before{transform:translateX(calc(100% + 1px))}
 .controls .seg-toggle button,.controls .seg-toggle button[aria-pressed=true]{position:relative;z-index:1;display:grid;place-items:center;width:var(--segment-width);height:var(--segment-height);min-height:var(--segment-height);padding:0;border:0;border-radius:22px;background:transparent;box-shadow:none;color:var(--muted);transition:color .22s;transform:none}
 .controls .seg-toggle button[aria-pressed=true]{color:var(--ink)}
-.controls .language button{font:inherit;font-size:13px;font-weight:400;-webkit-text-stroke:0}
+.controls .language button{font-family:"M PLUS Rounded 1c",SquareRound,sans-serif;font-size:13px;font-weight:400;-webkit-text-stroke:0}
 .controls .theme button{font:19px/1 system-ui}
 .controls .seg-toggle button:focus-visible{outline-offset:-2px}
 @media(max-width:360px){.controls{gap:5px}.controls .language{--segment-width:32px}.brand{font-size:clamp(14px,4.7vw,17px)}}
 @media(prefers-reduced-motion:reduce){.controls .seg-toggle::before{transition:none!important}}
+
+/* v0.12.1: home title spacing and compact Japanese navigation. */
+.hero h1{font-size:clamp(25px,3vw,39px);margin-bottom:22px}
+@media(max-width:800px){
+ .hero h1{font-size:23px;margin-bottom:17px}
+ html[lang="ja"] .site-nav{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;overflow-x:auto;scrollbar-width:none}
+ html[lang="ja"] .site-nav::-webkit-scrollbar{display:none}
+ html[lang="ja"] .site-nav a{flex:0 0 auto;font-size:clamp(10.5px,3vw,12px);padding:5px clamp(3px,1vw,5px);gap:3px;letter-spacing:-.025em}
+ html[lang="ja"] .site-nav a:before{width:3px;height:3px}
+}

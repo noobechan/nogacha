@@ -50,3 +50,13 @@ assert(!read('index.html').includes('id=\"source\"'));
 assert(read('index.html').includes('id=\"language-toggle\"')&&read('index.html').includes('id=\"theme-toggle\"'));
 assert(read('style-upgrade.css').includes('translateX(calc(100% + 1px))'));
 console.log('PASS: v0.12 brand, stage search, JP player scope and shared controls');
+
+// v0.12.1: compact Japanese navigation and localized refresh date.
+assert(uirun("lang='jp';navItems().map(([v,n])=>navLabel(v,n)).join('|')==='ホーム|ステージ順位|キャラ順位|プレイヤー順位'"));
+assert(uirun("title('players')==='プレイヤーランキング'"));
+assert(uirun("updated='2026-12-05';syncLabel()==='最終更新日: 2026-12-05'"));
+assert(uirun("lang='kr';syncLabel()==='마지막 새로고침: 2026-12-05' && navLabel('decks',title('decks'))==='스테이지 랭킹'"));
+assert(uirun("updated='';syncLabel()===''"));
+assert(read('style-upgrade.css').includes('.controls .language button{font-family:"M PLUS Rounded 1c"'));
+assert(read('style-upgrade.css').includes('html[lang="ko"] body{-webkit-text-stroke:.25px currentColor}'));
+console.log('PASS: v0.12.1 compact navigation and localized refresh date');
