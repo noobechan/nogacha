@@ -1,0 +1,54 @@
+name: Refresh JDB multilingual names
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'build_jdb_translations.py'
+      - 'jdb-unit-aliases.json'
+      - 'jdb-map-aliases.json'
+      - 'jdb-stage-aliases.json'
+      - 'jdb-alias-review.json'
+      - 'manual-review.json'
+      - 'manual-review.js'
+      - '.github/workflows/jdb-translations.yml'
+  schedule:
+    - cron: '23 3 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: nogacha-jdb-localizations
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate multilingual matching rules
+        run: |
+          python tests/test_jdb_matching.py
+          python tests/test_manual_review.py
+          node tests/test_jdb_matching.cjs
+          node tests/smoke.cjs
+      - name: Download JDB and build checked names
+        run: python build_jdb_translations.py
+      - name: Ensure generated files exist
+        run: |
+          test -s jdb-translations.json
+          test -s jdb-report.json
+          test -s jdb-review.csv
+      - name: Commit verified translation overlay and review CSV
+        shell: bash
+        run: |
+          git add jdb-translations.json jdb-report.json jdb-review.csv
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'chore: update checked JDB four-language labels'
+            git push
+          fi

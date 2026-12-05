@@ -1,0 +1,54 @@
+:root {
+  color-scheme:dark; --bg:#17191c; --panel:#202327; --soft:#292d31; --ink:#f3f2ee;
+  --muted:#b0b5bb; --line:#393d42; --accent:#ffd16d; --tint:#3b3323;
+  font:15px/1.55 "Inter",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  color:var(--ink); background:var(--bg); scrollbar-gutter:stable;
+}
+:root[data-theme="light"] { color-scheme:light; --bg:#faf9f6; --panel:#fff; --soft:#f2f1ed;
+  --ink:#232321; --muted:#66665f; --line:#deded7; --accent:#835300; --tint:#fff0c9; }
+* {box-sizing:border-box}
+body {margin:0}
+button,input,select {font:inherit}
+button,.pill,.map-chip {color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:7px 12px}
+button,.link {cursor:pointer}
+button:hover,tbody tr:hover {background:var(--soft)}
+button.active,.site-nav button.active {background:var(--tint);color:var(--accent);font-weight:700}
+:focus-visible {outline:3px solid var(--accent);outline-offset:2px}
+a,.link {color:var(--accent);text-underline-offset:.2em}
+.wrap {max-width:1390px;margin:auto;display:grid;grid-template-columns:220px minmax(0,1fr);column-gap:clamp(24px,4vw,64px);padding:0 clamp(16px,4vw,64px)}
+.top {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
+.brand {font-weight:800;letter-spacing:-.045em;font-size:20px;display:flex;align-items:center;gap:9px}
+.brand::before {content:"";width:13px;height:16px;background:var(--accent);border-radius:3px 3px 1px 1px;clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%)}
+.controls,.links,.tabs,.suggestions {display:flex;gap:6px;flex-wrap:wrap}
+.controls button {font-size:13px;font-weight:600;min-height:34px}
+.site-nav {position:sticky;top:76px;align-self:start;display:grid;gap:4px;padding:12px 14px 18px 0;border-right:1px solid var(--line)}
+.site-nav button {text-align:left;border:0;background:transparent;padding:9px 12px;font-size:14px}
+.site-nav button:hover {background:var(--soft)}
+main {min-width:0;padding:26px 0}
+h1,h2,h3 {line-height:1.22;letter-spacing:-.04em;text-wrap:balance}
+h1 {font-size:clamp(28px,3.8vw,44px);margin:20px 0 10px}
+h2,.section-title {font-size:21px;margin:0 0 14px}
+section {margin:26px 0}
+.hero {padding:clamp(18px,3vw,36px);background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:14px}
+.hero h1 {margin:0}.hero p {margin:7px 0 14px}
+.search,select {background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.search {width:100%;font-size:16px}.compact-search {max-width:650px}
+.suggestions {flex-direction:column}.suggestions button {text-align:left}
+.grid,.feature-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:10px}
+.card,.notice,.tablebox,.review-tablebox,.scroll-panel {background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.card,.notice,.scroll-panel {padding:16px}.card {text-align:left}.card h3 {margin:0 0 8px}
+.grid button.card,.nav-card {font-weight:650}.nav-card span {display:block;margin-top:7px;font-size:13px;font-weight:400}
+.stat {font-size:30px;font-weight:750;font-variant-numeric:tabular-nums;margin-bottom:10px}
+.muted,.nav-card span,.footer,.empty {color:var(--muted)}.small,.map-chip,.footer {font-size:13px}
+.external-row,.tabs,.stat-pills {margin:14px 0}.scroll-panel {max-height:320px;overflow:auto;display:flex;flex-wrap:wrap;gap:5px}
+.tablebox,.review-tablebox {overflow:auto}.review-tablebox {max-height:560px}
+table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td {text-align:start;padding:10px 14px;border-bottom:1px solid var(--line)}
+th {background:var(--soft);color:var(--muted);font-size:13px}.review-tablebox th {position:sticky;top:0}
+tr:last-child td {border:0}tr[hidden] {display:none}.translation-coverage {min-width:540px}
+.footer {grid-column:1/-1;border-top:1px solid var(--line);padding:18px 0 28px}
+@media(max-width:800px) {
+ .wrap {display:block;padding:0 14px}.top {position:static;flex-wrap:wrap}.site-nav {position:static;display:flex;overflow-x:auto;border:0;border-bottom:1px solid var(--line);padding:8px 0;gap:2px}
+ .site-nav button {white-space:nowrap}.grid,.feature-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ main {padding:16px 0}.card {padding:13px}th,td {padding:9px;font-size:13px}
+}

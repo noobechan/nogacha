@@ -1,0 +1,25 @@
+{
+  "updated": "2026-12-05T07:57:39.272806+00:00",
+  "source": "https://docs.google.com/spreadsheets/d/12bhVk1tfC9N-U2eU9xie-XoW2gw85acQAukR-W2k3KY/edit",
+  "total_rows": 2163,
+  "valid_rows": 2120,
+  "placeholders": 43,
+  "unique_maps": 445,
+  "missing_kr_stage_rows": 0,
+  "missing_en_stage_rows": 3,
+  "missing_kr_maps": 0,
+  "missing_post_links": 470,
+  "categories": {
+    "旧レ": 324,
+    "真レ": 843,
+    "零レ": 327,
+    "塔": 181,
+    "降臨": 100,
+    "強襲": 48,
+    "超獣": 61,
+    "開眼": 81,
+    "コラボ": 95,
+    "他": 103
+  },
+  "jdb_overlay_available": true
+}
