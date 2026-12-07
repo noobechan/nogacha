@@ -208,3 +208,36 @@ body{overflow-x:clip}
  .grid>.card::after{font-size:12px}
 }
 @media(max-width:300px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+/* v0.15: compact unit chips and mobile-only stage record cards. */
+.stage-unit-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%}
+.stage-unit-chips .unit-chip{display:inline-block;min-width:0;max-width:100%;padding:4px 9px;border:1px solid var(--line);border-top-color:var(--panel-rim);border-radius:7px;background:linear-gradient(155deg,var(--raised),var(--panel));box-shadow:inset 0 1px var(--edge),0 1px 3px var(--shade);color:var(--ink);font-size:.92em;line-height:1.45;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;text-decoration:none}
+.stage-unit-chips a.unit-chip:focus-visible{outline-offset:2px}
+.stage-empty-units{color:var(--muted)}
+@media(hover:hover){.stage-unit-chips a.unit-chip:hover{border-color:var(--accent);background:var(--wash)}}
+.stage-record-table .tablebox table{min-width:0;table-layout:auto}
+.stage-record-table .tablebox th:nth-child(2){width:50%}
+.stage-record-table .tablebox td:nth-child(2){min-width:0;white-space:normal}
+.stage-record-table .tablebox td:nth-child(3),.stage-record-table .tablebox td:nth-child(3) a{white-space:normal;overflow-wrap:anywhere;word-break:normal}
+.stage-record-cards{display:none}
+@media(max-width:800px){
+ .stage-record-table{display:none}
+ .stage-record-cards{display:grid;gap:10px;margin:12px 0 20px;min-width:0}
+ .stage-record-card{min-width:0;padding:12px 13px;border:1px solid var(--line);border-top-color:var(--panel-rim);border-radius:13px;background:linear-gradient(150deg,var(--raised),var(--panel) 62%);box-shadow:inset 0 1px var(--panel-glint),inset 0 -1px 1px var(--shade),0 3px 6px var(--shade),0 10px 24px -15px var(--shade)}
+ .stage-record-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+ .stage-slot{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--wash);color:var(--accent);font-weight:700;white-space:nowrap;box-shadow:inset 0 1px var(--edge)}
+ .stage-record-player{min-width:0;font-weight:700;overflow-wrap:anywhere}
+ .stage-record-player a{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .stage-record-date{color:var(--muted);font-size:12px;white-space:nowrap}
+ .stage-record-post{justify-self:end;white-space:nowrap}
+ .stage-record-post .post-link{padding:3px;min-width:22px;text-align:center}
+ .stage-record-caption{margin:10px 0 7px;color:var(--muted);font-size:12px;font-weight:700}
+ .stage-record-card .unit-chip{font-size:13px;padding:4px 8px}
+}
+@media(max-width:340px){
+ .stage-record-card{padding:10px}
+ .stage-record-head{gap:5px}
+ .stage-record-date{font-size:11px}
+ .stage-slot{padding:4px 6px}
+ .stage-record-card .unit-chip{font-size:12px}
+}

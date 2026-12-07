@@ -173,14 +173,23 @@ function stagePage(key,requested){
   const r=g.row,stars=[...g.crowns.keys()].sort((a,b)=>a-b);
   const selected=g.crowns.has(Number(requested))?Number(requested):stars[0];
   const starTabs=starSelector(key,stars,selected);
-  const rows=g.crowns.get(selected).map(record=>{
+  const entries=g.crowns.get(selected).map(record=>{
     const p=playerKey(record.player);
     const name=p&&p!=='__unknown__'?anchor('player',p,valueLabel(record.player)):esc(valueLabel(record.player));
     const url=postLink(record.url);
-    return row(esc(record.slots),'<div class="unit-list">'+record.units.map(u=>'<span class="unit-line">'+(isUnit(u)?anchor('unit',u,unitLabel(u)):esc(unitLabel(u)))+'</span>').join('')+'</div>',name,esc(valueLabel(record.date)),url);
+    const slots=esc(record.slots),date=esc(valueLabel(record.date));
+    const chips=record.units.map(u=>isUnit(u)?anchor('unit',u,unitLabel(u),'unit-chip'):'<span class="unit-chip">'+esc(unitLabel(u))+'</span>').join('');
+    const lineup='<div class="stage-unit-chips">'+(chips||'<span class="stage-empty-units">—</span>')+'</div>';
+    const slotLabel=/^\d+$/.test(String(record.slots))?slots+tr('덱','枠'):slots;
+    return {
+      row:row(slots,lineup,name,date,url),
+      card:'<article class="stage-record-card"><div class="stage-record-head"><span class="stage-slot" aria-label="'+esc(countText()+': '+record.slots)+'">'+slotLabel+'</span><span class="stage-record-player" aria-label="'+esc(playerText()+': '+valueLabel(record.player))+'">'+name+'</span><span class="stage-record-date" aria-label="'+esc(dateText()+': '+valueLabel(record.date))+'">'+date+'</span><span class="stage-record-post">'+url+'</span></div><div class="stage-record-caption">'+tr('사용 유닛','使用キャラ')+'</div>'+lineup+'</article>'
+    };
   });
+  const desktop='<div class="stage-record-table">'+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],entries.map(e=>e.row))+'</div>';
+  const mobile='<div class="stage-record-cards">'+(entries.length?entries.map(e=>e.card).join(''):'<div class="stage-record-card">'+esc(none())+'</div>')+'</div>';
   return back('map',mapKey(r),mapLabel(r))+`<div class="stage-heading">${heading(stageLabel(r))}</div>`+
-    starTabs+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],rows);
+    starTabs+desktop+mobile;
 }
 function rankPage(){
   const ranked=stageRanking();
