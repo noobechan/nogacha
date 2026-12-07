@@ -148,3 +148,6 @@ html[lang="ja"] h1,html[lang="ja"] h2,html[lang="ja"] .brand,html[lang="ja"] .co
  #app .tablebox,#app .suggestions{touch-action:auto}
 }
 @media(prefers-reduced-motion:reduce){.site-nav .nav-indicator{transition:none!important}}
+
+/* Keep horizontal swipes from creating page-wide overflow; scrollable tables remain independent. */
+body{overflow-x:clip}

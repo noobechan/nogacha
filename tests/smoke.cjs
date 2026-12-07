@@ -89,3 +89,6 @@ assert(uirun("searchResults('player','싱싱한뉴비').direct.some(x=>x.rank===
 assert(uirun("searchResults('stage','경계Lv.MAX').direct.some(x=>x.label==='경계 Lv.MAX'&&x.meta)"));
 assert(uirun("transitionKind({view:''},{view:'players'})==='next' && transitionKind({view:'players'},{view:'decks'})==='prev' && transitionKind({view:'decks'},{view:'stage'})==='rise'"));
 console.log('PASS: v0.13 ranks, search metadata and page direction');
+
+assert(uirun("searchResults('stage','경계Lv.MAX').direct.some(x=>x.rank===2&&x.meta)"));
+assert(uirun("searchResults('player','a').direct.every((x,i,a)=>!i||x.rank!==a[i-1].rank||!x.korean||a[i-1].korean)"));

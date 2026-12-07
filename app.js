@@ -93,8 +93,11 @@ function searchResults(kind,input){
     if(Number.isFinite(score.direct))direct.push(item);
     else if(Number.isFinite(score.similar))similar.push(item);
   };
-  if(kind==='stage') for(const [id,{row:r}] of stages){
-    add(id,stageLabel(r),[r.stage,r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)],mapLabel(r));
+  if(kind==='stage'){
+    const ranks=new Map(stageRanking().map(({g,rank})=>[stageKey(g.row),rank]));
+    for(const [id,{row:r}] of stages){
+      add(id,stageLabel(r),[r.stage,r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)],mapLabel(r),ranks.get(id)??null);
+    }
   } else if(kind==='unit') for(const {id:u,rank} of unitRanking()){
     add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja')],'',rank);
   } else if(kind==='player') {
@@ -103,15 +106,27 @@ function searchResults(kind,input){
   }
   // Relevance first, then rank; preserve Korean-first ordering among tied ranks.
   const order=(a,b)=>a.score-b.score||(a.rank??Infinity)-(b.rank??Infinity)||Number(b.korean)-Number(a.korean)||a.label.localeCompare(b.label,lang==='jp'?'ja':'ko');
-  direct.sort(order);similar.sort(order);
-  return {direct:direct.slice(0,40),similar:similar.slice(0,8)};
+  // Keep tied players together and Korean members first inside each tied group,
+  // even when spelling relevance differs. Group order follows its best match.
+  const grouped=items=>{
+    items.sort(order);
+    const groups=new Map();
+    for(const item of items){
+      const key=item.rank===null?'unranked:'+item.id:'rank:'+item.rank;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(item);
+    }
+    return [...groups.values()].flatMap(group=>group.sort((a,b)=>Number(b.korean)-Number(a.korean)||order(a,b)));
+  };
+  return {direct:grouped(direct).slice(0,40),similar:grouped(similar).slice(0,8)};
 }
 function search(input){
   const kind=input.dataset.query,box=$('results-'+kind);
   if(!searchKey(input.value)){box.innerHTML='';return}
   const {direct,similar}=searchResults(kind,input.value);
   const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map((item,i)=>{
-    const meta=item.meta||(item.rank!==null&&item.rank!==items[i-1]?.rank?'#'+item.rank:'');
+    const rank=item.rank!==null&&item.rank!==items[i-1]?.rank?'#'+item.rank:'';
+    const meta=[item.meta,rank].filter(Boolean).join('  ');
     return '<a class="search-result" href="'+esc(href(kind,item.id))+'"><span class="search-name">'+esc(item.label)+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
   }).join('')+'</div>':'';
   box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
@@ -244,13 +259,15 @@ function applyTheme(){
   }
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-let pageAnimation,transitionSerial=0,filterSerial=0;
+let pageAnimation,transitionSerial=0,filterSerial=0,pendingRegion=null,filterAnimations=[];
 const ease='cubic-bezier(.22,.75,.25,1)';
 function animatePage(reason='route'){
   const app=$('app'),next=locationRoute(),kind=transitionKind(renderedRoute,next,reason);
   const serial=++transitionSerial;++filterSerial;
+  pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   pageAnimation?.cancel();
-  if(reducedMotion.matches||!app.animate){render();return}
+  if(reason==='route')updateNav(({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players'})[next.view]??next.view);
+  if(reducedMotion.matches||!app.animate){render();if(reason==='route')window.scrollTo(0,0);return}
   // Animate the real old page out, then slide the new page in from the corresponding side.
   const direction=kind==='next'?1:kind==='prev'?-1:0;
   const out=direction?[{opacity:1,transform:'translateX(0)'},{opacity:.25,transform:'translateX('+(-direction*24)+'%)'}]:[{opacity:1},{opacity:.15}];
@@ -265,24 +282,29 @@ function animatePage(reason='route'){
 }
 function transitionPage(reason='route'){animatePage(reason);}
 function transitionPlayerFilter(next){
-  if(lang!=='kr'||next===region)return;
+  if(lang!=='kr'||next===(pendingRegion??region))return;
+  const serial=++filterSerial;
+  filterAnimations.forEach(a=>a.cancel());filterAnimations=[];pendingRegion=null;
+  if(next===region)return;
   const app=$('app'),body=app.querySelector('tbody');
   if(!body||reducedMotion.matches||!body.animate){region=next;render();return}
-  const serial=++filterSerial;
+  pendingRegion=next;
   const oldRows=[...body.querySelectorAll('tr[data-player]')];
   const positions=new Map(oldRows.map(r=>[r.dataset.player,r.getBoundingClientRect().top]));
   const targetKeys=new Set(playerRankingView(next).map(p=>p.key));
   const leaving=oldRows.filter(r=>!targetKeys.has(r.dataset.player));
   const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:130,easing:ease,fill:'forwards'}));
+  filterAnimations=exit;
   const finish=()=>{
     if(serial!==filterSerial||locationRoute().view!=='players')return;
+    pendingRegion=null;filterAnimations=[];
     region=next;
     app.querySelectorAll('button[data-region]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.region===next?'true':'false'));
     body.innerHTML=playerRows().join('');
     for(const r of body.querySelectorAll('tr[data-player]')){
       const before=positions.get(r.dataset.player),after=r.getBoundingClientRect().top;
       const delta=before===undefined?10:Math.max(-800,Math.min(800,before-after));
-      r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?0:1},{transform:'translateY(0)',opacity:1}],{duration:320,easing:ease});
+      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?0:1},{transform:'translateY(0)',opacity:1}],{duration:320,easing:ease}));
     }
     const input=app.querySelector('input[data-query="player"]');if(input?.value)search(input);
   };
