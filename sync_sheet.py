@@ -17,9 +17,11 @@ TABS = ["旧レ", "真レ", "零レ", "塔", "降臨", "強襲", "超獣", "開�
 
 
 def read_tab(tab):
-    q = urllib.parse.urlencode({"tqx": "out:csv", "sheet": tab})
+    q = urllib.parse.urlencode({"tqx": "out:csv", "sheet": tab,
+                                "_": datetime.now(timezone.utc).timestamp()})
     url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/gviz/tq?{q}"
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; NyankoRecordsBot/1.1)"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; NyankoRecordsBot/1.1)",
+                                                        "Cache-Control": "no-cache", "Pragma": "no-cache"})
     with urllib.request.urlopen(req, timeout=40) as response:
         content = response.read().decode("utf-8-sig")
     if content.lstrip().lower().startswith(("<!doctype", "<html")):
@@ -69,11 +71,12 @@ def build():
             def value(j):
                 return row[j].strip() if 0 <= j < len(row) else ""
             for block_index, b in enumerate(blocks):
+                # Preserve map headers even on rows without a completed record.
+                if value(b["base"]):
+                    maps[block_index] = value(b["base"])
                 stage, slot = value(b["stage"]), value(b["slots"])
                 if not stage or not re.fullmatch(r"\d+(?:\.0+)?", slot):
                     continue
-                if value(b["base"]):
-                    maps[block_index] = value(b["base"])
                 map_name = maps.get(block_index, "")
                 if not map_name:
                     continue

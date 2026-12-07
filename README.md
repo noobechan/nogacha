@@ -20,7 +20,7 @@
 
 사용자가 지정한 한국어 명칭 28개는 수동 검토표에 기록되어 있습니다. 영어·번체 중 하나 이상의 표기가 빠진 항목 6개, 기존 유닛 약칭의 대응 관계를 재확인할 항목 6개는 `jdb-review.csv`에 수록했습니다.
 
-시트 동기화는 6시간마다, JDB 번역 갱신은 매일 실행합니다. 로컬에서는 `python build_jdb_translations.py`로 번역과 보고서를 다시 생성할 수 있습니다. 스냅샷은 `data.json`, 번역은 `jdb-translations.json`, 번역 집계는 `jdb-report.json`, 기록 품질 집계는 `audit.json`에 있습니다.
+시트 동기화는 매시간 17분에 예약되며, GitHub Actions의 예약 실행은 지연 또는 누락될 수 있습니다. 즉시 동기화가 필요하면 Actions의 Sync public sheet records에서 Run workflow를 실행합니다. JDB 번역 갱신은 매일 실행합니다. 로컬에서는 `python build_jdb_translations.py`로 번역과 보고서를 다시 생성할 수 있습니다. 스냅샷은 `data.json`, 번역은 `jdb-translations.json`, 번역 집계는 `jdb-report.json`, 기록 품질 집계는 `audit.json`에 있습니다.
 
 ## 번역 정책 / 근거
 
