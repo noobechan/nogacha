@@ -92,3 +92,11 @@ console.log('PASS: v0.13 ranks, search metadata and page direction');
 
 assert(uirun("searchResults('stage','경계Lv.MAX').direct.some(x=>x.rank===2&&x.meta)"));
 assert(uirun("searchResults('player','a').direct.every((x,i,a)=>!i||x.rank!==a[i-1].rank||!x.korean||a[i-1].korean)"));
+
+assert(uirun("starSelector('x',[1],1)===''"));
+assert(uirun("starSelector('x',[1,2,3,4],1).match(/>★<\\//g).length===1 && starSelector('x',[1,2,3,4],1).match(/>☆<\\//g).length===3"));
+assert(uirun("starSelector('x',[1,2,3,4],3).match(/>★<\\//g).length===3"));
+assert(uirun("starSelector('x',[1,3],1).includes('aria-disabled=\"true\"')"));
+assert(read('index.html').includes('data-view="players"'));
+assert(read('style-upgrade.css').includes('.wrap{zoom:.85}'));
+console.log('PASS: v0.14 star picker, static navigation and reference scale');

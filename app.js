@@ -125,7 +125,7 @@ function search(input){
   if(!searchKey(input.value)){box.innerHTML='';return}
   const {direct,similar}=searchResults(kind,input.value);
   const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map((item,i)=>{
-    const rank=item.rank!==null&&item.rank!==items[i-1]?.rank?'#'+item.rank:'';
+    const rank=kind!=='stage'&&item.rank!==null&&item.rank!==items[i-1]?.rank?'#'+item.rank:'';
     const meta=[item.meta,rank].filter(Boolean).join('  ');
     return '<a class="search-result" href="'+esc(href(kind,item.id))+'"><span class="search-name">'+esc(item.label)+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
   }).join('')+'</div>':'';
@@ -157,12 +157,22 @@ function mapPage(key){
   const r=stages.get(ids[0]).row;
   return back('category',r.category,catLabel(r.category))+heading(mapLabel(r))+list(ids.map(id=>anchor('stage',id,stageLabel(stages.get(id).row),'entry')));
 }
+function starSelector(key,stars,selected){
+  if(stars.length===1&&stars[0]===1)return '';
+  const max=Math.max(...stars);
+  const label=n=>tr(n+'성',n+'冠');
+  return '<div class="star-selector" role="group" aria-label="'+esc(tr('별 선택','冠の選択'))+'">'+Array.from({length:max},(_,i)=>{
+    const n=i+1,filled=n<=selected,cls='star-choice'+(filled?' filled':'');
+    if(!stars.includes(n))return '<span class="'+cls+' unavailable" aria-disabled="true" title="'+esc(label(n))+'">'+(filled?'★':'☆')+'</span>';
+    return '<a class="'+cls+'" href="'+esc(href('stage',key,n))+'" aria-current="'+(n===selected?'true':'false')+'" aria-label="'+esc(label(n))+'" title="'+esc(label(n))+'">'+(filled?'★':'☆')+'</a>';
+  }).join('')+'</div>';
+}
 function stagePage(key,requested){
   if(!stages.has(key) && key.split('|').length===4){requested=key.split('|').pop();key=key.slice(0,key.lastIndexOf('|'));}
   const g=stages.get(key);if(!g)return none();
   const r=g.row,stars=[...g.crowns.keys()].sort((a,b)=>a-b);
   const selected=g.crowns.has(Number(requested))?Number(requested):stars[0];
-  const starTabs=stars.length===1&&stars[0]===1?'':`<div class="tabs stars">${stars.map(n=>`<a href="${esc(href('stage',key,n))}" aria-current="${selected===n?'true':'false'}">★${n}</a>`).join('')}</div>`;
+  const starTabs=starSelector(key,stars,selected);
   const rows=g.crowns.get(selected).map(record=>{
     const p=playerKey(record.player);
     const name=p&&p!=='__unknown__'?anchor('player',p,valueLabel(record.player)):esc(valueLabel(record.player));
@@ -221,11 +231,11 @@ function moveNavIndicator(){
   if(!active||!indicator)return;
   indicator.style.width=active.offsetWidth+'px';indicator.style.height=active.offsetHeight+'px';
   indicator.style.transform='translate('+active.offsetLeft+'px,'+active.offsetTop+'px)';
-  indicator.style.opacity='1';
+  indicator.style.opacity='1';nav.classList.add('nav-ready');
 }
 function updateNav(active){
   const nav=$('nav'),items=navItems();
-  if(!nav.querySelector('.nav-indicator')){
+  if(!nav.querySelector('.nav-indicator')||nav.querySelectorAll('a[data-view]').length!==items.length){
     nav.innerHTML='<i class="nav-indicator" aria-hidden="true"></i>'+items.map(([view])=>'<a data-view="'+esc(view)+'" href="'+href(view)+'"></a>').join('');
   }
   const links=nav.querySelectorAll('a[data-view]');
@@ -244,7 +254,9 @@ function render(){
   updateNav(active);
   const pages={'':home,category:()=>categoryPage(key),map:()=>mapPage(key),stage:()=>stagePage(key,star),decks:rankPage,
     units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key)};
-  $('app').innerHTML=loaded?(Object.hasOwn(pages,v)?pages[v]:home)():loadError?tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。'):tr('기록을 불러오는 중…','読み込み中…');
+  const content=document.createElement('div');content.className='page-content';
+  content.innerHTML=loaded?(Object.hasOwn(pages,v)?pages[v]:home)():loadError?tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。'):tr('기록을 불러오는 중…','読み込み中…');
+  $('app').replaceChildren(content);
   renderedRoute=route;
   applyTheme();
 }
@@ -259,26 +271,37 @@ function applyTheme(){
   }
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-let pageAnimation,transitionSerial=0,filterSerial=0,pendingRegion=null,filterAnimations=[];
+let pageAnimation,filterSerial=0,pendingRegion=null,filterAnimations=[],outgoingPage=null,outgoingAnimation=null;
 const ease='cubic-bezier(.22,.75,.25,1)';
+function clearPageMotion(){
+  pageAnimation?.cancel();outgoingAnimation?.cancel();
+  outgoingPage?.remove();outgoingPage=null;outgoingAnimation=null;
+  $('app').classList.remove('is-sliding');
+}
 function animatePage(reason='route'){
   const app=$('app'),next=locationRoute(),kind=transitionKind(renderedRoute,next,reason);
-  const serial=++transitionSerial;++filterSerial;
-  pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
-  pageAnimation?.cancel();
-  if(reason==='route')updateNav(({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players'})[next.view]??next.view);
-  if(reducedMotion.matches||!app.animate){render();if(reason==='route')window.scrollTo(0,0);return}
-  // Animate the real old page out, then slide the new page in from the corresponding side.
+  ++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
+  clearPageMotion();
+  const old=app.querySelector('.page-content');
   const direction=kind==='next'?1:kind==='prev'?-1:0;
-  const out=direction?[{opacity:1,transform:'translateX(0)'},{opacity:.25,transform:'translateX('+(-direction*24)+'%)'}]:[{opacity:1},{opacity:.15}];
-  const incoming=direction?[{opacity:.25,transform:'translateX('+(direction*24)+'%)'},{opacity:1,transform:'translateX(0)'}]:kind==='rise'?[{opacity:0,transform:'translateY(24px)'},{opacity:1,transform:'translateY(0)'}]:[{opacity:.2,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}];
-  const outgoing=app.animate(out,{duration:kind==='language'?90:130,easing:ease,fill:'forwards'});pageAnimation=outgoing;
-  outgoing.finished.then(()=>{
-    if(serial!==transitionSerial)return;
-    render();if(reason==='route')window.scrollTo(0,0);
-    outgoing.cancel();
-    pageAnimation=app.animate(incoming,{duration:kind==='language'?150:kind==='rise'?280:230,easing:ease});
-  }).catch(()=>{});
+  const animate=!reducedMotion.matches&&typeof app.animate==='function'&&!!old;
+  render();
+  if(reason==='route')window.scrollTo(0,0);
+  if(!animate)return;
+  const fresh=app.querySelector('.page-content');if(!fresh)return;
+  if(direction){
+    old.classList.add('page-outgoing');old.setAttribute('aria-hidden','true');old.inert=true;
+    old.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+    app.classList.add('is-sliding');app.append(old);outgoingPage=old;
+    const duration=260;
+    outgoingAnimation=old.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+(-direction*100)+'%,0,0)'}],{duration,easing:ease,fill:'forwards'});
+    pageAnimation=fresh.animate([{transform:'translate3d('+(direction*100)+'%,0,0)'},{transform:'translate3d(0,0,0)'}],{duration,easing:ease});
+    outgoingAnimation.finished.then(()=>{old.remove();if(outgoingPage===old){outgoingPage=null;outgoingAnimation=null;app.classList.remove('is-sliding');}}).catch(()=>old.remove());
+  }else if(kind==='rise'){
+    pageAnimation=fresh.animate([{transform:'translate3d(0,18px,0)',opacity:.88},{transform:'translate3d(0,0,0)',opacity:1}],{duration:220,easing:ease});
+  }else{
+    pageAnimation=fresh.animate([{opacity:.86,transform:'translate3d(0,2px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:160,easing:ease});
+  }
 }
 function transitionPage(reason='route'){animatePage(reason);}
 function transitionPlayerFilter(next){
@@ -329,7 +352,7 @@ if(document.fonts?.ready)document.fonts.ready.then(moveNavIndicator);
 // Keep tap feedback on the viewport when navigation replaces the original control.
 document.addEventListener('click',event=>{
   const control=event.target.closest('a,button,input[type="search"]');
-  if(!control||reducedMotion.matches)return;
+  if(!control||reducedMotion.matches||control.closest('#nav,.controls,.star-selector'))return;
   const rect=control.getBoundingClientRect(), pulse=document.createElement('i');
   pulse.className='tap-pulse';pulse.setAttribute('aria-hidden','true');
   pulse.style.left=(event.detail?event.clientX:rect.left+rect.width/2)+'px';
@@ -353,12 +376,13 @@ $('app').addEventListener('click',e=>{
   if(lang==='kr'&&button.dataset.region)transitionPlayerFilter(button.dataset.region);
 
 });
-window.addEventListener('hashchange',()=>{transitionPage('route');if(reducedMotion.matches)window.scrollTo(0,0);});
+window.addEventListener('hashchange',()=>transitionPage('route'));
 window.receiveSheetData=data=>{
   if(!Array.isArray(data?.records))return;
+  clearPageMotion();++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   rebuild(data.records);updated=(data.updated||'').slice(0,10);loaded=true;render();
 };
-window.nogachaApplyJDBTranslations=data=>{jdb=data||{};render();};
+window.nogachaApplyJDBTranslations=data=>{clearPageMotion();++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];jdb=data||{};render();};
 async function load(){
   render();
   const json=async path=>{const res=await fetch(path,{cache:'no-store'});if(!res.ok)throw Error(res.status);return res.json();};
