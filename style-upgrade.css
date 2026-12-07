@@ -188,3 +188,23 @@ body{overflow-x:clip}
 .star-selector a[aria-current=true]{background:transparent;box-shadow:none}
 .star-selector a:active{transform:scale(.9)}
 @media(prefers-reduced-motion:reduce){.star-selector .star-choice{transition:none!important}}
+
+/* v0.14.1: category cards size to their actual available width, not viewport zoom. */
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+.grid>.card{min-width:0;container-type:inline-size;gap:clamp(5px,1vw,10px)}
+.grid>.card>span{flex:1 1 0;min-width:0;max-width:100%;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;font-size:clamp(11px,7.5cqi,15px);line-height:1.35;letter-spacing:-.035em}
+.grid>.card>svg,.grid>.card::after{flex:0 0 auto}
+.grid>.card::after{margin-left:0}
+@media(max-width:800px){
+ .grid{grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
+ .grid>.card{gap:6px;padding:10px}
+ .grid>.card>svg{width:25px;height:25px;padding:5px}
+}
+@media(max-width:540px){
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .grid>.card{gap:5px;padding:9px 7px}
+ .grid>.card>svg{width:21px;height:21px;padding:4px}
+ .grid>.card>span{font-size:clamp(10.5px,7.5cqi,14px)}
+ .grid>.card::after{font-size:12px}
+}
+@media(max-width:300px){.grid{grid-template-columns:minmax(0,1fr)}}
