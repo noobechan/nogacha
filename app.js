@@ -25,6 +25,17 @@ const postLink=url=>/^https?:\/\//i.test(url)?`<a class="post-link" href="${esc(
 const row=(...cells)=>'<tr>'+cells.map(c=>`<td>${c}</td>`).join('')+'</tr>';
 const list=items=>`<div class="directory">${items.join('')||none()}</div>`;
 const stageLink=r=>anchor('stage',stageKey(r),stageLabel(r));
+const rankCell=(rank,previous)=>rank===previous?'':String(rank);
+function unitRanking(){
+  const sorted=[...units].sort(([a,x],[b,y])=>y.count-x.count||a.localeCompare(b,'ja'));
+  let previous=-1,rank=0;
+  return sorted.map(([id,entry],i)=>{if(entry.count!==previous){previous=entry.count;rank=i+1}return {id,entry,rank};});
+}
+function playerRankingView(scope=region){
+  const subset=scope==='kr'&&lang==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;
+  let previous=-1,rank=0;
+  return subset.map((p,i)=>{if(p.count!==previous){previous=p.count;rank=i+1}return {...p,rank};});
+}
 const catLabel=c=>names[lang][c]||c;
 const back=(v,k,s)=>anchor(v,k,'‹ '+s,'back');
 const queryLabel=k=>({stage:tr('스테이지 검색','ステージ検索'),unit:tr('유닛 검색','キャラ検索'),player:tr('플레이어 검색','プレイヤー検索')})[k];
@@ -75,20 +86,23 @@ function searchScore(query,fields){
 function searchResults(kind,input){
   const q=searchKey(input),direct=[],similar=[];
   if(!q)return {direct,similar};
-  const add=(id,label,fields)=>{
+  const add=(id,label,fields,meta='',rank=null,korean=false)=>{
+
     const score=searchScore(q,[label,...fields]);
-    const item={id,label,score:Number.isFinite(score.direct)?score.direct:score.similar};
+    const item={id,label,meta,rank,korean,score:Number.isFinite(score.direct)?score.direct:score.similar};
     if(Number.isFinite(score.direct))direct.push(item);
     else if(Number.isFinite(score.similar))similar.push(item);
   };
   if(kind==='stage') for(const [id,{row:r}] of stages){
-    add(id,stageLabel(r)+' · '+mapLabel(r),[r.stage,stageLabel(r),r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)]);
-  } else if(kind==='unit') for(const u of units.keys()){
-    add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja')]);
-  } else if(kind==='player') for(const p of players){
-    add(p.key,p.name,[p.key,...p.raws]);
+    add(id,stageLabel(r),[r.stage,r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)],mapLabel(r));
+  } else if(kind==='unit') for(const {id:u,rank} of unitRanking()){
+    add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja')],'',rank);
+  } else if(kind==='player') {
+    const scope=lang==='kr'&&locationRoute().view==='players'?region:'all';
+    for(const p of playerRankingView(scope))add(p.key,p.name,[p.key,...p.raws],'',p.rank,KOREAN_PLAYERS.has(p.key));
   }
-  const order=(a,b)=>a.score-b.score||a.label.localeCompare(b.label,lang==='jp'?'ja':'ko');
+  // Relevance first, then rank; preserve Korean-first ordering among tied ranks.
+  const order=(a,b)=>a.score-b.score||(a.rank??Infinity)-(b.rank??Infinity)||Number(b.korean)-Number(a.korean)||a.label.localeCompare(b.label,lang==='jp'?'ja':'ko');
   direct.sort(order);similar.sort(order);
   return {direct:direct.slice(0,40),similar:similar.slice(0,8)};
 }
@@ -96,7 +110,10 @@ function search(input){
   const kind=input.dataset.query,box=$('results-'+kind);
   if(!searchKey(input.value)){box.innerHTML='';return}
   const {direct,similar}=searchResults(kind,input.value);
-  const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map(item=>anchor(kind,item.id,item.label)).join('')+'</div>':'';
+  const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map((item,i)=>{
+    const meta=item.meta||(item.rank!==null&&item.rank!==items[i-1]?.rank?'#'+item.rank:'');
+    return '<a class="search-result" href="'+esc(href(kind,item.id))+'"><span class="search-name">'+esc(item.label)+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
+  }).join('')+'</div>':'';
   box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
 }
 const categoryPaths=[
@@ -141,15 +158,14 @@ function stagePage(key,requested){
     starTabs+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],rows);
 }
 function rankPage(){
-  return heading(title('decks'))+queryBox('stage')+table(['#',stageText(),countText(),dateText()],stageRanking().map(({g,rank})=>
-    row(rank,stageLink(g.row),esc(g.best.slots),esc(valueLabel(g.best.date)))));
+  const ranked=stageRanking();
+  return heading(title('decks'))+queryBox('stage')+table(['#',stageText(),countText(),dateText()],ranked.map(({g,rank},i)=>
+    row(rankCell(rank,ranked[i-1]?.rank),stageLink(g.row),esc(g.best.slots),esc(valueLabel(g.best.date)))));
 }
 function unitPage(){
-  const sorted=[...units].sort(([a,x],[b,y])=>y.count-x.count||a.localeCompare(b,'ja'));
-  let last=0,rank=0;
-  return heading(title('units'))+queryBox('unit')+table(['#',unitText(),tr('사용 횟수','使用回数')],sorted.map(([u,e],i)=>{
-    if(last!==e.count){last=e.count;rank=i+1;}return row(rank,anchor('unit',u,unitLabel(u)),e.count);
-  }));
+  const ranked=unitRanking();
+  return heading(title('units'))+queryBox('unit')+table(['#',unitText(),tr('사용 횟수','使用回数')],ranked.map(({id,entry,rank},i)=>
+    row(rankCell(rank,ranked[i-1]?.rank),anchor('unit',id,unitLabel(id)),entry.count)));
 }
 function unitDetail(u){
   const info=units.get(u);if(!info)return none();
@@ -157,13 +173,13 @@ function unitDetail(u){
     `<p>${tr('사용 기록','使用記録')} ${info.count} · ${stageText()} ${info.stages.size}</p>`+
     table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row(anchor('map',mapKey(r),mapLabel(r)),stageLink(r));}));
 }
+function playerRows(scope=region){
+  const ranked=playerRankingView(scope);
+  return ranked.map((p,i)=>'<tr data-player="'+esc(p.key)+'">'+[rankCell(p.rank,ranked[i-1]?.rank),anchor('player',p.key,valueLabel(p.name)),p.count].map(c=>'<td>'+c+'</td>').join('')+'</tr>');
+}
 function playerPage(){
-  const subset=lang==='kr'&&region==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;
-  let last=0,rank=0;
-  const tabs=lang==='kr'?`<div class="tabs">${[['all','전체'],['kr','한국 플레이어']].map(([k,label])=>`<button data-region="${k}" aria-pressed="${k===region}">${label}</button>`).join('')}</div>`:'';
-  return heading(title('players'))+queryBox('player')+tabs+table(['#',playerText(),tr('기록 수','記録数')],subset.map((p,i)=>{
-    if(last!==p.count){last=p.count;rank=i+1;}return row(rank,anchor('player',p.key,valueLabel(p.name)),p.count);
-  }));
+  const tabs=lang==='kr'?'<div class="tabs player-tabs">'+[['all','전체'],['kr','한국 플레이어']].map(([k,label])=>'<button data-region="'+k+'" aria-pressed="'+(k===region)+'">'+label+'</button>').join('')+'</div>':'';
+  return heading(title('players'))+queryBox('player')+tabs+table(['#',playerText(),tr('기록 수','記録数')],playerRows());
 }
 function playerDetail(key){
   const p=players.find(x=>x.key===key);if(!p)return none();
@@ -171,18 +187,50 @@ function playerDetail(key){
   return back('players','',title('players'))+heading(valueLabel(p.name))+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p>`+
     table([stageText(),countText(),dateText(),tr('링크','リンク')],posts.map(r=>row(stageLink(r),esc(r.slots),esc(valueLabel(r.date)),postLink(r.url))));
 }
+const mainPages=['','decks','units','players'];
+function locationRoute(){
+  const [view='',key='',star='']=(typeof location==='undefined'?'':location.hash).slice(2).split('/').map(s=>{try{return decodeURIComponent(s);}catch{return ''; }});
+  return {view,key,star};
+}
+function routeIndex(v){return mainPages.indexOf(v);}
+function transitionKind(from,to,reason='route'){
+  if(reason==='language')return 'language';
+  if(routeIndex(from.view)>=0&&routeIndex(to.view)>=0&&from.view!==to.view)return routeIndex(to.view)>routeIndex(from.view)?'next':'prev';
+  if(from.view===to.view&&from.key===to.key)return 'fade';
+  return 'rise';
+}
+let renderedRoute={view:'',key:'',star:''};
+let navFrame=0;
+function moveNavIndicator(){
+  const nav=$('nav'),active=nav.querySelector('[aria-current="page"]'),indicator=nav.querySelector('.nav-indicator');
+  if(!active||!indicator)return;
+  indicator.style.width=active.offsetWidth+'px';indicator.style.height=active.offsetHeight+'px';
+  indicator.style.transform='translate('+active.offsetLeft+'px,'+active.offsetTop+'px)';
+  indicator.style.opacity='1';
+}
+function updateNav(active){
+  const nav=$('nav'),items=navItems();
+  if(!nav.querySelector('.nav-indicator')){
+    nav.innerHTML='<i class="nav-indicator" aria-hidden="true"></i>'+items.map(([view])=>'<a data-view="'+esc(view)+'" href="'+href(view)+'"></a>').join('');
+  }
+  const links=nav.querySelectorAll('a[data-view]');
+  items.forEach(([view,name],i)=>{const a=links[i];a.textContent=navLabel(view,name);a.setAttribute('aria-label',name);a.setAttribute('aria-current',active===view?'page':'false');});
+  moveNavIndicator();
+  cancelAnimationFrame(navFrame);navFrame=requestAnimationFrame(moveNavIndicator);
+}
 function render(){
-  const [v='',key='',star='']=location.hash.slice(2).split('/').map(s=>{try{return decodeURIComponent(s);}catch{return '';}});
+  const route=locationRoute(),{view:v,key,star}=route;
   const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:''})[v]??v;
   const brand=tr('기캐플 공략 기록','無課金攻略記録');
   document.documentElement.lang=lang==='kr'?'ko':'ja';document.title=brand;$('brand').textContent=brand;
   $('sync').textContent=syncLabel();
   $('language-toggle').dataset.active=lang==='jp'?'second':'first';
   for(const l of ['kr','jp']) $(l).setAttribute('aria-pressed',l===lang);
-  $('nav').innerHTML=navItems().map(([view,name])=>`<a href="${href(view)}" aria-current="${active===view?'page':'false'}" aria-label="${esc(name)}">${esc(navLabel(view,name))}</a>`).join('');
+  updateNav(active);
   const pages={'':home,category:()=>categoryPage(key),map:()=>mapPage(key),stage:()=>stagePage(key,star),decks:rankPage,
     units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key)};
   $('app').innerHTML=loaded?(Object.hasOwn(pages,v)?pages[v]:home)():loadError?tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。'):tr('기록을 불러오는 중…','読み込み中…');
+  renderedRoute=route;
   applyTheme();
 }
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
@@ -196,14 +244,66 @@ function applyTheme(){
   }
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-let pageAnimation;
-function transitionPage(){
-  render();
-  if(reducedMotion.matches)return;
+let pageAnimation,transitionSerial=0,filterSerial=0;
+const ease='cubic-bezier(.22,.75,.25,1)';
+function animatePage(reason='route'){
+  const app=$('app'),next=locationRoute(),kind=transitionKind(renderedRoute,next,reason);
+  const serial=++transitionSerial;++filterSerial;
   pageAnimation?.cancel();
-  pageAnimation=$('app').animate([{opacity:.65,transform:'translateY(6px)'},{opacity:1,transform:'none'}],
-    {duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
+  if(reducedMotion.matches||!app.animate){render();return}
+  // Animate the real old page out, then slide the new page in from the corresponding side.
+  const direction=kind==='next'?1:kind==='prev'?-1:0;
+  const out=direction?[{opacity:1,transform:'translateX(0)'},{opacity:.25,transform:'translateX('+(-direction*24)+'%)'}]:[{opacity:1},{opacity:.15}];
+  const incoming=direction?[{opacity:.25,transform:'translateX('+(direction*24)+'%)'},{opacity:1,transform:'translateX(0)'}]:kind==='rise'?[{opacity:0,transform:'translateY(24px)'},{opacity:1,transform:'translateY(0)'}]:[{opacity:.2,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}];
+  const outgoing=app.animate(out,{duration:kind==='language'?90:130,easing:ease,fill:'forwards'});pageAnimation=outgoing;
+  outgoing.finished.then(()=>{
+    if(serial!==transitionSerial)return;
+    render();if(reason==='route')window.scrollTo(0,0);
+    outgoing.cancel();
+    pageAnimation=app.animate(incoming,{duration:kind==='language'?150:kind==='rise'?280:230,easing:ease});
+  }).catch(()=>{});
 }
+function transitionPage(reason='route'){animatePage(reason);}
+function transitionPlayerFilter(next){
+  if(lang!=='kr'||next===region)return;
+  const app=$('app'),body=app.querySelector('tbody');
+  if(!body||reducedMotion.matches||!body.animate){region=next;render();return}
+  const serial=++filterSerial;
+  const oldRows=[...body.querySelectorAll('tr[data-player]')];
+  const positions=new Map(oldRows.map(r=>[r.dataset.player,r.getBoundingClientRect().top]));
+  const targetKeys=new Set(playerRankingView(next).map(p=>p.key));
+  const leaving=oldRows.filter(r=>!targetKeys.has(r.dataset.player));
+  const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:130,easing:ease,fill:'forwards'}));
+  const finish=()=>{
+    if(serial!==filterSerial||locationRoute().view!=='players')return;
+    region=next;
+    app.querySelectorAll('button[data-region]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.region===next?'true':'false'));
+    body.innerHTML=playerRows().join('');
+    for(const r of body.querySelectorAll('tr[data-player]')){
+      const before=positions.get(r.dataset.player),after=r.getBoundingClientRect().top;
+      const delta=before===undefined?10:Math.max(-800,Math.min(800,before-after));
+      r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?0:1},{transform:'translateY(0)',opacity:1}],{duration:320,easing:ease});
+    }
+    const input=app.querySelector('input[data-query="player"]');if(input?.value)search(input);
+  };
+  Promise.all(exit.map(a=>a.finished.catch(()=>{}))).then(finish);
+}
+// Native horizontal swipe gestures only on root pages; don't hijack tables, controls or text fields.
+let swipeStart=null;
+$('app').addEventListener('touchstart',event=>{
+  const t=event.touches[0];
+  swipeStart=event.touches.length===1&&routeIndex(locationRoute().view)>=0&&t.clientX>22&&t.clientX<window.innerWidth-22&&!event.target.closest('.tablebox,.suggestions,input,button,a')?{x:t.clientX,y:t.clientY}:null;
+},{passive:true});
+$('app').addEventListener('touchcancel',()=>{swipeStart=null},{passive:true});
+$('app').addEventListener('touchend',event=>{
+  if(!swipeStart)return;const t=event.changedTouches[0],dx=t.clientX-swipeStart.x,dy=t.clientY-swipeStart.y;swipeStart=null;
+  if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.6)return;
+  const i=routeIndex(locationRoute().view),next=i+(dx<0?1:-1);
+  if(i>=0&&next>=0&&next<mainPages.length)location.hash=href(mainPages[next]);
+},{passive:true});
+window.addEventListener('resize',moveNavIndicator);
+if(document.fonts?.ready)document.fonts.ready.then(moveNavIndicator);
+
 // Keep tap feedback on the viewport when navigation replaces the original control.
 document.addEventListener('click',event=>{
   const control=event.target.closest('a,button,input[type="search"]');
@@ -220,7 +320,7 @@ systemTheme.addEventListener('change',applyTheme);
 for(const l of ['kr','jp']) $(l).onclick=()=>{
   if(lang===l)return;
   lang=l;if(l==='jp')region='all';
-  localStorage.setItem('lang',l);transitionPage();
+  localStorage.setItem('lang',l);transitionPage('language');
 };
 for(const id of ['light','dark']) $(id).onclick=()=>{
   localStorage.setItem('siteTheme',id);applyTheme();
@@ -228,10 +328,10 @@ for(const id of ['light','dark']) $(id).onclick=()=>{
 $('app').addEventListener('input',e=>{if(e.target.dataset.query)search(e.target);});
 $('app').addEventListener('click',e=>{
   const button=e.target.closest('button');if(!button)return;
-  if(lang==='kr'&&button.dataset.region){region=button.dataset.region;transitionPage();}
+  if(lang==='kr'&&button.dataset.region)transitionPlayerFilter(button.dataset.region);
 
 });
-window.addEventListener('hashchange',()=>{transitionPage();window.scrollTo(0,0);});
+window.addEventListener('hashchange',()=>{transitionPage('route');if(reducedMotion.matches)window.scrollTo(0,0);});
 window.receiveSheetData=data=>{
   if(!Array.isArray(data?.records))return;
   rebuild(data.records);updated=(data.updated||'').slice(0,10);loaded=true;render();

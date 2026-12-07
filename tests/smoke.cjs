@@ -79,3 +79,13 @@ assert(uirun("searchResults('player','싱싱한누비').similar.some(x=>x.id==='
 assert(uirun("searchResults('unit','x').similar.length===0 && searchResults('unit','zzzzzzzzzz').similar.length===0"));
 assert(uirun("const sr=searchResults('unit','고양이');sr.similar.length<=8 && sr.direct.every(x=>!sr.similar.some(y=>y.id===x.id))"));
 console.log('PASS: fuzzy searches, spelling, exact priority and false-positive guards');
+
+// v0.13: canonical ranks, search metadata, tie rendering, direction.
+assert(uirun("lang='kr';region='all';unitRanking().every((x,i,a)=>i===0||x.entry.count!==a[i-1].entry.count||x.rank===a[i-1].rank)"));
+assert(uirun("playerRankingView('all').every((x,i,a)=>!i||x.count!==a[i-1].count||!KOREAN_PLAYERS.has(x.key)||KOREAN_PLAYERS.has(a[i-1].key))"));
+assert(uirun("rankCell(2,2)==='' && rankCell(7,2)==='7'"));
+assert(uirun("searchResults('unit','무트').direct.some(x=>x.rank===unitRanking().find(y=>y.id===x.id).rank)"));
+assert(uirun("searchResults('player','싱싱한뉴비').direct.some(x=>x.rank===players.find(y=>y.key===x.id).rank)"));
+assert(uirun("searchResults('stage','경계Lv.MAX').direct.some(x=>x.label==='경계 Lv.MAX'&&x.meta)"));
+assert(uirun("transitionKind({view:''},{view:'players'})==='next' && transitionKind({view:'players'},{view:'decks'})==='prev' && transitionKind({view:'decks'},{view:'stage'})==='rise'"));
+console.log('PASS: v0.13 ranks, search metadata and page direction');
