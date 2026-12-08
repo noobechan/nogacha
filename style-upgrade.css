@@ -354,5 +354,15 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{-webkit-text-strok
 @media(max-width:800px){.player-ranking-table .tablebox{margin-top:14px}}
 
 /* v0.18.6: reduce layout/paint work during route changes; tighten unit rows by 1px total. */
-.unit-ranking-table .tablebox tbody td{padding-block:9.5px}
-@media(max-width:800px){.unit-ranking-table .tablebox tbody td{padding-block:7.5px}}
+.unit-ranking-table .tablebox tbody td{padding-block:9px}
+@media(max-width:800px){.unit-ranking-table .tablebox tbody td{padding-block:7px}}
+
+/* v0.18.7: incremental stage list; fixed column geometry avoids remeasuring all rows. */
+.stage-ranking-table .tablebox table{table-layout:fixed;min-width:0;width:100%}
+.stage-ranking-table .tablebox th:nth-child(1){width:clamp(36px,8%,72px)}
+.stage-ranking-table .tablebox th:nth-child(3){width:clamp(48px,12%,90px)}
+.stage-ranking-table .tablebox th:nth-child(4){width:clamp(92px,22%,150px)}
+.stage-ranking-table .tablebox td:nth-child(2){min-width:0;white-space:normal;overflow-wrap:anywhere}
+.stage-rank-more{display:flex;justify-content:center;margin:-8px 0 18px}
+.stage-rank-more button{padding:6px 16px;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--muted);font-size:13px}
+@media(max-width:800px){.stage-ranking-table .tablebox th:nth-child(1){width:clamp(32px,9%,42px)}.stage-ranking-table .tablebox th:nth-child(3){width:clamp(42px,12%,60px)}.stage-ranking-table .tablebox th:nth-child(4){width:clamp(78px,22%,110px)}}

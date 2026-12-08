@@ -243,10 +243,49 @@ function stagePage(key,requested){
   return back('map',mapKey(r),mapLabel(r))+`<div class="stage-heading">${heading(stageLabel(r),true)}</div>`+
     starTabs+desktop+mobile+'<p class="stage-evolution-note">'+esc(tr('진화 형태는 고려하지 않습니다.','進化形態は考慮しません。'))+'</p>';
 }
+const STAGE_RANK_BATCH=40;
+function stageRankRows(ranked,start=0,count=STAGE_RANK_BATCH){
+  return ranked.slice(start,start+count).map(({g,rank},offset)=>{
+    const i=start+offset;
+    return row(rankCell(rank,ranked[i-1]?.rank),stageMapLink(g.row),esc(g.best.slots),esc(valueLabel(g.best.date)));
+  });
+}
 function rankPage(){
-  const ranked=stageRanking();
-  return heading(title('decks'))+queryBox('stage')+'<div class="stage-ranking-table">'+table(['#',stageText(),countText(),dateText()],ranked.map(({g,rank},i)=>
-    row(rankCell(rank,ranked[i-1]?.rank),stageMapLink(g.row),esc(g.best.slots),esc(valueLabel(g.best.date)))))+'</div>';
+  const ranked=stageRanking(),first=stageRankRows(ranked);
+  const more=ranked.length>first.length?'<div class="stage-rank-more"><button type="button" data-stage-rank-more>'+esc(tr('더 보기','もっと見る'))+'</button></div>':'';
+  return heading(title('decks'))+queryBox('stage')+'<div class="stage-ranking-table" data-stage-rank-count="'+first.length+'">'+table(['#',stageText(),countText(),dateText()],first)+more+'</div>';
+}
+// Only materialize the next slice near the end of the displayed list.
+let stageRankObserver=null,stageRankFrame=0;
+function stopStageRankLoading(){
+  stageRankObserver?.disconnect();stageRankObserver=null;
+  if(stageRankFrame)cancelAnimationFrame(stageRankFrame);
+  stageRankFrame=0;
+}
+function appendStageRankRows(container,count=STAGE_RANK_BATCH){
+  if(!container?.isConnected)return;
+  const ranked=stageRanking(),start=Number(container.dataset.stageRankCount)||0;
+  const next=stageRankRows(ranked,start,count);
+  if(!next.length){container.querySelector('.stage-rank-more')?.remove();stopStageRankLoading();return}
+  container.querySelector('tbody').insertAdjacentHTML('beforeend',next.join(''));
+  const end=start+next.length;container.dataset.stageRankCount=String(end);
+  if(end>=ranked.length){container.querySelector('.stage-rank-more')?.remove();stopStageRankLoading();}
+}
+function observeStageRanking(container){
+  stopStageRankLoading();
+  const more=container?.querySelector('.stage-rank-more');
+  if(!more||typeof IntersectionObserver!=='function')return;
+  const observer=new IntersectionObserver(entries=>{
+    if(!entries.some(e=>e.isIntersecting)||stageRankFrame||!container.isConnected)return;
+    stageRankFrame=requestAnimationFrame(()=>{
+      stageRankFrame=0;
+      if(stageRankObserver!==observer||!container.isConnected)return;
+      appendStageRankRows(container);
+      // Recheck after each bounded batch, even if the sentinel remains visible.
+      if(stageRankObserver===observer&&more.isConnected){observer.unobserve(more);observer.observe(more);}
+    });
+  },{rootMargin:'0px 0px 450px 0px'});
+  stageRankObserver=observer;observer.observe(more);
 }
 function unitPage(){
   const ranked=unitRanking();
@@ -333,7 +372,9 @@ function render(){
     units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key)};
   const content=document.createElement('div');content.className='page-content';
   content.innerHTML=loaded?cachedPageMarkup(route,Object.hasOwn(pages,v)?pages[v]:home):loadError?tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。'):tr('기록을 불러오는 중…','読み込み中…');
+  stopStageRankLoading();
   $('app').replaceChildren(content);
+  if(v==='decks')observeStageRanking(content.querySelector('.stage-ranking-table'));
   renderedRoute=route;
   applyTheme();
 }
@@ -441,7 +482,13 @@ $('app').addEventListener('click',e=>{
     }
     return;
   }
-  const button=e.target.closest('button');if(button?.dataset.region)transitionPlayerFilter(button.dataset.region);
+  const button=e.target.closest('button');
+  if(button?.hasAttribute('data-stage-rank-more')){
+    const container=button.closest('.stage-ranking-table');appendStageRankRows(container);
+    if(container?.querySelector('.stage-rank-more'))observeStageRanking(container);
+    return;
+  }
+  if(button?.dataset.region)transitionPlayerFilter(button.dataset.region);
 });
 let routeDepth=Number.isInteger(history.state?.nogachaDepth)?history.state.nogachaDepth:0;
 history.replaceState({...history.state,nogachaDepth:routeDepth},'',location.href);
@@ -458,8 +505,17 @@ window.receiveSheetData=data=>{
   rebuild(data.records);clearRenderCache();updated=data.updated||'';loaded=true;render();
 };
 function renderPreservingSearch(){
-  const queries=Array.from($('app').querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value,focused:input===document.activeElement,start:input.selectionStart,end:input.selectionEnd}));
+  const app=$('app');
+  const queries=Array.from(app.querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value,focused:input===document.activeElement,start:input.selectionStart,end:input.selectionEnd}));
+  const priorCount=Number(app.querySelector('.stage-ranking-table')?.dataset.stageRankCount)||0,priorScroll=window.scrollY;
   render();
+  // A background translation refresh must not collapse a list already scrolled through.
+  const rankTable=app.querySelector('.stage-ranking-table');
+  const count=Number(rankTable?.dataset.stageRankCount)||0;
+  if(rankTable&&priorCount>count){
+    appendStageRankRows(rankTable,priorCount-count);
+    window.scrollTo({top:priorScroll,left:0,behavior:'instant'});
+  }
   for(const q of queries){const input=$('app').querySelector('input[data-query="'+q.kind+'"]');if(!input)continue;input.value=q.value;if(q.value)search(input);if(q.focused){input.focus({preventScroll:true});try{input.setSelectionRange(q.start,q.end)}catch(_){}}}
 }
 window.nogachaApplyJDBTranslations=(data,report,review,families)=>{
