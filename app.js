@@ -51,12 +51,12 @@ function unitRanking(){
   return sorted.map(([id,entry],i)=>{if(entry.count!==previous){previous=entry.count;rank=i+1}return {id,entry,rank};});
 }
 function playerRankingView(scope=region){
-  const subset=scope==='kr'&&lang==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;
+  const subset=scope==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;
   let previous=-1,rank=0;
   return subset.map((p,i)=>{if(p.count!==previous){previous=p.count;rank=i+1}return {...p,rank};});
 }
 const catLabel=c=>names[lang][c]||c;
-const back=(v,k,s)=>'<div class="detail-back-nav"><button type="button" class="back previous-page" data-previous-page="'+esc(href(v,k))+'">'+esc(tr('< 이전','< 前へ'))+'</button>'+anchor(v,k,'‹ '+s,'back')+'</div>';
+const back=(v,k,s)=>'<div class="detail-back-nav"><a class="back" href="'+esc(href(v,k))+'" data-previous-page>'+esc('‹ '+tr('이전','前へ'))+'</a>'+anchor(v,k,'‹ '+s,'back')+'</div>';
 const queryLabel=k=>({stage:tr('스테이지 검색','ステージ検索'),unit:tr('유닛 검색','キャラ検索'),player:tr('플레이어 검색','プレイヤー検索')})[k];
 const queryBox=k=>`<label class="query"><span>${esc(queryLabel(k))}</span><input type="search" data-query="${k}" aria-label="${esc(queryLabel(k))}" placeholder="${esc(queryLabel(k))}" autocomplete="off"></label><div class="suggestions" id="results-${k}"></div>`;
 // Search ignores spacing, punctuation, case, width and hiragana/katakana differences.
@@ -118,9 +118,9 @@ function searchResults(kind,input){
       add(id,stageLabel(r),[r.stage,r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)],mapLabel(r),ranks.get(id)??null);
     }
   } else if(kind==='unit') for(const {id:u,rank} of unitRanking()){
-    add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja'),...unitAliases(u)],unitRarity(u),rank);
+    add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja'),...unitAliases(u)],'',rank);
   } else if(kind==='player') {
-    const scope=lang==='kr'&&locationRoute().view==='players'?region:'all';
+    const scope=locationRoute().view==='players'?region:'all';
     for(const p of playerRankingView(scope))add(p.key,p.name,[p.key,...p.raws],'',p.rank,KOREAN_PLAYERS.has(p.key));
   }
   // Relevance first, then rank; preserve Korean-first ordering among tied ranks.
@@ -145,8 +145,7 @@ function search(input){
   const {direct,similar}=searchResults(kind,input.value);
   const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map((item,i)=>{
     const rank=kind!=='stage'&&item.rank!==null&&item.rank!==items[i-1]?.rank?'#'+item.rank:'';
-    const meta=[kind==='unit'?'':item.meta,rank].filter(Boolean).join('  ');
-    if(kind==='unit')return '<a class="search-result unit-search-result" href="'+esc(href(kind,item.id))+'"><span class="unit-search-label">'+unitRarityMarkup(item.id)+'<span class="search-name">'+esc(item.label)+'</span></span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
+    const meta=[item.meta,rank].filter(Boolean).join('  ');
     return '<a class="search-result" href="'+esc(href(kind,item.id))+'"><span class="search-name">'+esc(item.label)+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
   }).join('')+'</div>':'';
   box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
@@ -209,7 +208,7 @@ function stagePage(key,requested){
   const desktop='<div class="stage-record-table">'+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],entries.map(e=>e.row))+'</div>';
   const mobile='<div class="stage-record-cards">'+(entries.length?entries.map(e=>e.card).join(''):'<div class="stage-record-card">'+esc(none())+'</div>')+'</div>';
   return back('map',mapKey(r),mapLabel(r))+`<div class="stage-heading">${heading(stageLabel(r))}</div>`+
-    starTabs+desktop+mobile+'<p class="stage-evolution-note">'+esc(tr('* 진화 형태는 고려하지 않습니다.','* 進化形態は考慮しません。'))+'</p>';
+    starTabs+desktop+mobile+'<p class="stage-evolution-note">'+esc(tr('진화 형태는 고려하지 않습니다.','進化形態は考慮しません。'))+'</p>';
 }
 function rankPage(){
   const ranked=stageRanking();
@@ -224,7 +223,7 @@ function unitPage(){
 function unitDetail(u){
   u=canonicalUnit(u);
   const info=units.get(u);if(!info)return none();
-  return back('units','',title('units'))+'<div class="unit-detail-hero">'+unitIcon(u,true)+'<div class="unit-detail-copy">'+unitRarityMarkup(u)+heading(unitDisplayLabel(u))+
+  return back('units','',title('units'))+'<div class="unit-detail-hero">'+unitIcon(u,true)+'<div class="unit-detail-copy">'+heading(unitDisplayLabel(u))+
     `<p>${tr('사용 기록','使用記録')} ${info.count} · ${stageText()} ${info.stages.size}</p></div></div>`+
     table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row(anchor('map',mapKey(r),mapLabel(r)),stageLink(r));}));
 }
@@ -233,14 +232,14 @@ function playerRows(scope=region){
   return ranked.map((p,i)=>'<tr data-player="'+esc(p.key)+'">'+[rankCell(p.rank,ranked[i-1]?.rank),anchor('player',p.key,valueLabel(p.name)),p.count].map(c=>'<td>'+c+'</td>').join('')+'</tr>');
 }
 function playerPage(){
-  const tabs=lang==='kr'?'<div class="tabs player-tabs">'+[['all','전체'],['kr','한국 플레이어']].map(([k,label])=>'<button data-region="'+k+'" aria-pressed="'+(k===region)+'">'+label+'</button>').join('')+'</div>':'';
+  const tabs='<div class="seg-toggle player-tabs" role="group" aria-label="'+esc(tr('플레이어 분류','プレイヤー区分'))+'" data-active="'+(region==='kr'?'second':'first')+'">'+[['all',tr('전체','全体')],['kr',tr('한국 플레이어','韓国プレイヤー')]].map(([k,label])=>'<button type="button" data-region="'+k+'" aria-pressed="'+(k===region)+'">'+esc(label)+'</button>').join('')+'</div>';
   return heading(title('players'))+queryBox('player')+tabs+'<div class="player-ranking-table">'+table(['#',playerText(),tr('기록 수','記録数')],playerRows())+'</div>';
 }
 function playerDetail(key){
   const p=players.find(x=>x.key===key);if(!p)return none();
   const posts=[...p.posts].sort((a,b)=>(Number.isFinite(dateValue(b))?dateValue(b):0)-(Number.isFinite(dateValue(a))?dateValue(a):0));
   return back('players','',title('players'))+heading(valueLabel(p.name))+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p>`+
-    table([stageText(),countText(),dateText(),tr('링크','リンク')],posts.map(r=>row(stageMapLink(r),esc(r.slots),esc(valueLabel(r.date)),postLink(r.url))));
+    '<div class="player-detail-table">'+table([stageText(),countText(),dateText(),tr('링크','リンク')],posts.map(r=>row(stageMapLink(r),esc(r.slots),esc(valueLabel(r.date)),postLink(r.url))))+'</div>';
 }
 const mainPages=['','decks','units','players'];
 function locationRoute(){
@@ -335,12 +334,13 @@ function animatePage(reason='route'){
 }
 function transitionPage(reason='route'){animatePage(reason);}
 function transitionPlayerFilter(next){
-  if(lang!=='kr'||next===(pendingRegion??region))return;
+  if(!['all','kr'].includes(next)||next===(pendingRegion??region))return;
   const serial=++filterSerial;
   filterAnimations.forEach(a=>a.cancel());filterAnimations=[];pendingRegion=null;
+  const app=$('app'),body=app.querySelector('tbody'),toggle=app.querySelector('.player-tabs');
+  if(toggle){toggle.dataset.active=next==='kr'?'second':'first';toggle.querySelectorAll('button[data-region]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.region===next)));}
   if(next===region)return;
-  const app=$('app'),body=app.querySelector('tbody');
-  if(!body||reducedMotion.matches||!body.animate){region=next;render();return}
+  if(!body||reducedMotion.matches||!body.animate){region=next;renderPreservingSearch();return}
   pendingRegion=next;
   const oldRows=[...body.querySelectorAll('tr[data-player]')];
   const positions=new Map(oldRows.map(r=>[r.dataset.player,r.getBoundingClientRect().top]));
@@ -394,7 +394,7 @@ document.addEventListener('click',event=>{
 systemTheme.addEventListener('change',applyTheme);
 for(const l of ['kr','jp']) $(l).onclick=()=>{
   if(lang===l)return;
-  lang=l;if(l==='jp')region='all';
+  lang=l;
   localStorage.setItem('lang',l);transitionPage('language');
 };
 for(const id of ['light','dark']) $(id).onclick=()=>{
@@ -402,17 +402,19 @@ for(const id of ['light','dark']) $(id).onclick=()=>{
 };
 $('app').addEventListener('input',e=>{if(e.target.dataset.query)search(e.target);});
 $('app').addEventListener('click',e=>{
-  const button=e.target.closest('button');if(!button)return;
-  if(button.hasAttribute('data-previous-page')){
+  const previous=e.target.closest('a[data-previous-page]');
+  if(previous){
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    e.preventDefault();
     if(routeDepth>0){history.back();}
     else{
-      // A directly opened detail link has no earlier in-site page: use its parent.
-      history.replaceState({...history.state,nogachaDepth:0},'',button.dataset.previousPage);
+      // Direct detail link: fall back to the parent without leaving the site.
+      history.replaceState({...history.state,nogachaDepth:0},'',previous.getAttribute('href'));
       routeDepth=0;transitionPage('route');
     }
     return;
   }
-  if(lang==='kr'&&button.dataset.region)transitionPlayerFilter(button.dataset.region);
+  const button=e.target.closest('button');if(button?.dataset.region)transitionPlayerFilter(button.dataset.region);
 });
 let routeDepth=Number.isInteger(history.state?.nogachaDepth)?history.state.nogachaDepth:0;
 history.replaceState({...history.state,nogachaDepth:routeDepth},'',location.href);

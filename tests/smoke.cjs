@@ -13,11 +13,14 @@ assert(run('[...stages.values()].some(g=>g.crowns.size>1)'));
 assert(run('valueLabel("推定")==="추정" && valueLabel("不明")==="불명"'));
 assert(run('stageRanking().length===new Set(stageRanking().map(x=>stageKey(x.g.row))).size'));
 const ranks=run('stageRanking().map(x=>[x.rank,dateValue(x.g.best)])');
-let missing=false;
-for(let i=0;i<ranks.length;i++){
- const [rank,date]=ranks[i];if(!Number.isFinite(date))missing=true;
- else {assert(!missing);if(i&&rank===ranks[i-1][0])assert(date>=ranks[i-1][1]);}
+for(let i=1;i<ranks.length;i++){
+ const [rank,date]=ranks[i], [previousRank,previousDate]=ranks[i-1];
+ assert(rank>=previousRank);
+ if(rank===previousRank)assert(date>=previousDate);
 }
+assert(run("(()=>{const r=stageRanking();return r.every((x,i)=>i===0||x.g.best.slots<=r[i-1].g.best.slots)})()"));
+run("rebuild([{category:'他',map:'test',stage:'unknown high',slots:7,date:'不明',units:[]},{category:'他',map:'test',stage:'known high',slots:7,date:'26/01/01',units:[]},{category:'他',map:'test',stage:'known low',slots:6,date:'26/01/01',units:[]}])");
+assert.deepEqual(Array.from(run("stageRanking().map(x=>x.g.row.stage)")),['known high','unknown high','known low']);
 assert(run('[...units.values()].every(u=>[...u.stages].every(key=>stages.has(key)))'));
 console.log('PASS: grouped stages, crowns, KR markers, ranking ties, undated records and unit references');
 run("rebuild([1,2,3,4].map(crown=>({...records[0],crown,slots:crown})))");
@@ -44,8 +47,8 @@ console.log('PASS: official JP labels, navigation, category name and per-unit li
 assert(uirun("lang='kr';home().includes('기캐플 공략 기록')&&!home().includes('class=\"atlas\"')"));
 assert(uirun("rankPage().includes('data-query=\"stage\"')"));
 assert(uirun("region='kr';playerPage().includes('data-region=\"kr\"')"));
-assert(uirun("lang='jp';!playerPage().includes('data-region=') && home().includes('無課金攻略記録')"));
-assert(uirun("region='kr';const jpFiltered=playerPage();region='all';jpFiltered===playerPage()"));
+assert(uirun("lang='jp';playerPage().includes('韓国プレイヤー') && home().includes('無課金攻略記録')"));
+assert(uirun("region='kr';const jpFiltered=playerPage();region='all';jpFiltered!==playerPage()&&playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))"));
 assert(!read('index.html').includes('id=\"source\"'));
 assert(read('index.html').includes('id=\"language-toggle\"')&&read('index.html').includes('id=\"theme-toggle\"'));
 assert(read('style-upgrade.css').includes('translateX(calc(100% + 1px))'));
@@ -125,12 +128,12 @@ assert(uirun("unitRanking().length===new Set(unitRanking().map(x=>unitIdentity(x
 assert(uirun("units.get(canonicalUnit('カメカー')).count===records.filter(r=>validRecord(r)&&r.units.some(u=>unitIdentity(u)==='id:324')).length"));
 assert(uirun("recordUnitKeys(['カメカー','クリーナー']).length===1"));
 assert(uirun("unitRarity('狂乱ゴム')==='슈퍼 레어'"));
-assert(uirun("unitPage().includes('unit-rarity')&&unitDetail('狂乱ゴム').includes('슈퍼 레어')"));
+assert(uirun("unitPage().includes('unit-rarity')&&!unitDetail('狂乱ゴム').includes('unit-rarity')"));
 assert(uirun("lang='jp';unitRarity('狂乱ゴム')==='激レア'"));
 console.log('PASS: canonical unit aggregation, legacy links, unique record counts, aliases and rarity labels');
 
-assert(uirun("lang='kr';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('* 진화 형태는 고려하지 않습니다.')&&!stagePage(k,g.best?.crown).includes('사용 유닛'))"));
-assert(uirun("lang='jp';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('* 進化形態は考慮しません。')&&!stagePage(k,g.best?.crown).includes('使用キャラ'))"));
+assert(uirun("lang='kr';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('진화 형태는 고려하지 않습니다.')&&!stagePage(k,g.best?.crown).includes('사용 유닛'))"));
+assert(uirun("lang='jp';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('進化形態は考慮しません。')&&!stagePage(k,g.best?.crown).includes('使用キャラ'))"));
 assert(uirun("['塔','降臨','強襲','超獣','開眼','コラボ'].every(c=>catLabel(c)===c+'ステージ')"));
 assert(uirun("rankPage().includes('stage-ranking-table')&&unitPage().includes('unit-ranking-table')&&playerPage().includes('player-ranking-table')"));
 assert(read('style-upgrade.css').includes('padding:0 3px 9px')&&read('style-upgrade.css').includes('padding-block:11px'));
@@ -140,9 +143,16 @@ assert(uirun("lang='jp';stageLabel({category:'他',map:'宇宙編3章ゾンビ',
 assert(uirun("mapLabel({map:'宇宙編3章ゾンビ'})==='宇宙編3章ゾンビ'"));
 assert(uirun("syncTimestamp('2026-12-05T15:00:00Z')==='2026-12-06 00:00:00'"));
 assert(uirun("syncTimestamp('2026-12-08T01:58:28.852494+00:00')==='2026-12-08 10:58:28'"));
-assert(uirun("back('units','',title('units')).includes('&lt; 前へ')&&back('units','',title('units')).includes('data-previous-page')"));
-assert(uirun("lang='kr';back('units','',title('units')).includes('&lt; 이전')"));
+assert(uirun("back('units','',title('units')).includes('‹ 前へ')&&back('units','',title('units')).includes('data-previous-page')"));
+assert(uirun("lang='kr';back('units','',title('units')).includes('‹ 이전')"));
 assert(uirun("Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('class=\"detail-back-nav\"'))"));
 assert(read('style-upgrade.css').includes('grid-template-columns:repeat(5,minmax(0,1fr))'));
 assert(read('index.html').includes('wght@400;500;700'));
 console.log('PASS: five-column lineup, localized stage override, UTC+9 timestamps and previous-page controls');
+
+assert(uirun("lang='kr';back('units','',title('units')).includes('class=\"back\"')&&!back('units','',title('units')).includes('<button')"));
+assert(uirun("lang='jp';region='kr';playerPage().includes('data-active=\"second\"')&&playerRankingView().every(p=>KOREAN_PLAYERS.has(p.key))"));
+assert(uirun("searchResults('unit','狂乱').direct.every(x=>!x.meta)&&searchResults('unit','광란의 탱크 고양히').similar.every(x=>!x.meta)"));
+assert(uirun("playerDetail(players[0].key).includes('player-detail-table')"));
+assert(uirun("Array.from(stages).every(([k,g])=>!stagePage(k,g.best?.crown).includes('* 進化形態は考慮しません。'))"));
+console.log('PASS: per-rank unknown dates, shared KR/JP player switch, matching back links and simplified unit labels');

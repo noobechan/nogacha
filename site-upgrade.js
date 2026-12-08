@@ -128,5 +128,6 @@ function stageRanking() {
   const entries=[...stages.values()].filter(g=>g.best).sort((a,b)=>b.best.slots-a.best.slots || dateValue(a.best)-dateValue(b.best));
   let rank=0,prev=null;
   const ranked=entries.map((g,i)=>{if(g.best.slots!==prev){rank=i+1;prev=g.best.slots;}return {g,rank};});
-  return [...ranked.filter(x=>Number.isFinite(dateValue(x.g.best))),...ranked.filter(x=>!Number.isFinite(dateValue(x.g.best)))];
+  // Already sorted by descending slot count, then date; unknown dates (Infinity) stay last within their own rank.
+  return ranked;
 }
