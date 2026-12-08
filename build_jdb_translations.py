@@ -388,7 +388,10 @@ def build(records, file_map, udata, aliases=None, alias_reviews=None,
                 if code in ('f','c','s','u'): icons[locale]=f"uni{match['id']:03d}_{code}00.png"
                 else: icons.pop(locale,None)
                 if name.strip() not in alias_names: alias_names.append(name.strip())
-        if 'ja' in final: families[key]={'id':match['id'],'final':final,'aliases':alias_names,'icons':icons}
+        if 'ja' in final:
+            families[key]={'id':match['id'],'final':final,'aliases':alias_names,'icons':icons}
+            rarity=by_id['ja'].get(match['id'],{}).get('rarity')
+            if isinstance(rarity,int) and 0<=rarity<=5: families[key]['rarity']=rarity
     result['unitFamilies']=families
     return result
 

@@ -28,13 +28,14 @@ const stageLink=r=>anchor('stage',stageKey(r),stageLabel(r));
 const stageMapLink=r=>`<a class="stage-map-link" href="${esc(href('stage',stageKey(r)))}"><span class="stage-map-name">${esc(mapLabel(r))}</span><span class="stage-map-title">${esc(stageLabel(r))}</span></a>`;
 const unitIconRoot='https://jarjarblink.github.io/JDB/static/img/unit_icon/';
 function unitIcon(u,eager=false){
-  const f=jdbFamilies[u],file=f?.icons?.[lang==='jp'?'ja':'kr']||f?.icons?.ja;
+  const f=jdbFamilies[canonicalUnit(u)],file=f?.icons?.[lang==='jp'?'ja':'kr']||f?.icons?.ja;
   const valid=typeof file==='string'&&/^uni\d{3,}_[fcsu]00\.png$/.test(file)&&file.startsWith('uni'+String(f.id).padStart(3,'0')+'_');
   return '<span class="unit-icon-frame" aria-hidden="true"><span class="unit-icon-placeholder">?</span>'+(valid?'<img class="unit-icon" src="'+unitIconRoot+file+'" alt="" width="104" height="79" '+(eager?'loading="eager"':'loading="lazy"')+' decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true" onload="this.classList.add(\'is-loaded\')">':'')+'</span>';
 }
+function unitRarityMarkup(u){const rarity=unitRarity(u);return rarity?'<small class="unit-rarity">'+esc(rarity)+'</small>':''}
 function unitLink(u,cls='link'){
-  const note=unitVariantNote(u);
-  return '<a class="'+esc(cls)+' unit-visual-link" href="'+esc(href('unit',u))+'">'+unitIcon(u)+'<span class="unit-visual-label">'+esc(unitLabel(u))+(note?'<small class="unit-variant">'+esc(note)+'</small>':'')+'</span></a>';
+  u=canonicalUnit(u);
+  return '<a class="'+esc(cls)+' unit-visual-link" href="'+esc(href('unit',u))+'">'+unitIcon(u)+'<span class="unit-visual-label">'+unitRarityMarkup(u)+'<span class="unit-visual-name">'+esc(unitLabel(u))+'</span></span></a>';
 }
 const rankCell=(rank,previous)=>rank===previous?'':String(rank);
 function unitRanking(){
@@ -110,7 +111,7 @@ function searchResults(kind,input){
       add(id,stageLabel(r),[r.stage,r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)],mapLabel(r),ranks.get(id)??null);
     }
   } else if(kind==='unit') for(const {id:u,rank} of unitRanking()){
-    add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja'),...unitAliases(u)],unitVariantNote(u),rank);
+    add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja'),...unitAliases(u)],unitRarity(u),rank);
   } else if(kind==='player') {
     const scope=lang==='kr'&&locationRoute().view==='players'?region:'all';
     for(const p of playerRankingView(scope))add(p.key,p.name,[p.key,...p.raws],'',p.rank,KOREAN_PLAYERS.has(p.key));
@@ -137,7 +138,8 @@ function search(input){
   const {direct,similar}=searchResults(kind,input.value);
   const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map((item,i)=>{
     const rank=kind!=='stage'&&item.rank!==null&&item.rank!==items[i-1]?.rank?'#'+item.rank:'';
-    const meta=[item.meta,rank].filter(Boolean).join('  ');
+    const meta=[kind==='unit'?'':item.meta,rank].filter(Boolean).join('  ');
+    if(kind==='unit')return '<a class="search-result unit-search-result" href="'+esc(href(kind,item.id))+'"><span class="unit-search-label">'+unitRarityMarkup(item.id)+'<span class="search-name">'+esc(item.label)+'</span></span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
     return '<a class="search-result" href="'+esc(href(kind,item.id))+'"><span class="search-name">'+esc(item.label)+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
   }).join('')+'</div>':'';
   box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
@@ -189,7 +191,7 @@ function stagePage(key,requested){
     const name=p&&p!=='__unknown__'?anchor('player',p,valueLabel(record.player)):esc(valueLabel(record.player));
     const url=postLink(record.url);
     const slots=esc(record.slots),date=esc(valueLabel(record.date));
-    const chips=record.units.map(u=>isUnit(u)?unitLink(u,'unit-chip'):'<span class="unit-chip unit-visual-link">'+unitIcon(u)+'<span class="unit-visual-label">'+esc(unitLabel(u))+'</span></span>').join('');
+    const chips=recordUnitKeys(record.units).map(u=>isUnit(u)?unitLink(u,'unit-chip'):'<span class="unit-chip unit-visual-link">'+unitIcon(u)+'<span class="unit-visual-label">'+esc(unitLabel(u))+'</span></span>').join('');
     const lineup='<div class="stage-unit-chips">'+(chips||'<span class="stage-empty-units">—</span>')+'</div>';
     const slotLabel=/^\d+$/.test(String(record.slots))?slots+tr('덱','枠'):slots;
     return {
@@ -213,8 +215,9 @@ function unitPage(){
     row(rankCell(rank,ranked[i-1]?.rank),unitLink(id,'unit-ranking-link'),entry.count)))+'</div>';
 }
 function unitDetail(u){
+  u=canonicalUnit(u);
   const info=units.get(u);if(!info)return none();
-  return back('units','',title('units'))+'<div class="unit-detail-hero">'+unitIcon(u,true)+'<div class="unit-detail-copy">'+heading(unitDisplayLabel(u))+
+  return back('units','',title('units'))+'<div class="unit-detail-hero">'+unitIcon(u,true)+'<div class="unit-detail-copy">'+unitRarityMarkup(u)+heading(unitDisplayLabel(u))+
     `<p>${tr('사용 기록','使用記録')} ${info.count} · ${stageText()} ${info.stages.size}</p></div></div>`+
     table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row(anchor('map',mapKey(r),mapLabel(r)),stageLink(r));}));
 }
@@ -411,14 +414,14 @@ window.nogachaApplyJDBTranslations=(data,report,review,families)=>{
   const next=data||{},nextFamilies=families||jdbFamilies;
   if(JSON.stringify(jdb)===JSON.stringify(next)&&JSON.stringify(jdbFamilies)===JSON.stringify(nextFamilies))return;
   clearPageMotion();++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
-  jdb=next;jdbFamilies=nextFamilies;renderPreservingSearch();
+  jdb=next;jdbFamilies=nextFamilies;rebuildUnitIndex();renderPreservingSearch();
 };
 async function load(){
   render();
   const json=async path=>{for(const url of ['https://raw.githubusercontent.com/noobechan/nogacha/main/'+path+'?v='+Math.floor(Date.now()/60000),path]){try{const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(12000)});if(res.ok)return await res.json()}catch(_){}}throw Error('Unavailable '+path)};
   try{
-    const [data,labels]=await Promise.all([json('data.json'),json('translations.json').catch(()=>({}))]);
-    curated=labels;window.receiveSheetData(data);
+    const [data,labels,seed]=await Promise.all([json('data.json'),json('translations.json').catch(()=>({})),json('unit-families.json').catch(()=>({}))]);
+    curated=labels;jdbFamilies=seed;window.receiveSheetData(data);
   }catch{loadError=true;render();}
   const ep=window.SITE_CONFIG?.endpoint;
   if(ep){const script=document.createElement('script');script.src=ep+(ep.includes('?')?'&':'?')+'callback=receiveSheetData&_='+Date.now();document.head.appendChild(script);}

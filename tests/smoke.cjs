@@ -102,7 +102,7 @@ assert(read('style-upgrade.css').includes('.wrap{zoom:.85}'));
 console.log('PASS: v0.14 star picker, static navigation and reference scale');
 
 const familyData=read('unit-families.json');
-uirun("jdbFamilies="+familyData+";lang='kr'");
+uirun("jdbFamilies="+familyData+";rebuildUnitIndex();lang='kr'");
 assert(uirun("unitLabel('狂乱ゴム')==='대광란의 고무 고양이'"));
 assert(uirun("searchResults('unit','광란의 탱크 고양이').direct.some(x=>x.id==='狂乱ゴム')"));
 assert(uirun("searchResults('unit','광란의 고양이 벽').direct.some(x=>x.id==='狂乱ゴム')"));
@@ -116,3 +116,15 @@ assert(uirun("unitPage().includes('unit-ranking-link')&&unitPage().includes('uni
 assert(uirun("unitDetail('狂乱ゴム').includes('unit-detail-hero')&&unitDetail('狂乱ゴム').includes('uni092_s00.png')"));
 assert(uirun("Array.from(stages).some(([k,g])=>g.best&&stagePage(k,g.best.crown).includes('unit-visual-link'))"));
 console.log('PASS: verified final-form icon URL, ranking/detail/card markup and missing-image fallback');
+
+assert(uirun("canonicalUnit('カメカー')===canonicalUnit('クリーナー')"));
+assert(uirun("canonicalUnit('基本キモ')===canonicalUnit('基本ムキ')&&canonicalUnit('キモネコ')===canonicalUnit('基本ムキ')"));
+assert(uirun("unitDetail('クリーナー')===unitDetail('カメカー')"));
+assert(uirun("unitAliases('カメカー').includes('クリーナー')"));
+assert(uirun("unitRanking().length===new Set(unitRanking().map(x=>unitIdentity(x.id))).size"));
+assert(uirun("units.get(canonicalUnit('カメカー')).count===records.filter(r=>validRecord(r)&&r.units.some(u=>unitIdentity(u)==='id:324')).length"));
+assert(uirun("recordUnitKeys(['カメカー','クリーナー']).length===1"));
+assert(uirun("unitRarity('狂乱ゴム')==='슈퍼 레어 캐릭터'"));
+assert(uirun("unitPage().includes('unit-rarity')&&unitDetail('狂乱ゴム').includes('슈퍼 레어 캐릭터')"));
+assert(uirun("lang='jp';unitRarity('狂乱ゴム')==='激レアキャラ'"));
+console.log('PASS: canonical unit aggregation, legacy links, unique record counts, aliases and rarity labels');

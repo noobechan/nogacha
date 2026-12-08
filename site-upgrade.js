@@ -33,6 +33,7 @@ const isUnit = u => !['推定','不明','Not Found'].includes(u);
 const manual = window.NogachaManualReview;
 let records = [], stages = new Map(), maps = new Map(), units = new Map(), players = [];
 let curated = {}, jdb = {}, jdbFamilies = {};
+let unitRepresentatives=new Map(),unitGroups=new Map();
 // Locale-specific labels do not change source keys or ranking counts.
 // Two names verified against Japanese JDB unit IDs 724 and 823.
 const JP_UNIT_OVERRIDES=Object.freeze({"タマゴ":"ネコタマ号","店長":"ネコ店長＆ネコ店員"});
@@ -54,21 +55,50 @@ function mapLabel(r) {
 function valueLabel(v) {
   return (lang === 'kr' && ({'推定':'추정','不明':'불명'})[v]) || v || '—';
 }
+// Group only verified identical JDB IDs. Unknown source keys remain separate.
+function unitIdentity(u){const id=jdbFamilies[u]?.id;return Number.isInteger(id)&&id>=0?'id:'+id:'raw:'+u}
+function canonicalUnit(u){return unitRepresentatives.get(unitIdentity(u))||u}
 function unitLabel(u) {
+  u=canonicalUnit(u);
   const locale=lang==='jp'?'ja':'kr', family=jdbFamilies[u];
   const fixed=manual.translations.units?.[u]?.[locale];
-  return correctKrLabel(fixed || family?.final?.[locale] || family?.final?.ja || translated('units',u,locale) || valueLabel(u));
+  const label=fixed || family?.final?.[locale] || family?.final?.ja || translated('units',u,locale) || valueLabel(u);
+  return locale==='kr'?correctKrLabel(label):label;
 }
-function unitAliases(u){return jdbFamilies[u]?.aliases||[]}
-function unitVariantNote(u){
-  const family=jdbFamilies[u];if(!family)return '';
-  const peers=[...units.keys()].filter(k=>jdbFamilies[k]?.id===family.id);
-  if(peers.length<2)return '';
-  const original=translated('units',u,lang==='jp'?'ja':'kr')||valueLabel(u);
-  if(original!==unitLabel(u))return original;
-  return peers.some(k=>k!==u&&(translated('units',k,lang==='jp'?'ja':'kr')||valueLabel(k))===original)?u:'';
+function unitAliases(u){
+  const canonical=canonicalUnit(u),keys=unitGroups.get(unitIdentity(canonical))||[canonical];
+  return [...new Set(keys.flatMap(k=>[k,translated('units',k),translated('units',k,'ja'),...(jdbFamilies[k]?.aliases||[])]).filter(Boolean))];
 }
-function unitDisplayLabel(u){const note=unitVariantNote(u);return unitLabel(u)+(note?' · '+note:'');}
+function unitRarity(u){
+  const r=jdbFamilies[canonicalUnit(u)]?.rarity;
+  const labels=lang==='jp'?['基本キャラ','EXキャラ','レアキャラ','激レアキャラ','超激レアキャラ','伝説レアキャラ']:['기본 캐릭터','EX 캐릭터','레어 캐릭터','슈퍼 레어 캐릭터','울트라 슈퍼 레어 캐릭터','레전드 레어 캐릭터'];
+  return Number.isInteger(r)?labels[r]||'':'';
+}
+function unitDisplayLabel(u){return unitLabel(u);}
+function recordUnitKeys(values){return [...new Set(values.map(u=>isUnit(u)?canonicalUnit(u):u))]}
+function rebuildUnitIndex(){
+  units=new Map();unitRepresentatives=new Map();unitGroups=new Map();
+  const active=new Map();
+  for(const r of records)if(validRecord(r))for(const u of r.units.filter(isUnit)){
+    const identity=unitIdentity(u);if(!active.has(identity))active.set(identity,new Set());active.get(identity).add(u);
+  }
+  for(const [identity,keys] of active){
+    const list=[...keys];
+    const priority=u=>Number(Boolean(manual.translations.units?.[u]))*2+Number(Boolean(jdbFamilies[u]?.final?.ja&&translated('units',u,'ja')===jdbFamilies[u].final.ja));
+    list.sort((a,b)=>priority(b)-priority(a)||a.localeCompare(b,'ja'));
+    unitRepresentatives.set(identity,list[0]);unitGroups.set(identity,list);
+  }
+  // Keep every previously known sheet alias searchable even when absent in current records.
+  for(const u of Object.keys(jdbFamilies)){
+    const group=unitGroups.get(unitIdentity(u));if(group&&!group.includes(u))group.push(u);
+  }
+  for(const r of records)if(validRecord(r)){
+    for(const u of new Set(r.units.filter(isUnit).map(canonicalUnit))){
+      if(!units.has(u))units.set(u,{count:0,stages:new Set()});
+      const entry=units.get(u);entry.count++;entry.stages.add(stageKey(r));
+    }
+  }
+}
 function dateValue(r) {
   const parts = /^(\d{2}|\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(r.date || '');
   return parts ? Date.UTC(parts[1].length===2 ? 2000+Number(parts[1]) : Number(parts[1]),parts[2]-1,parts[3]) : Infinity;
@@ -89,11 +119,8 @@ function rebuild(rows) {
     if(!validRecord(r)) continue;
     group.crowns.get(crown).push(r);
     if(!group.best || r.slots>group.best.slots || (r.slots===group.best.slots && dateValue(r)<dateValue(group.best))) group.best=r;
-    for(const u of new Set(r.units.filter(isUnit))) {
-      if(!units.has(u)) units.set(u,{count:0,stages:new Set()});
-      const entry=units.get(u);entry.count++;entry.stages.add(id);
-    }
   }
+  rebuildUnitIndex();
   players=playerRanking().result;
 }
 function stageRanking() {

@@ -10,7 +10,7 @@
   const CC = ['ja', 'kr', 'en', 'tw'];
   const SUFFIX = { ja: 'ja', kr: 'ko', en: 'en', tw: 'tw' };
   const TYPES = {N:0,S:1000,C:2000,E:4000,T:6000,V:7000,R:11000,M:12000,NA:13000,B:14000,D:16000,A:24000,H:25000,CA:27000,Q:31000,ND:34000,SR:36000,G:37000,PR:39000,DM:30000,L:33000,'0':3000,'1':3003,'2':3006,'0Z':20000,'1Z':21000,'2Z':22000,'2_Inv':23000,'2Z_Inv':38000};
-  const CACHE_KEY = 'nogacha_jdb_v017';
+  const CACHE_KEY = 'nogacha_jdb_v018';
   const CACHE_MS = 5 * 60 * 1000;
   const text = x => String(x ?? '').trim();
   const normalize = x => text(x).normalize('NFKC').toLowerCase().replace(/[\s\u3000・!！,，'’‘”“"「」()（）\-‐–—\.\[\]【】!?？☆★]+/g, '');
@@ -275,7 +275,8 @@
           else delete icons[locale];
         }
       }
-      if(final.ja)unitFamilies[key]={id:m.id,final,aliases:[...aliases],icons};
+      const rarity=byId.ja.get(m.id)?.rarity;
+      if(final.ja)unitFamilies[key]={id:m.id,final,aliases:[...aliases],icons,...(Number.isInteger(rarity)&&rarity>=0&&rarity<=5?{rarity}:{})};
     }
     return {translations:mapped,meta,review,report,unitFamilies};
   }
@@ -322,7 +323,12 @@
       const baselineFamilies={...initialFamilies,...base.unitFamilies};
       for(const [key,family] of Object.entries(baselineFamilies)){
         const seed=initialFamilies[key];
-        if(!family.icons&&seed?.id===family.id&&seed?.final?.ja===family.final?.ja&&seed?.final?.kr===family.final?.kr)baselineFamilies[key]={...family,icons:seed.icons};
+        if(seed?.id===family.id){
+          const merged={...family};
+          if(!family.icons&&seed?.final?.ja===family.final?.ja&&seed?.final?.kr===family.final?.kr)merged.icons=seed.icons;
+          if(!Number.isInteger(family.rarity)&&Number.isInteger(seed.rarity))merged.rarity=seed.rarity;
+          baselineFamilies[key]=merged;
+        }
       }
       const baseline=base?.translations?.maps?{...base,unitFamilies:baselineFamilies}:null;
       const previous=window.NogachaJDBResult;

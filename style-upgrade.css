@@ -280,3 +280,17 @@ body{overflow-x:clip}
  .unit-detail-copy h1{font-size:clamp(19px,5vw,27px)}
 }
 @media(max-width:340px){.stage-record-card .stage-unit-chips{grid-template-columns:repeat(2,minmax(0,1fr))}.unit-ranking-link .unit-icon-frame{width:48px}}
+
+/* v0.18: flush icon edges, no ornamental icon frame, compact rarity labels. */
+.unit-icon-frame{background:none;box-shadow:none;border-radius:0;padding:0;margin:0}
+.stage-unit-chips .unit-chip,.stage-record-card .stage-unit-chips .unit-chip{padding:0;gap:0;overflow:hidden}
+.stage-unit-chips .unit-icon-frame{width:100%;aspect-ratio:104/79}
+.stage-unit-chips .unit-visual-label{padding:5px 4px 6px;gap:2px}
+.unit-visual-label,.unit-search-label{display:flex;flex-direction:column;gap:2px}
+.unit-rarity{display:block;color:var(--muted);font-size:.78em;line-height:1.25;font-weight:400;white-space:normal;overflow-wrap:anywhere;-webkit-text-stroke:0}
+.unit-visual-name{display:block;font-weight:700}
+.unit-detail-copy>.unit-rarity{font-size:13px;margin-bottom:4px}
+.unit-ranking-table .unit-ranking-link{gap:7px}
+.unit-detail-hero{gap:12px}
+.search-group .unit-search-result{align-items:center;justify-content:space-between}
+.search-group .unit-search-label{min-width:0}
