@@ -24,8 +24,13 @@ function nameChunks(value){
   }
   return chunks;
 }
+const wrappedNames=new Map();
 function wrapName(value){
-  return nameChunks(value).map((part,i,parts)=>/^\s+$/u.test(part)?esc(part):'<span class="name-chunk">'+esc(part)+'</span>'+(i+1<parts.length&&!/^\s+$/u.test(parts[i+1])?'<wbr>':'')).join('');
+  const key=lang+'|'+String(value??'');
+  if(wrappedNames.has(key))return wrappedNames.get(key);
+  const html=nameChunks(value).map((part,i,parts)=>/^\s+$/u.test(part)?esc(part):'<span class="name-chunk">'+esc(part)+'</span>'+(i+1<parts.length&&!/^\s+$/u.test(parts[i+1])?'<wbr>':'')).join('');
+  if(wrappedNames.size>=12000)wrappedNames.clear();
+  wrappedNames.set(key,html);return html;
 }
 const anchor=(view,key,label,cls='link')=>`<a class="${cls}" href="${esc(href(view,key))}">${['map','stage'].includes(view)&&cls!=='back'?'<span class="semantic-name">'+wrapName(label)+'</span>':esc(label)}</a>`;
 let lang=localStorage.getItem('lang')==='jp'?'jp':'kr';
@@ -70,10 +75,13 @@ function unitLink(u,cls='link'){
   return '<a class="'+esc(cls)+' unit-visual-link" href="'+esc(href('unit',u))+'">'+unitIcon(u)+'<span class="unit-visual-label">'+unitRarityMarkup(u)+'<span class="unit-visual-name">'+wrapName(unitLabel(u))+'</span></span></a>';
 }
 const rankCell=(rank,previous)=>rank===previous?'':String(rank);
+let unitRankSource=null,unitRankCache=[];
 function unitRanking(){
+  if(unitRankSource===units)return unitRankCache;
   const sorted=[...units].sort(([a,x],[b,y])=>y.count-x.count||a.localeCompare(b,'ja'));
   let previous=-1,rank=0;
-  return sorted.map(([id,entry],i)=>{if(entry.count!==previous){previous=entry.count;rank=i+1}return {id,entry,rank};});
+  unitRankSource=units;
+  return unitRankCache=sorted.map(([id,entry],i)=>{if(entry.count!==previous){previous=entry.count;rank=i+1}return {id,entry,rank};});
 }
 function playerRankingView(scope=region){
   const subset=scope==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;
@@ -293,23 +301,38 @@ function updateNav(active){
     nav.innerHTML='<i class="nav-indicator" aria-hidden="true"></i>'+items.map(([view])=>'<a data-view="'+esc(view)+'" href="'+href(view)+'"></a>').join('');
   }
   const links=nav.querySelectorAll('a[data-view]');
-  items.forEach(([view,name],i)=>{const a=links[i];a.textContent=navLabel(view,name);a.setAttribute('aria-label',name);a.setAttribute('aria-current',active===view?'page':'false');});
-  moveNavIndicator();
+  items.forEach(([view,name],i)=>{const a=links[i],label=navLabel(view,name),current=active===view?'page':'false';if(a.textContent!==label)a.textContent=label;if(a.getAttribute('aria-label')!==name)a.setAttribute('aria-label',name);if(a.getAttribute('aria-current')!==current)a.setAttribute('aria-current',current);});
   cancelAnimationFrame(navFrame);navFrame=requestAnimationFrame(moveNavIndicator);
+}
+// Cache bounded, locale-specific markup; invalidate on any data/translation change.
+const pageMarkupCache=new Map();
+function clearRenderCache(){pageMarkupCache.clear();wrappedNames.clear()}
+function cachedPageMarkup(route,build){
+  const key=JSON.stringify([lang,route.view,route.key,route.star,route.view==='players'?region:'']);
+  if(pageMarkupCache.has(key)){
+    const html=pageMarkupCache.get(key);pageMarkupCache.delete(key);pageMarkupCache.set(key,html);return html;
+  }
+  const html=build();
+  if(pageMarkupCache.size>=8)pageMarkupCache.delete(pageMarkupCache.keys().next().value);
+  pageMarkupCache.set(key,html);return html;
 }
 function render(){
   const route=locationRoute(),{view:v,key,star}=route;
   const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:''})[v]??v;
   const brand=tr('기캐플 공략 기록','無課金攻略記録');
-  document.documentElement.lang=lang==='kr'?'ko':'ja';document.title=brand;$('brand').textContent=brand;
-  $('sync').textContent=syncLabel();
-  $('language-toggle').dataset.active=lang==='jp'?'second':'first';
-  for(const l of ['kr','jp']) $(l).setAttribute('aria-pressed',l===lang);
+  const locale=lang==='kr'?'ko':'ja';
+  if(document.documentElement.lang!==locale)document.documentElement.lang=locale;
+  if(document.title!==brand)document.title=brand;
+  if($('brand').textContent!==brand)$('brand').textContent=brand;
+  const stamp=syncLabel();if($('sync').textContent!==stamp)$('sync').textContent=stamp;
+  const segment=lang==='jp'?'second':'first';
+  if($('language-toggle').dataset.active!==segment)$('language-toggle').dataset.active=segment;
+  for(const l of ['kr','jp']) if($(l).getAttribute('aria-pressed')!==String(l===lang))$(l).setAttribute('aria-pressed',l===lang);
   updateNav(active);
   const pages={'':home,category:()=>categoryPage(key),map:()=>mapPage(key),stage:()=>stagePage(key,star),decks:rankPage,
     units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key)};
   const content=document.createElement('div');content.className='page-content';
-  content.innerHTML=loaded?(Object.hasOwn(pages,v)?pages[v]:home)():loadError?tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。'):tr('기록을 불러오는 중…','読み込み中…');
+  content.innerHTML=loaded?cachedPageMarkup(route,Object.hasOwn(pages,v)?pages[v]:home):loadError?tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。'):tr('기록을 불러오는 중…','読み込み中…');
   $('app').replaceChildren(content);
   renderedRoute=route;
   applyTheme();
@@ -325,37 +348,28 @@ function applyTheme(){
   }
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-let pageAnimation,filterSerial=0,pendingRegion=null,filterAnimations=[],outgoingPage=null,outgoingAnimation=null;
+let pageAnimation,filterSerial=0,pendingRegion=null,filterAnimations=[];
 const ease='cubic-bezier(.22,.75,.25,1)';
 function clearPageMotion(){
-  pageAnimation?.cancel();outgoingAnimation?.cancel();
-  outgoingPage?.remove();outgoingPage=null;outgoingAnimation=null;
-  $('app').classList.remove('is-sliding');
+  pageAnimation?.cancel();pageAnimation=null;
 }
 function animatePage(reason='route'){
   const app=$('app'),next=locationRoute(),kind=transitionKind(renderedRoute,next,reason);
   ++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   clearPageMotion();
-  const old=app.querySelector('.page-content');
+  const animate=!reducedMotion.matches&&typeof app.animate==='function'&&!!app.firstElementChild;
   const direction=kind==='next'?1:kind==='prev'?-1:0;
-  const animate=!reducedMotion.matches&&typeof app.animate==='function'&&!!old;
+  // Never reattach a second complete ranking table. Long pages animate only their heading.
   render();
-  if(reason==='route')window.scrollTo(0,0);
+  if(reason==='route')window.scrollTo({top:0,left:0,behavior:'instant'});
   if(!animate)return;
-  const fresh=app.querySelector('.page-content');if(!fresh)return;
-  if(direction){
-    old.classList.add('page-outgoing');old.setAttribute('aria-hidden','true');old.inert=true;
-    old.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
-    app.classList.add('is-sliding');app.append(old);outgoingPage=old;
-    const duration=260;
-    outgoingAnimation=old.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+(-direction*100)+'%,0,0)'}],{duration,easing:ease,fill:'forwards'});
-    pageAnimation=fresh.animate([{transform:'translate3d('+(direction*100)+'%,0,0)'},{transform:'translate3d(0,0,0)'}],{duration,easing:ease});
-    outgoingAnimation.finished.then(()=>{old.remove();if(outgoingPage===old){outgoingPage=null;outgoingAnimation=null;app.classList.remove('is-sliding');}}).catch(()=>old.remove());
-  }else if(kind==='rise'){
-    pageAnimation=fresh.animate([{transform:'translate3d(0,18px,0)',opacity:.88},{transform:'translate3d(0,0,0)',opacity:1}],{duration:220,easing:ease});
-  }else{
-    pageAnimation=fresh.animate([{opacity:.86,transform:'translate3d(0,2px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:160,easing:ease});
-  }
+  const fresh=app.firstElementChild;if(!fresh)return;
+  const large=['decks','units','catalog','players','unit','player'].includes(next.view)||
+    (fresh.querySelector('tbody')?.childElementCount||0)>60||(fresh.querySelector('.directory')?.childElementCount||0)>80;
+  const target=large?(fresh.querySelector('h1')||fresh.firstElementChild):fresh;
+  if(!target)return;
+  const from=direction?'translate3d('+(direction*14)+'px,0,0)':'translate3d(0,'+(kind==='rise'?8:3)+'px,0)';
+  pageAnimation=target.animate([{transform:from,opacity:.94},{transform:'translate3d(0,0,0)',opacity:1}],{duration:170,easing:ease});
 }
 function transitionPage(reason='route'){animatePage(reason);}
 function transitionPlayerFilter(next){
@@ -366,27 +380,15 @@ function transitionPlayerFilter(next){
   if(toggle){toggle.dataset.active=next==='kr'?'second':'first';toggle.querySelectorAll('button[data-region]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.region===next)));}
   if(next===region)return;
   if(!body||reducedMotion.matches||!body.animate){region=next;renderPreservingSearch();return}
-  pendingRegion=next;
-  const oldRows=[...body.querySelectorAll('tr[data-player]')];
-  const positions=new Map(oldRows.map(r=>[r.dataset.player,r.getBoundingClientRect().top]));
-  const targetKeys=new Set(playerRankingView(next).map(p=>p.key));
-  const leaving=oldRows.filter(r=>!targetKeys.has(r.dataset.player));
-  const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:130,easing:ease,fill:'forwards'}));
-  filterAnimations=exit;
-  const finish=()=>{
-    if(serial!==filterSerial||locationRoute().view!=='players')return;
-    pendingRegion=null;filterAnimations=[];
-    region=next;
-    app.querySelectorAll('button[data-region]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.region===next?'true':'false'));
-    body.innerHTML=playerRows().join('');
-    for(const r of body.querySelectorAll('tr[data-player]')){
-      const before=positions.get(r.dataset.player),after=r.getBoundingClientRect().top;
-      const delta=before===undefined?10:Math.max(-800,Math.min(800,before-after));
-      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?0:1},{transform:'translateY(0)',opacity:1}],{duration:320,easing:ease}));
-    }
-    const input=app.querySelector('input[data-query="player"]');if(input?.value)search(input);
-  };
-  Promise.all(exit.map(a=>a.finished.catch(()=>{}))).then(finish);
+  // Update the table once; animate a small set of visible leading rows, not every record.
+  region=next;pendingRegion=null;
+  body.innerHTML=playerRows().join('');
+  const visibleLimit=Math.min(body.children.length,Math.ceil(window.innerHeight/35)+2,24);
+  for(let i=0;i<visibleLimit;i++){
+    const r=body.children[i];
+    filterAnimations.push(r.animate([{opacity:.88,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:ease}));
+  }
+  const input=app.querySelector('input[data-query="player"]');if(input?.value)search(input);
 }
 // Native horizontal swipe gestures only on root pages; don't hijack tables, controls or text fields.
 let swipeStart=null;
@@ -453,7 +455,7 @@ window.addEventListener('hashchange',()=>{
 window.receiveSheetData=data=>{
   if(!Array.isArray(data?.records))return;
   clearPageMotion();++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
-  rebuild(data.records);updated=data.updated||'';loaded=true;render();
+  rebuild(data.records);clearRenderCache();updated=data.updated||'';loaded=true;render();
 };
 function renderPreservingSearch(){
   const queries=Array.from($('app').querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value,focused:input===document.activeElement,start:input.selectionStart,end:input.selectionEnd}));
@@ -464,7 +466,7 @@ window.nogachaApplyJDBTranslations=(data,report,review,families)=>{
   const next=data||{},nextFamilies=families||jdbFamilies;
   if(JSON.stringify(jdb)===JSON.stringify(next)&&JSON.stringify(jdbFamilies)===JSON.stringify(nextFamilies))return;
   clearPageMotion();++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
-  jdb=next;jdbFamilies=nextFamilies;rebuildUnitIndex();renderPreservingSearch();
+  jdb=next;jdbFamilies=nextFamilies;rebuildUnitIndex();clearRenderCache();renderPreservingSearch();
 };
 async function load(){
   render();

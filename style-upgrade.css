@@ -352,3 +352,7 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{-webkit-text-strok
 .search-group .search-name .name-chunk{display:inline-block;padding:0;max-width:100%}
 .stage-unit-chips .unit-visual-name,.unit-ranking-table .unit-visual-name,.stage-map-title,.stage-map-name{word-break:keep-all;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:800px){.player-ranking-table .tablebox{margin-top:14px}}
+
+/* v0.18.6: reduce layout/paint work during route changes; tighten unit rows by 1px total. */
+.unit-ranking-table .tablebox tbody td{padding-block:9.5px}
+@media(max-width:800px){.unit-ranking-table .tablebox tbody td{padding-block:7.5px}}
