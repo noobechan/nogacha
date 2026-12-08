@@ -36,7 +36,7 @@ assert(uirun("Array.from(units.keys()).filter(u=>jdb.units[u]?.ja).every(u=>unit
 assert(uirun("!navItems().some(([k])=>k==='translations')"));
 assert(uirun("names.kr['開眼']==='각성 및 광란 스테이지'"));
 assert(uirun("Array.from(stages).some(([k,g])=>g.best&&stagePage(k,g.best.crown).includes('class=\"stage-unit-chips\"'))"));
-assert(uirun("Array.from(stages).some(([k,g])=>g.best&&g.best.units.length>1&&stagePage(k,g.best.crown).includes('class=\"unit-chip\"'))"));
+assert(uirun("Array.from(stages).some(([k,g])=>g.best&&g.best.units.length>1&&stagePage(k,g.best.crown).includes('class=\"unit-chip unit-visual-link\"'))"));
 assert(read('style-upgrade.css').includes('white-space:nowrap;overflow-wrap:normal;word-break:normal'));
 console.log('PASS: official JP labels, navigation, category name and per-unit lines');
 

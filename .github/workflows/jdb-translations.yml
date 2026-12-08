@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - 'build_jdb_translations.py'
+      - 'tests/**'
+      - 'app.js'
+      - 'jdb-translate.js'
+      - 'site-upgrade.js'
       - 'jdb-unit-aliases.json'
       - 'jdb-map-aliases.json'
       - 'jdb-stage-aliases.json'
