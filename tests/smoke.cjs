@@ -47,7 +47,7 @@ console.log('PASS: official JP labels, navigation, category name and per-unit li
 assert(uirun("lang='kr';home().includes('기캐플 공략 기록')&&!home().includes('class=\"atlas\"')"));
 assert(uirun("rankPage().includes('data-query=\"stage\"')"));
 assert(uirun("region='kr';playerPage().includes('data-region=\"kr\"')"));
-assert(uirun("lang='jp';playerPage().includes('韓国プレイヤー') && home().includes('無課金攻略記録')"));
+assert(uirun("lang='jp';playerPage().includes('>韓国</button>') && home().includes('無課金攻略記録')"));
 assert(uirun("region='kr';const jpFiltered=playerPage();region='all';jpFiltered!==playerPage()&&playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))"));
 assert(!read('index.html').includes('id=\"source\"'));
 assert(read('index.html').includes('id=\"language-toggle\"')&&read('index.html').includes('id=\"theme-toggle\"'));
@@ -136,7 +136,7 @@ assert(uirun("lang='kr';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.cr
 assert(uirun("lang='jp';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('進化形態は考慮しません。')&&!stagePage(k,g.best?.crown).includes('使用キャラ'))"));
 assert(uirun("['塔','降臨','強襲','超獣','開眼','コラボ'].every(c=>catLabel(c)===c+'ステージ')"));
 assert(uirun("rankPage().includes('stage-ranking-table')&&unitPage().includes('unit-ranking-table')&&playerPage().includes('player-ranking-table')"));
-assert(read('style-upgrade.css').includes('padding:0 3px 9px')&&read('style-upgrade.css').includes('padding-block:11px'));
+assert(read('style-upgrade.css').includes('padding:0 3px 9px')&&read('style-upgrade.css').includes('padding-block:10.5px'));
 console.log('PASS: compact stage labels, localized evolution note, category suffixes and scoped ranking typography');
 
 assert(uirun("lang='jp';stageLabel({category:'他',map:'宇宙編3章ゾンビ',stage:'宇宙編3章ゾンビ[フィリバスター]'})==='フィリバスター ゾンビ襲撃'"));
@@ -156,3 +156,8 @@ assert(uirun("searchResults('unit','狂乱').direct.every(x=>!x.meta)&&searchRes
 assert(uirun("playerDetail(players[0].key).includes('player-detail-table')"));
 assert(uirun("Array.from(stages).every(([k,g])=>!stagePage(k,g.best?.crown).includes('* 進化形態は考慮しません。'))"));
 console.log('PASS: per-rank unknown dates, shared KR/JP player switch, matching back links and simplified unit labels');
+
+assert(uirun("lang='kr';playerPage().includes('>한국</button>')&&!playerPage().includes('한국 플레이어')"));
+assert(uirun("lang='jp';playerPage().includes('>韓国</button>')&&!playerPage().includes('韓国プレイヤー')"));
+assert(read('style-upgrade.css').includes('padding-block:12.5px')&&read('style-upgrade.css').includes('-webkit-text-stroke:.35px currentColor'));
+console.log('PASS: shortened player scope labels and subtle row typography');

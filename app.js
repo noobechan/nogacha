@@ -232,7 +232,7 @@ function playerRows(scope=region){
   return ranked.map((p,i)=>'<tr data-player="'+esc(p.key)+'">'+[rankCell(p.rank,ranked[i-1]?.rank),anchor('player',p.key,valueLabel(p.name)),p.count].map(c=>'<td>'+c+'</td>').join('')+'</tr>');
 }
 function playerPage(){
-  const tabs='<div class="seg-toggle player-tabs" role="group" aria-label="'+esc(tr('플레이어 분류','プレイヤー区分'))+'" data-active="'+(region==='kr'?'second':'first')+'">'+[['all',tr('전체','全体')],['kr',tr('한국 플레이어','韓国プレイヤー')]].map(([k,label])=>'<button type="button" data-region="'+k+'" aria-pressed="'+(k===region)+'">'+esc(label)+'</button>').join('')+'</div>';
+  const tabs='<div class="seg-toggle player-tabs" role="group" aria-label="'+esc(tr('플레이어 분류','プレイヤー区分'))+'" data-active="'+(region==='kr'?'second':'first')+'">'+[['all',tr('전체','全体')],['kr',tr('한국','韓国')]].map(([k,label])=>'<button type="button" data-region="'+k+'" aria-pressed="'+(k===region)+'">'+esc(label)+'</button>').join('')+'</div>';
   return heading(title('players'))+queryBox('player')+tabs+'<div class="player-ranking-table">'+table(['#',playerText(),tr('기록 수','記録数')],playerRows())+'</div>';
 }
 function playerDetail(key){
