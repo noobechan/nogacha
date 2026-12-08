@@ -124,7 +124,14 @@ assert(uirun("unitAliases('カメカー').includes('クリーナー')"));
 assert(uirun("unitRanking().length===new Set(unitRanking().map(x=>unitIdentity(x.id))).size"));
 assert(uirun("units.get(canonicalUnit('カメカー')).count===records.filter(r=>validRecord(r)&&r.units.some(u=>unitIdentity(u)==='id:324')).length"));
 assert(uirun("recordUnitKeys(['カメカー','クリーナー']).length===1"));
-assert(uirun("unitRarity('狂乱ゴム')==='슈퍼 레어 캐릭터'"));
-assert(uirun("unitPage().includes('unit-rarity')&&unitDetail('狂乱ゴム').includes('슈퍼 레어 캐릭터')"));
-assert(uirun("lang='jp';unitRarity('狂乱ゴム')==='激レアキャラ'"));
+assert(uirun("unitRarity('狂乱ゴム')==='슈퍼 레어'"));
+assert(uirun("unitPage().includes('unit-rarity')&&unitDetail('狂乱ゴム').includes('슈퍼 레어')"));
+assert(uirun("lang='jp';unitRarity('狂乱ゴム')==='激レア'"));
 console.log('PASS: canonical unit aggregation, legacy links, unique record counts, aliases and rarity labels');
+
+assert(uirun("lang='kr';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('* 진화 형태는 고려하지 않습니다.')&&!stagePage(k,g.best?.crown).includes('사용 유닛'))"));
+assert(uirun("lang='jp';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('※ 進化形態は考慮しません。')&&!stagePage(k,g.best?.crown).includes('使用キャラ'))"));
+assert(uirun("['塔','降臨','強襲','超獣','開眼','コラボ'].every(c=>catLabel(c)===c+'ステージ')"));
+assert(uirun("rankPage().includes('stage-ranking-table')&&unitPage().includes('unit-ranking-table')&&playerPage().includes('player-ranking-table')"));
+assert(read('style-upgrade.css').includes('padding:1px 4px 6px')&&read('style-upgrade.css').includes('padding-block:11px'));
+console.log('PASS: compact stage labels, localized evolution note, category suffixes and scoped ranking typography');

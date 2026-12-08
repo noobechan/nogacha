@@ -196,18 +196,18 @@ function stagePage(key,requested){
     const slotLabel=/^\d+$/.test(String(record.slots))?slots+tr('덱','枠'):slots;
     return {
       row:row(slots,lineup,name,date,url),
-      card:'<article class="stage-record-card"><div class="stage-record-head"><span class="stage-slot" aria-label="'+esc(countText()+': '+record.slots)+'">'+slotLabel+'</span><span class="stage-record-player" aria-label="'+esc(playerText()+': '+valueLabel(record.player))+'">'+name+'</span><span class="stage-record-date" aria-label="'+esc(dateText()+': '+valueLabel(record.date))+'">'+date+'</span><span class="stage-record-post">'+url+'</span></div><div class="stage-record-caption">'+tr('사용 유닛','使用キャラ')+'</div>'+lineup+'</article>'
+      card:'<article class="stage-record-card"><div class="stage-record-head"><span class="stage-slot" aria-label="'+esc(countText()+': '+record.slots)+'">'+slotLabel+'</span><span class="stage-record-player" aria-label="'+esc(playerText()+': '+valueLabel(record.player))+'">'+name+'</span><span class="stage-record-date" aria-label="'+esc(dateText()+': '+valueLabel(record.date))+'">'+date+'</span><span class="stage-record-post">'+url+'</span></div>'+lineup+'</article>'
     };
   });
   const desktop='<div class="stage-record-table">'+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],entries.map(e=>e.row))+'</div>';
   const mobile='<div class="stage-record-cards">'+(entries.length?entries.map(e=>e.card).join(''):'<div class="stage-record-card">'+esc(none())+'</div>')+'</div>';
   return back('map',mapKey(r),mapLabel(r))+`<div class="stage-heading">${heading(stageLabel(r))}</div>`+
-    starTabs+desktop+mobile;
+    starTabs+desktop+mobile+'<p class="stage-evolution-note">'+esc(tr('* 진화 형태는 고려하지 않습니다.','※ 進化形態は考慮しません。'))+'</p>';
 }
 function rankPage(){
   const ranked=stageRanking();
-  return heading(title('decks'))+queryBox('stage')+table(['#',stageText(),countText(),dateText()],ranked.map(({g,rank},i)=>
-    row(rankCell(rank,ranked[i-1]?.rank),stageMapLink(g.row),esc(g.best.slots),esc(valueLabel(g.best.date)))));
+  return heading(title('decks'))+queryBox('stage')+'<div class="stage-ranking-table">'+table(['#',stageText(),countText(),dateText()],ranked.map(({g,rank},i)=>
+    row(rankCell(rank,ranked[i-1]?.rank),stageMapLink(g.row),esc(g.best.slots),esc(valueLabel(g.best.date)))))+'</div>';
 }
 function unitPage(){
   const ranked=unitRanking();
@@ -227,7 +227,7 @@ function playerRows(scope=region){
 }
 function playerPage(){
   const tabs=lang==='kr'?'<div class="tabs player-tabs">'+[['all','전체'],['kr','한국 플레이어']].map(([k,label])=>'<button data-region="'+k+'" aria-pressed="'+(k===region)+'">'+label+'</button>').join('')+'</div>':'';
-  return heading(title('players'))+queryBox('player')+tabs+table(['#',playerText(),tr('기록 수','記録数')],playerRows());
+  return heading(title('players'))+queryBox('player')+tabs+'<div class="player-ranking-table">'+table(['#',playerText(),tr('기록 수','記録数')],playerRows())+'</div>';
 }
 function playerDetail(key){
   const p=players.find(x=>x.key===key);if(!p)return none();
