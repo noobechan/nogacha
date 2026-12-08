@@ -10,8 +10,8 @@
   const CC = ['ja', 'kr', 'en', 'tw'];
   const SUFFIX = { ja: 'ja', kr: 'ko', en: 'en', tw: 'tw' };
   const TYPES = {N:0,S:1000,C:2000,E:4000,T:6000,V:7000,R:11000,M:12000,NA:13000,B:14000,D:16000,A:24000,H:25000,CA:27000,Q:31000,ND:34000,SR:36000,G:37000,PR:39000,DM:30000,L:33000,'0':3000,'1':3003,'2':3006,'0Z':20000,'1Z':21000,'2Z':22000,'2_Inv':23000,'2Z_Inv':38000};
-  const CACHE_KEY = 'nogacha_jdb_v011_20261205';
-  const CACHE_MS = 24 * 60 * 60 * 1000;
+  const CACHE_KEY = 'nogacha_jdb_v016';
+  const CACHE_MS = 5 * 60 * 1000;
   const text = x => String(x ?? '').trim();
   const normalize = x => text(x).normalize('NFKC').toLowerCase().replace(/[\s\u3000・!！,，'’‘”“"「」()（）\-‐–—\.\[\]【】!?？☆★]+/g, '');
   const usable = x => text(x) && !['＠','@','-','?'].includes(text(x)) && !/^\d{3,}-\d\d$/.test(text(x));
@@ -20,7 +20,7 @@
     for (const base of [ROOT, CDN]) {
       const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 18000);
       try {
-        const res = await fetch(base + cc + '/' + path, {signal:ctrl.signal});
+        const res = await fetch(base + cc + '/' + path, {signal:ctrl.signal,cache:'no-store'});
         if (res.ok) {clearTimeout(timer);return await res.json();}
       } catch (_) {} finally {clearTimeout(timer);}
     }
@@ -263,7 +263,19 @@
       units:Object.fromEntries(['ja','kr','en','tw'].map(c=>[c,Object.values(mapped.units).filter(x=>x[c]).length]))
     };
     const report={manualVersion:manual.version,excludedCount:Object.fromEntries(Object.keys(sourceKeys).map(k=>[k,[...excluded[k]].filter(x=>sourceKeys[k].has(x)).length])),source:'https://github.com/JarJarBlink/JDB',dataTime:Date.now(),rows:snapshot.length,mapCount:mGrouped.size,unitCount:units.length,stageCount:uniqueStages.size,mapsMatched:Object.keys(mapped.maps).length,stagesMatched:Object.keys(mapped.stages).length,unitsMatched:Object.keys(mapped.units).length,before,after,coverage,reviewCount:Object.fromEntries(Object.entries(review).map(([k,v])=>[k,v.length]))};
-    return {translations:mapped,meta,review,report};
+    const unitFamilies={};
+    for(const [key,m] of Object.entries(meta.units)){
+      if(m.id===undefined)continue;
+      const final={}, aliases=new Set();
+      for(const locale of ['ja','kr']){
+        for(const f of byId[locale].get(m.id)?.forms||[]){
+          if(f.valid===false||!usable(f.name))continue;
+          final[locale]=text(f.name);aliases.add(text(f.name));
+        }
+      }
+      if(final.ja)unitFamilies[key]={id:m.id,final,aliases:[...aliases]};
+    }
+    return {translations:mapped,meta,review,report,unitFamilies};
   }
   async function fetchAll() {
     const x={files:{},unit:{}};
@@ -274,46 +286,69 @@
     return x;
   }
   function apply(result) {
-    if(typeof window.nogachaApplyJDBTranslations==='function')window.nogachaApplyJDBTranslations(result.translations,result.report,result.review);
+    if(typeof window.nogachaApplyJDBTranslations==='function')window.nogachaApplyJDBTranslations(result.translations,result.report,result.review,result.unitFamilies);
     window.NogachaJDBResult=result;
   }
-  async function load() {
-    // Wait for the source sheet, never assume a cached record file is current.
-    for(let i=0;i<120;i++){
-      if(sourceData().length)break;
-      await new Promise(resolve=>setTimeout(resolve,100));
+  let running=false;
+  async function currentRevision(){
+    try{
+      const res=await fetch('https://api.github.com/repos/JarJarBlink/JDB/commits/main',{cache:'no-store',signal:AbortSignal.timeout(6000)});
+      if(res.ok)return (await res.json()).sha||'';
+    }catch(_){}
+    return '';
+  }
+  async function localJson(path){
+    for(const url of ['https://raw.githubusercontent.com/noobechan/nogacha/main/'+path+'?v='+Math.floor(Date.now()/60000),path]){
+      try{const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(r.ok)return await r.json()}catch(_){}
     }
-    const snapshot=sourceData();if(!snapshot.length)return;
+    return {};
+  }
+  async function load(){
+    if(running)return;running=true;
     try{
-      const res=await fetch('jdb-translations.json',{cache:'no-store'});
-      if(res.ok){const result=await res.json();if(result?.translations?.maps){
-        apply(result);
-        // Snapshot may have changed after the last translation job. Keep the verified overlay,
-        // then refresh it opportunistically without changing source records.
-        if(result.report?.rows===snapshot.length&&result.report?.manualVersion===window.NogachaManualReview?.version)return;
-      }}
-    }catch(_){}
-    try{
-      const raw=localStorage.getItem(CACHE_KEY);
-      const saved=raw?JSON.parse(raw):null;
-      if(saved && Date.now()-saved.cached<CACHE_MS && saved.report?.rows===snapshot.length && saved.report && saved.translations){apply(saved);return;}
-    }catch(_){}
-    try{
+      for(let i=0;i<120;i++){
+        if(sourceData().length)break;
+        await new Promise(resolve=>setTimeout(resolve,100));
+      }
+      const snapshot=sourceData();if(!snapshot.length)return;
+      const sourceKey=JSON.stringify([...new Set(snapshot.flatMap(r=>[r.category+'|'+r.map+'|'+r.stage,...r.units]))].sort());
+      const manualVersion=window.NogachaManualReview?.version;
+      const [base,initialFamilies]=await Promise.all([localJson('jdb-translations.json'),localJson('unit-families.json')]);
+      let saved;
+      try{saved=JSON.parse(localStorage.getItem(CACHE_KEY)||'null')}catch(_){}
+      const validSaved=saved?.translations&&saved.unitFamilies&&saved.sourceKey===sourceKey&&saved.report?.manualVersion===manualVersion;
+      const baseline=base?.translations?.maps?{...base,unitFamilies:base.unitFamilies||initialFamilies}:null;
+      const previous=window.NogachaJDBResult;
+      if(!previous){if(validSaved)apply(saved);else if(baseline)apply(baseline);}
+      const revision=await currentRevision();
+      if(validSaved&&((revision&&saved.revision===revision)||(!revision&&Date.now()-saved.cached<CACHE_MS))){
+        if(previous!==saved)apply(saved);return;
+      }
       const data=await fetchAll();
-      let aliases={}, aliasReviews={}, mapAliases={}, stageAliases={};
-      try{const ar=await fetch('jdb-unit-aliases.json',{cache:'no-store'});if(ar.ok)aliases=await ar.json();}catch(_){}
-      try{const ar=await fetch('jdb-alias-review.json',{cache:'no-store'});if(ar.ok)aliasReviews=await ar.json();}catch(_){}
-      try{const ar=await fetch('jdb-map-aliases.json',{cache:'no-store'});if(ar.ok)mapAliases=await ar.json();}catch(_){}
-      try{const ar=await fetch('jdb-stage-aliases.json',{cache:'no-store'});if(ar.ok)stageAliases=await ar.json();}catch(_){}
+      const [aliases,aliasReviews,mapAliases,stageAliases]=await Promise.all(['jdb-unit-aliases.json','jdb-alias-review.json','jdb-map-aliases.json','jdb-stage-aliases.json'].map(localJson));
       const result=calculate(snapshot,data.files,data.unit,aliases,aliasReviews,mapAliases,stageAliases);
-      result.cached=Date.now();
-      try{localStorage.setItem(CACHE_KEY,JSON.stringify(result));}catch(_){}
+      if(!result.report.mapsMatched||!result.report.unitsMatched)throw Error('Incomplete JDB response');
+      // Keep reviewed translations if a locale temporarily disappears upstream.
+      const prior=window.NogachaJDBResult||baseline;
+      if(prior){
+        for(const kind of ['maps','stages','units'])for(const [key,names] of Object.entries(prior.translations?.[kind]||{})){
+          if(!result.translations[kind][key])result.translations[kind][key]=names;
+          else result.translations[kind][key]={...names,...result.translations[kind][key]};
+        }
+        result.unitFamilies={...prior.unitFamilies,...result.unitFamilies};
+      }
+      result.cached=Date.now();result.revision=revision;result.sourceKey=sourceKey;
+      try{localStorage.setItem(CACHE_KEY,JSON.stringify(result))}catch(_){}
       apply(result);
     }catch(err){
-      console.warn('[nogacha] JDB sync unavailable; original names preserved',err);
+      console.warn('[nogacha] JDB sync unavailable; last verified names preserved',err);
       window.NogachaJDBError=String(err);
-    }
+    }finally{running=false}
   }
   window.NogachaJDB={normalize,calculate,load};
   load();
+  if(typeof document!=='undefined'&&typeof setInterval==='function'){
+    setInterval(()=>{if(!document.hidden)load()},CACHE_MS);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+  }
 })();

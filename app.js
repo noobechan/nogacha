@@ -25,6 +25,8 @@ const postLink=url=>/^https?:\/\//i.test(url)?`<a class="post-link" href="${esc(
 const row=(...cells)=>'<tr>'+cells.map(c=>`<td>${c}</td>`).join('')+'</tr>';
 const list=items=>`<div class="directory">${items.join('')||none()}</div>`;
 const stageLink=r=>anchor('stage',stageKey(r),stageLabel(r));
+const stageMapLink=r=>`<a class="stage-map-link" href="${esc(href('stage',stageKey(r)))}"><span class="stage-map-name">${esc(mapLabel(r))}</span><span class="stage-map-title">${esc(stageLabel(r))}</span></a>`;
+const unitLink=(u,cls='link')=>anchor('unit',u,unitDisplayLabel(u),cls);
 const rankCell=(rank,previous)=>rank===previous?'':String(rank);
 function unitRanking(){
   const sorted=[...units].sort(([a,x],[b,y])=>y.count-x.count||a.localeCompare(b,'ja'));
@@ -99,7 +101,7 @@ function searchResults(kind,input){
       add(id,stageLabel(r),[r.stage,r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)],mapLabel(r),ranks.get(id)??null);
     }
   } else if(kind==='unit') for(const {id:u,rank} of unitRanking()){
-    add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja')],'',rank);
+    add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja'),...unitAliases(u)],unitVariantNote(u),rank);
   } else if(kind==='player') {
     const scope=lang==='kr'&&locationRoute().view==='players'?region:'all';
     for(const p of playerRankingView(scope))add(p.key,p.name,[p.key,...p.raws],'',p.rank,KOREAN_PLAYERS.has(p.key));
@@ -178,7 +180,7 @@ function stagePage(key,requested){
     const name=p&&p!=='__unknown__'?anchor('player',p,valueLabel(record.player)):esc(valueLabel(record.player));
     const url=postLink(record.url);
     const slots=esc(record.slots),date=esc(valueLabel(record.date));
-    const chips=record.units.map(u=>isUnit(u)?anchor('unit',u,unitLabel(u),'unit-chip'):'<span class="unit-chip">'+esc(unitLabel(u))+'</span>').join('');
+    const chips=record.units.map(u=>isUnit(u)?unitLink(u,'unit-chip'):'<span class="unit-chip">'+esc(unitLabel(u))+'</span>').join('');
     const lineup='<div class="stage-unit-chips">'+(chips||'<span class="stage-empty-units">—</span>')+'</div>';
     const slotLabel=/^\d+$/.test(String(record.slots))?slots+tr('덱','枠'):slots;
     return {
@@ -194,16 +196,16 @@ function stagePage(key,requested){
 function rankPage(){
   const ranked=stageRanking();
   return heading(title('decks'))+queryBox('stage')+table(['#',stageText(),countText(),dateText()],ranked.map(({g,rank},i)=>
-    row(rankCell(rank,ranked[i-1]?.rank),stageLink(g.row),esc(g.best.slots),esc(valueLabel(g.best.date)))));
+    row(rankCell(rank,ranked[i-1]?.rank),stageMapLink(g.row),esc(g.best.slots),esc(valueLabel(g.best.date)))));
 }
 function unitPage(){
   const ranked=unitRanking();
   return heading(title('units'))+queryBox('unit')+table(['#',unitText(),tr('사용 횟수','使用回数')],ranked.map(({id,entry,rank},i)=>
-    row(rankCell(rank,ranked[i-1]?.rank),anchor('unit',id,unitLabel(id)),entry.count)));
+    row(rankCell(rank,ranked[i-1]?.rank),unitLink(id),entry.count)));
 }
 function unitDetail(u){
   const info=units.get(u);if(!info)return none();
-  return back('units','',title('units'))+heading(unitLabel(u))+
+  return back('units','',title('units'))+heading(unitDisplayLabel(u))+
     `<p>${tr('사용 기록','使用記録')} ${info.count} · ${stageText()} ${info.stages.size}</p>`+
     table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row(anchor('map',mapKey(r),mapLabel(r)),stageLink(r));}));
 }
@@ -219,7 +221,7 @@ function playerDetail(key){
   const p=players.find(x=>x.key===key);if(!p)return none();
   const posts=[...p.posts].sort((a,b)=>(Number.isFinite(dateValue(b))?dateValue(b):0)-(Number.isFinite(dateValue(a))?dateValue(a):0));
   return back('players','',title('players'))+heading(valueLabel(p.name))+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p>`+
-    table([stageText(),countText(),dateText(),tr('링크','リンク')],posts.map(r=>row(stageLink(r),esc(r.slots),esc(valueLabel(r.date)),postLink(r.url))));
+    table([stageText(),countText(),dateText(),tr('링크','リンク')],posts.map(r=>row(stageMapLink(r),esc(r.slots),esc(valueLabel(r.date)),postLink(r.url))));
 }
 const mainPages=['','decks','units','players'];
 function locationRoute(){
@@ -391,10 +393,20 @@ window.receiveSheetData=data=>{
   clearPageMotion();++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   rebuild(data.records);updated=(data.updated||'').slice(0,10);loaded=true;render();
 };
-window.nogachaApplyJDBTranslations=data=>{clearPageMotion();++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];jdb=data||{};render();};
+function renderPreservingSearch(){
+  const queries=Array.from($('app').querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value,focused:input===document.activeElement,start:input.selectionStart,end:input.selectionEnd}));
+  render();
+  for(const q of queries){const input=$('app').querySelector('input[data-query="'+q.kind+'"]');if(!input)continue;input.value=q.value;if(q.value)search(input);if(q.focused){input.focus({preventScroll:true});try{input.setSelectionRange(q.start,q.end)}catch(_){}}}
+}
+window.nogachaApplyJDBTranslations=(data,report,review,families)=>{
+  const next=data||{},nextFamilies=families||jdbFamilies;
+  if(JSON.stringify(jdb)===JSON.stringify(next)&&JSON.stringify(jdbFamilies)===JSON.stringify(nextFamilies))return;
+  clearPageMotion();++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
+  jdb=next;jdbFamilies=nextFamilies;renderPreservingSearch();
+};
 async function load(){
   render();
-  const json=async path=>{const res=await fetch(path,{cache:'no-store'});if(!res.ok)throw Error(res.status);return res.json();};
+  const json=async path=>{for(const url of ['https://raw.githubusercontent.com/noobechan/nogacha/main/'+path+'?v='+Math.floor(Date.now()/60000),path]){try{const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(12000)});if(res.ok)return await res.json()}catch(_){}}throw Error('Unavailable '+path)};
   try{
     const [data,labels]=await Promise.all([json('data.json'),json('translations.json').catch(()=>({}))]);
     curated=labels;window.receiveSheetData(data);

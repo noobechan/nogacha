@@ -12,7 +12,7 @@ on:
       - 'manual-review.js'
       - '.github/workflows/jdb-translations.yml'
   schedule:
-    - cron: '23 3 * * *'
+    - cron: '8,38 * * * *'
 permissions:
   contents: write
 concurrency:

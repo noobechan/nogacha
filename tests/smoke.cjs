@@ -35,8 +35,8 @@ assert(uirun("unitLabel('タマゴ')==='ネコタマ号' && unitLabel('店長')=
 assert(uirun("Array.from(units.keys()).filter(u=>jdb.units[u]?.ja).every(u=>unitLabel(u)===translated('units',u,'ja'))"));
 assert(uirun("!navItems().some(([k])=>k==='translations')"));
 assert(uirun("names.kr['開眼']==='각성 및 광란 스테이지'"));
-assert(uirun("Array.from(stages).some(([k,g])=>g.best&&stagePage(k,g.best.crown).includes('class=\"unit-list\"'))"));
-assert(uirun("Array.from(stages).some(([k,g])=>g.best&&g.best.units.length>1&&stagePage(k,g.best.crown).includes('</span><span class=\"unit-line\">'))"));
+assert(uirun("Array.from(stages).some(([k,g])=>g.best&&stagePage(k,g.best.crown).includes('class=\"stage-unit-chips\"'))"));
+assert(uirun("Array.from(stages).some(([k,g])=>g.best&&g.best.units.length>1&&stagePage(k,g.best.crown).includes('class=\"unit-chip\"'))"));
 assert(read('style-upgrade.css').includes('white-space:nowrap;overflow-wrap:normal;word-break:normal'));
 console.log('PASS: official JP labels, navigation, category name and per-unit lines');
 
@@ -100,3 +100,12 @@ assert(uirun("starSelector('x',[1,3],1).includes('aria-disabled=\"true\"')"));
 assert(read('index.html').includes('data-view="players"'));
 assert(read('style-upgrade.css').includes('.wrap{zoom:.85}'));
 console.log('PASS: v0.14 star picker, static navigation and reference scale');
+
+const familyData=read('unit-families.json');
+uirun("jdbFamilies="+familyData+";lang='kr'");
+assert(uirun("unitLabel('狂乱ゴム')==='대광란의 고무 고양이'"));
+assert(uirun("searchResults('unit','광란의 탱크 고양이').direct.some(x=>x.id==='狂乱ゴム')"));
+assert(uirun("searchResults('unit','광란의 고양이 벽').direct.some(x=>x.id==='狂乱ゴム')"));
+assert(uirun("searchResults('unit','광란의 탱크 고양히').similar.some(x=>x.id==='狂乱ゴム')"));
+assert(uirun("rankPage().includes('stage-map-name')&&playerDetail(players[0].key).includes('stage-map-name')"));
+console.log('PASS: final forms, evolution aliases, fuzzy aliases and paired stage names');

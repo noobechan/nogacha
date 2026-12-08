@@ -32,7 +32,7 @@ const validRecord = r => !(Number(r.slots) === 11 && r.url === '未出');
 const isUnit = u => !['推定','不明','Not Found'].includes(u);
 const manual = window.NogachaManualReview;
 let records = [], stages = new Map(), maps = new Map(), units = new Map(), players = [];
-let curated = {}, jdb = {};
+let curated = {}, jdb = {}, jdbFamilies = {};
 // Locale-specific labels do not change source keys or ranking counts.
 // Two names verified against Japanese JDB unit IDs 724 and 823.
 const JP_UNIT_OVERRIDES=Object.freeze({"タマゴ":"ネコタマ号","店長":"ネコ店長＆ネコ店員"});
@@ -54,7 +54,21 @@ function mapLabel(r) {
 function valueLabel(v) {
   return (lang === 'kr' && ({'推定':'추정','不明':'불명'})[v]) || v || '—';
 }
-function unitLabel(u) { return translated('units',u,lang==='jp'?'ja':'kr') || valueLabel(u); }
+function unitLabel(u) {
+  const locale=lang==='jp'?'ja':'kr', family=jdbFamilies[u];
+  const fixed=manual.translations.units?.[u]?.[locale];
+  return correctKrLabel(fixed || family?.final?.[locale] || family?.final?.ja || translated('units',u,locale) || valueLabel(u));
+}
+function unitAliases(u){return jdbFamilies[u]?.aliases||[]}
+function unitVariantNote(u){
+  const family=jdbFamilies[u];if(!family)return '';
+  const peers=[...units.keys()].filter(k=>jdbFamilies[k]?.id===family.id);
+  if(peers.length<2)return '';
+  const original=translated('units',u,lang==='jp'?'ja':'kr')||valueLabel(u);
+  if(original!==unitLabel(u))return original;
+  return peers.some(k=>k!==u&&(translated('units',k,lang==='jp'?'ja':'kr')||valueLabel(k))===original)?u:'';
+}
+function unitDisplayLabel(u){const note=unitVariantNote(u);return unitLabel(u)+(note?' · '+note:'');}
 function dateValue(r) {
   const parts = /^(\d{2}|\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(r.date || '');
   return parts ? Date.UTC(parts[1].length===2 ? 2000+Number(parts[1]) : Number(parts[1]),parts[2]-1,parts[3]) : Infinity;

@@ -72,6 +72,18 @@ def map_names(files, cc):
         name = (',' if cc == 'ja' else '|').join(a[1:]).strip()
         if name:
             result[int(a[0])] = name
+    families={}
+    for key, match in meta['units'].items():
+        if 'id' not in match: continue
+        final, alias_names = {}, []
+        for locale in ('ja','kr'):
+            for form in by_id.get(locale,{}).get(match['id'],{}).get('forms',[]):
+                name=form.get('name')
+                if form.get('valid') is False or not usable(name): continue
+                final[locale]=name.strip()
+                if name.strip() not in alias_names: alias_names.append(name.strip())
+        if 'ja' in final: families[key]={'id':match['id'],'final':final,'aliases':alias_names}
+    result['unitFamilies']=families
     return result
 
 

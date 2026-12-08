@@ -54,3 +54,8 @@ const jpOnly=ctx.window.NogachaJDB.calculate([{...rec[0],units:['店長']}],file
 assert.strictEqual(jpOnly.translations.units['店長'].ja,'ネコ店長＆ネコ店員');
 assert.strictEqual(jpOnly.report.coverage.units.ja,1);
 console.log('PASS: Japanese-only official unit name');
+
+assert.strictEqual(out.unitFamilies['ネコ'].final.kr,'고양이 모히칸');
+assert(out.unitFamilies['ネコ'].aliases.includes('고양이'));
+assert(out.unitFamilies['モヒ'].aliases.includes('ネコ'));
+console.log('PASS: evolution family metadata');
