@@ -344,3 +344,11 @@ html[lang="ja"] .player-detail-table .stage-map-title{font-weight:500;-webkit-te
 /* v0.18.4: subtle player row and name refinement in both locales. */
 html[lang="ko"] .player-ranking-table tbody td:nth-child(2) a,
 html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{-webkit-text-stroke:.35px currentColor}
+
+/* v0.18.5: semantic wrapping, preserving original text and five-column lineup. */
+.player-ranking-table .tablebox{margin-top:17px}
+.name-chunk{display:inline-block;max-width:100%;min-width:0;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;vertical-align:baseline}
+.semantic-name{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+.search-group .search-name .name-chunk{display:inline-block;padding:0;max-width:100%}
+.stage-unit-chips .unit-visual-name,.unit-ranking-table .unit-visual-name,.stage-map-title,.stage-map-name{word-break:keep-all;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:800px){.player-ranking-table .tablebox{margin-top:14px}}

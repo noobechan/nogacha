@@ -161,3 +161,13 @@ assert(uirun("lang='kr';playerPage().includes('>한국</button>')&&!playerPage()
 assert(uirun("lang='jp';playerPage().includes('>韓国</button>')&&!playerPage().includes('韓国プレイヤー')"));
 assert(read('style-upgrade.css').includes('padding-block:12.5px')&&read('style-upgrade.css').includes('-webkit-text-stroke:.35px currentColor'));
 console.log('PASS: shortened player scope labels and subtle row typography');
+
+assert(uirun("lang='jp';JSON.stringify(nameChunks('覚醒のネコムート'))===JSON.stringify(['覚醒の','ネコムート'])"));
+assert(uirun("wrapName('覚醒のネコムート').includes('覚醒の</span><wbr><span class=\"name-chunk\">ネコムート')"));
+assert(uirun("lang='kr';JSON.stringify(nameChunks('각성의 고양이 무트'))===JSON.stringify(['각성의',' ','고양이',' ','무트'])"));
+assert(uirun("nameChunks('각성의 고양이 무트').join('')==='각성의 고양이 무트'"));
+assert(uirun("!home().includes('스테이지 분류')&&home().includes('home-categories')"));
+assert(uirun("lang='jp';!home().includes('ステージ分類')&&home().includes('home-categories')"));
+assert(uirun("unitPage().includes('name-chunk')&&rankPage().includes('name-chunk')"));
+assert(read('style-upgrade.css').includes('.player-ranking-table .tablebox{margin-top:17px}')&&read('style-upgrade.css').includes('grid-template-columns:repeat(5,minmax(0,1fr))'));
+console.log('PASS: semantic JP/KR wrapping, home heading removal and player filter spacing');

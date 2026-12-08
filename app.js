@@ -2,7 +2,32 @@
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const href=(view='',key='',star='')=>'#/'+[view,key,star].map(encodeURIComponent).join('/').replace(/\/+$/,'');
-const anchor=(view,key,label,cls='link')=>`<a class="${cls}" href="${esc(href(view,key))}">${esc(label)}</a>`;
+// Prefer meaningful word boundaries; split an oversized word only as a last resort.
+const jaWordSegmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'word'}):null;
+function nameChunks(value){
+  const parts=String(value??'').split(/(\s+)/u).filter(Boolean);
+  const chunks=[];
+  for(const part of parts){
+    if(/^\s+$/u.test(part)||!/[ぁ-ゖァ-ヺ一-龯々]/u.test(part)||/[가-힣]/u.test(part)||lang!=='jp'){chunks.push(part);continue}
+    // Keep common possessive prefixes with their particle, e.g. 覚醒の / ネコムート.
+    const pieces=part.split(/(?<=[一-龯々]の)(?=.)/u);
+    for(const piece of pieces){
+      const tokens=jaWordSegmenter?Array.from(jaWordSegmenter.segment(piece),x=>x.segment):[piece];
+      const grouped=[];
+      for(const token of tokens){
+        const prev=grouped[grouped.length-1];
+        if(prev&&(/^(の|に|を|が|は|で|と|へ|も|から|まで|より)$/u.test(token)||(/^[ァ-ヺー・]+$/u.test(prev)&&/^[ァ-ヺー・]+$/u.test(token))||/^[、。！？）］】]$/u.test(token)))grouped[grouped.length-1]+=token;
+        else grouped.push(token);
+      }
+      chunks.push(...grouped);
+    }
+  }
+  return chunks;
+}
+function wrapName(value){
+  return nameChunks(value).map((part,i,parts)=>/^\s+$/u.test(part)?esc(part):'<span class="name-chunk">'+esc(part)+'</span>'+(i+1<parts.length&&!/^\s+$/u.test(parts[i+1])?'<wbr>':'')).join('');
+}
+const anchor=(view,key,label,cls='link')=>`<a class="${cls}" href="${esc(href(view,key))}">${['map','stage'].includes(view)&&cls!=='back'?'<span class="semantic-name">'+wrapName(label)+'</span>':esc(label)}</a>`;
 let lang=localStorage.getItem('lang')==='jp'?'jp':'kr';
 let updated='',loaded=false,loadError=false,region='all';
 const tr=(kr,jp)=>lang==='kr'?kr:jp;
@@ -26,13 +51,13 @@ const playerText=()=>tr('플레이어','プレイヤー');
 const unitText=()=>tr('유닛','キャラ');
 const countText=()=>tr('덱 수','枠数');
 const dateText=()=>tr('등록일','登録日');
-const heading=s=>`<h1>${esc(s)}</h1>`;
+const heading=(s,wrap=false)=>`<h1>${wrap?wrapName(s):esc(s)}</h1>`;
 const table=(heads,rows)=>`<div class="tablebox"><table><thead><tr>${heads.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${heads.length}">${none()}</td></tr>`}</tbody></table></div>`;
 const postLink=url=>/^https?:\/\//i.test(url)?`<a class="post-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${tr('게시물 열기','投稿を開く')}" title="${tr('게시물 열기','投稿を開く')}">🔗</a>`:'—';
 const row=(...cells)=>'<tr>'+cells.map(c=>`<td>${c}</td>`).join('')+'</tr>';
 const list=items=>`<div class="directory">${items.join('')||none()}</div>`;
 const stageLink=r=>anchor('stage',stageKey(r),stageLabel(r));
-const stageMapLink=r=>`<a class="stage-map-link" href="${esc(href('stage',stageKey(r)))}"><span class="stage-map-name">${esc(mapLabel(r))}</span><span class="stage-map-title">${esc(stageLabel(r))}</span></a>`;
+const stageMapLink=r=>`<a class="stage-map-link" href="${esc(href('stage',stageKey(r)))}"><span class="stage-map-name">${wrapName(mapLabel(r))}</span><span class="stage-map-title">${wrapName(stageLabel(r))}</span></a>`;
 const unitIconRoot='https://jarjarblink.github.io/JDB/static/img/unit_icon/';
 function unitIcon(u,eager=false){
   const f=jdbFamilies[canonicalUnit(u)],file=f?.icons?.[lang==='jp'?'ja':'kr']||f?.icons?.ja;
@@ -42,7 +67,7 @@ function unitIcon(u,eager=false){
 function unitRarityMarkup(u){const rarity=unitRarity(u);return rarity?'<small class="unit-rarity">'+esc(rarity)+'</small>':''}
 function unitLink(u,cls='link'){
   u=canonicalUnit(u);
-  return '<a class="'+esc(cls)+' unit-visual-link" href="'+esc(href('unit',u))+'">'+unitIcon(u)+'<span class="unit-visual-label">'+unitRarityMarkup(u)+'<span class="unit-visual-name">'+esc(unitLabel(u))+'</span></span></a>';
+  return '<a class="'+esc(cls)+' unit-visual-link" href="'+esc(href('unit',u))+'">'+unitIcon(u)+'<span class="unit-visual-label">'+unitRarityMarkup(u)+'<span class="unit-visual-name">'+wrapName(unitLabel(u))+'</span></span></a>';
 }
 const rankCell=(rank,previous)=>rank===previous?'':String(rank);
 function unitRanking(){
@@ -146,7 +171,7 @@ function search(input){
   const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map((item,i)=>{
     const rank=kind!=='stage'&&item.rank!==null&&item.rank!==items[i-1]?.rank?'#'+item.rank:'';
     const meta=[item.meta,rank].filter(Boolean).join('  ');
-    return '<a class="search-result" href="'+esc(href(kind,item.id))+'"><span class="search-name">'+esc(item.label)+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
+    return '<a class="search-result" href="'+esc(href(kind,item.id))+'"><span class="search-name">'+(kind==='player'?esc(item.label):wrapName(item.label))+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
   }).join('')+'</div>':'';
   box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
 }
@@ -163,18 +188,18 @@ const categoryPaths=[
   'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z'
 ];
 function home(){
-  const cards=categories.map((c,i)=>`<a class="card" href="${esc(href('category',c))}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${categoryPaths[i]}"/></svg><span>${esc(catLabel(c))}</span></a>`);
+  const cards=categories.map((c,i)=>`<a class="card" href="${esc(href('category',c))}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${categoryPaths[i]}"/></svg><span>${wrapName(catLabel(c))}</span></a>`);
   return `<div class="hero"><div class="hero-copy">${heading(tr('기캐플 공략 기록','無課金攻略記録'))}${['stage','unit','player'].map(queryBox).join('')}</div></div>
-    <section><h2>${tr('스테이지 분류','ステージ分類')}</h2><div class="grid">${cards.join('')}</div></section>`;
+    <section class="home-categories"><div class="grid">${cards.join('')}</div></section>`;
 }
 function categoryPage(c){
-  return back('','',title(''))+heading(catLabel(c))+list([...maps].filter(([,ids])=>stages.get(ids[0]).row.category===c)
+  return back('','',title(''))+heading(catLabel(c),true)+list([...maps].filter(([,ids])=>stages.get(ids[0]).row.category===c)
     .map(([key,ids])=>anchor('map',key,mapLabel(stages.get(ids[0]).row),'entry')));
 }
 function mapPage(key){
   const ids=maps.get(key)||[];if(!ids.length)return none();
   const r=stages.get(ids[0]).row;
-  return back('category',r.category,catLabel(r.category))+heading(mapLabel(r))+list(ids.map(id=>anchor('stage',id,stageLabel(stages.get(id).row),'entry')));
+  return back('category',r.category,catLabel(r.category))+heading(mapLabel(r),true)+list(ids.map(id=>anchor('stage',id,stageLabel(stages.get(id).row),'entry')));
 }
 function starSelector(key,stars,selected){
   if(stars.length===1&&stars[0]===1)return '';
@@ -207,7 +232,7 @@ function stagePage(key,requested){
   });
   const desktop='<div class="stage-record-table">'+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],entries.map(e=>e.row))+'</div>';
   const mobile='<div class="stage-record-cards">'+(entries.length?entries.map(e=>e.card).join(''):'<div class="stage-record-card">'+esc(none())+'</div>')+'</div>';
-  return back('map',mapKey(r),mapLabel(r))+`<div class="stage-heading">${heading(stageLabel(r))}</div>`+
+  return back('map',mapKey(r),mapLabel(r))+`<div class="stage-heading">${heading(stageLabel(r),true)}</div>`+
     starTabs+desktop+mobile+'<p class="stage-evolution-note">'+esc(tr('진화 형태는 고려하지 않습니다.','進化形態は考慮しません。'))+'</p>';
 }
 function rankPage(){
@@ -223,7 +248,7 @@ function unitPage(){
 function unitDetail(u){
   u=canonicalUnit(u);
   const info=units.get(u);if(!info)return none();
-  return back('units','',title('units'))+'<div class="unit-detail-hero">'+unitIcon(u,true)+'<div class="unit-detail-copy">'+heading(unitDisplayLabel(u))+
+  return back('units','',title('units'))+'<div class="unit-detail-hero">'+unitIcon(u,true)+'<div class="unit-detail-copy">'+heading(unitDisplayLabel(u),true)+
     `<p>${tr('사용 기록','使用記録')} ${info.count} · ${stageText()} ${info.stages.size}</p></div></div>`+
     table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row(anchor('map',mapKey(r),mapLabel(r)),stageLink(r));}));
 }
