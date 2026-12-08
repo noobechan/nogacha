@@ -26,7 +26,16 @@ const row=(...cells)=>'<tr>'+cells.map(c=>`<td>${c}</td>`).join('')+'</tr>';
 const list=items=>`<div class="directory">${items.join('')||none()}</div>`;
 const stageLink=r=>anchor('stage',stageKey(r),stageLabel(r));
 const stageMapLink=r=>`<a class="stage-map-link" href="${esc(href('stage',stageKey(r)))}"><span class="stage-map-name">${esc(mapLabel(r))}</span><span class="stage-map-title">${esc(stageLabel(r))}</span></a>`;
-const unitLink=(u,cls='link')=>anchor('unit',u,unitDisplayLabel(u),cls);
+const unitIconRoot='https://jarjarblink.github.io/JDB/static/img/unit_icon/';
+function unitIcon(u,eager=false){
+  const f=jdbFamilies[u],file=f?.icons?.[lang==='jp'?'ja':'kr']||f?.icons?.ja;
+  const valid=typeof file==='string'&&/^uni\d{3,}_[fcsu]00\.png$/.test(file)&&file.startsWith('uni'+String(f.id).padStart(3,'0')+'_');
+  return '<span class="unit-icon-frame" aria-hidden="true"><span class="unit-icon-placeholder">?</span>'+(valid?'<img class="unit-icon" src="'+unitIconRoot+file+'" alt="" width="104" height="79" '+(eager?'loading="eager"':'loading="lazy"')+' decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true" onload="this.classList.add(\'is-loaded\')">':'')+'</span>';
+}
+function unitLink(u,cls='link'){
+  const note=unitVariantNote(u);
+  return '<a class="'+esc(cls)+' unit-visual-link" href="'+esc(href('unit',u))+'">'+unitIcon(u)+'<span class="unit-visual-label">'+esc(unitLabel(u))+(note?'<small class="unit-variant">'+esc(note)+'</small>':'')+'</span></a>';
+}
 const rankCell=(rank,previous)=>rank===previous?'':String(rank);
 function unitRanking(){
   const sorted=[...units].sort(([a,x],[b,y])=>y.count-x.count||a.localeCompare(b,'ja'));
@@ -180,7 +189,7 @@ function stagePage(key,requested){
     const name=p&&p!=='__unknown__'?anchor('player',p,valueLabel(record.player)):esc(valueLabel(record.player));
     const url=postLink(record.url);
     const slots=esc(record.slots),date=esc(valueLabel(record.date));
-    const chips=record.units.map(u=>isUnit(u)?unitLink(u,'unit-chip'):'<span class="unit-chip">'+esc(unitLabel(u))+'</span>').join('');
+    const chips=record.units.map(u=>isUnit(u)?unitLink(u,'unit-chip'):'<span class="unit-chip unit-visual-link">'+unitIcon(u)+'<span class="unit-visual-label">'+esc(unitLabel(u))+'</span></span>').join('');
     const lineup='<div class="stage-unit-chips">'+(chips||'<span class="stage-empty-units">—</span>')+'</div>';
     const slotLabel=/^\d+$/.test(String(record.slots))?slots+tr('덱','枠'):slots;
     return {
@@ -200,13 +209,13 @@ function rankPage(){
 }
 function unitPage(){
   const ranked=unitRanking();
-  return heading(title('units'))+queryBox('unit')+table(['#',unitText(),tr('사용 횟수','使用回数')],ranked.map(({id,entry,rank},i)=>
-    row(rankCell(rank,ranked[i-1]?.rank),unitLink(id),entry.count)));
+  return heading(title('units'))+queryBox('unit')+'<div class="unit-ranking-table">'+table(['#',unitText(),tr('사용 횟수','使用回数')],ranked.map(({id,entry,rank},i)=>
+    row(rankCell(rank,ranked[i-1]?.rank),unitLink(id,'unit-ranking-link'),entry.count)))+'</div>';
 }
 function unitDetail(u){
   const info=units.get(u);if(!info)return none();
-  return back('units','',title('units'))+heading(unitDisplayLabel(u))+
-    `<p>${tr('사용 기록','使用記録')} ${info.count} · ${stageText()} ${info.stages.size}</p>`+
+  return back('units','',title('units'))+'<div class="unit-detail-hero">'+unitIcon(u,true)+'<div class="unit-detail-copy">'+heading(unitDisplayLabel(u))+
+    `<p>${tr('사용 기록','使用記録')} ${info.count} · ${stageText()} ${info.stages.size}</p></div></div>`+
     table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row(anchor('map',mapKey(r),mapLabel(r)),stageLink(r));}));
 }
 function playerRows(scope=region){

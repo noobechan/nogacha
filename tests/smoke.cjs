@@ -109,3 +109,10 @@ assert(uirun("searchResults('unit','광란의 고양이 벽').direct.some(x=>x.i
 assert(uirun("searchResults('unit','광란의 탱크 고양히').similar.some(x=>x.id==='狂乱ゴム')"));
 assert(uirun("rankPage().includes('stage-map-name')&&playerDetail(players[0].key).includes('stage-map-name')"));
 console.log('PASS: final forms, evolution aliases, fuzzy aliases and paired stage names');
+
+assert(uirun("unitIcon('狂乱ゴム').includes('uni092_s00.png')"));
+assert(uirun("unitIcon('Not Found').includes('unit-icon-placeholder')&&!unitIcon('Not Found').includes('<img')"));
+assert(uirun("unitPage().includes('unit-ranking-link')&&unitPage().includes('uni092_s00.png')"));
+assert(uirun("unitDetail('狂乱ゴム').includes('unit-detail-hero')&&unitDetail('狂乱ゴム').includes('uni092_s00.png')"));
+assert(uirun("Array.from(stages).some(([k,g])=>g.best&&stagePage(k,g.best.crown).includes('unit-visual-link'))"));
+console.log('PASS: verified final-form icon URL, ranking/detail/card markup and missing-image fallback');

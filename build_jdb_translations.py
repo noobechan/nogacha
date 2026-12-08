@@ -378,14 +378,17 @@ def build(records, file_map, udata, aliases=None, alias_reviews=None,
     families={}
     for key, match in meta['units'].items():
         if 'id' not in match: continue
-        final, alias_names = {}, []
+        final, alias_names, icons = {}, [], {}
         for locale in ('ja','kr'):
             for form in by_id.get(locale,{}).get(match['id'],{}).get('forms',[]):
                 name=form.get('name')
                 if form.get('valid') is False or not usable(name): continue
                 final[locale]=name.strip()
+                code=form.get('form')
+                if code in ('f','c','s','u'): icons[locale]=f"uni{match['id']:03d}_{code}00.png"
+                else: icons.pop(locale,None)
                 if name.strip() not in alias_names: alias_names.append(name.strip())
-        if 'ja' in final: families[key]={'id':match['id'],'final':final,'aliases':alias_names}
+        if 'ja' in final: families[key]={'id':match['id'],'final':final,'aliases':alias_names,'icons':icons}
     result['unitFamilies']=families
     return result
 

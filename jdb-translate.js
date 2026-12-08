@@ -10,7 +10,7 @@
   const CC = ['ja', 'kr', 'en', 'tw'];
   const SUFFIX = { ja: 'ja', kr: 'ko', en: 'en', tw: 'tw' };
   const TYPES = {N:0,S:1000,C:2000,E:4000,T:6000,V:7000,R:11000,M:12000,NA:13000,B:14000,D:16000,A:24000,H:25000,CA:27000,Q:31000,ND:34000,SR:36000,G:37000,PR:39000,DM:30000,L:33000,'0':3000,'1':3003,'2':3006,'0Z':20000,'1Z':21000,'2Z':22000,'2_Inv':23000,'2Z_Inv':38000};
-  const CACHE_KEY = 'nogacha_jdb_v016';
+  const CACHE_KEY = 'nogacha_jdb_v017';
   const CACHE_MS = 5 * 60 * 1000;
   const text = x => String(x ?? '').trim();
   const normalize = x => text(x).normalize('NFKC').toLowerCase().replace(/[\s\u3000・!！,，'’‘”“"「」()（）\-‐–—\.\[\]【】!?？☆★]+/g, '');
@@ -266,14 +266,16 @@
     const unitFamilies={};
     for(const [key,m] of Object.entries(meta.units)){
       if(m.id===undefined)continue;
-      const final={}, aliases=new Set();
+      const final={}, icons={}, aliases=new Set();
       for(const locale of ['ja','kr']){
         for(const f of byId[locale].get(m.id)?.forms||[]){
           if(f.valid===false||!usable(f.name))continue;
           final[locale]=text(f.name);aliases.add(text(f.name));
+          if(/^[fcsu]$/.test(f.form))icons[locale]='uni'+String(m.id).padStart(3,'0')+'_'+f.form+'00.png';
+          else delete icons[locale];
         }
       }
-      if(final.ja)unitFamilies[key]={id:m.id,final,aliases:[...aliases]};
+      if(final.ja)unitFamilies[key]={id:m.id,final,aliases:[...aliases],icons};
     }
     return {translations:mapped,meta,review,report,unitFamilies};
   }
@@ -317,7 +319,12 @@
       let saved;
       try{saved=JSON.parse(localStorage.getItem(CACHE_KEY)||'null')}catch(_){}
       const validSaved=saved?.translations&&saved.unitFamilies&&saved.sourceKey===sourceKey&&saved.report?.manualVersion===manualVersion;
-      const baseline=base?.translations?.maps?{...base,unitFamilies:base.unitFamilies||initialFamilies}:null;
+      const baselineFamilies={...initialFamilies,...base.unitFamilies};
+      for(const [key,family] of Object.entries(baselineFamilies)){
+        const seed=initialFamilies[key];
+        if(!family.icons&&seed?.id===family.id&&seed?.final?.ja===family.final?.ja&&seed?.final?.kr===family.final?.kr)baselineFamilies[key]={...family,icons:seed.icons};
+      }
+      const baseline=base?.translations?.maps?{...base,unitFamilies:baselineFamilies}:null;
       const previous=window.NogachaJDBResult;
       if(!previous){if(validSaved)apply(saved);else if(baseline)apply(baseline);}
       const revision=await currentRevision();
