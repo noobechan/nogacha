@@ -178,7 +178,7 @@ assert(uirun("(()=>{const route={view:'units',key:'',star:''};clearRenderCache()
 assert(uirun("(()=>{clearRenderCache();for(let i=0;i<12;i++)cachedPageMarkup({view:'stage',key:String(i),star:''},()=>String(i));return pageMarkupCache.size===8})()"));
 assert(uirun("(()=>{clearRenderCache();lang='kr';const route={view:'units',key:'',star:''};const kr=cachedPageMarkup(route,()=>lang);lang='jp';return kr!==cachedPageMarkup(route,()=>lang)})()"));
 assert(!read('app.js').includes('app.append(old)'));
-assert(read('style-upgrade.css').includes('padding-block:9px')&&read('style-upgrade.css').includes('padding-block:7px'));
+assert(read('style-upgrade.css').includes('padding-block:8.5px')&&read('style-upgrade.css').includes('padding-block:6.5px'));
 console.log('PASS: bounded locale-aware markup cache, ranking invalidation, lightweight route transitions and compact unit rows');
 
 assert(uirun("stageRanking().length>STAGE_RANK_BATCH&&stageRankRows(stageRanking()).length===40"));
@@ -187,5 +187,8 @@ assert(uirun("(()=>{const ranked=stageRanking();const full=stageRankRows(ranked,
 assert(uirun("(()=>{const ranked=stageRanking();const i=ranked.findIndex((x,i)=>i>0&&x.rank===ranked[i-1].rank);return i>0&&stageRankRows(ranked,i,1)[0].startsWith('<tr><td></td>')})()"));
 assert(uirun("(()=>{const ranked=stageRanking();const last=ranked[ranked.length-1];return searchResults('stage',stageLabel(last.g.row)).direct.some(x=>x.id===stageKey(last.g.row))})()"));
 assert(uirun("(()=>{let html='';const fake={isConnected:true,dataset:{stageRankCount:'40'},querySelector:k=>k==='tbody'?{insertAdjacentHTML:(where,value)=>{html=value}}:null};appendStageRankRows(fake);return fake.dataset.stageRankCount==='80'&&html===stageRankRows(stageRanking(),40).join('')})()"));
-assert(read('style-upgrade.css').includes('.stage-ranking-table .tablebox table{table-layout:fixed'));
+assert(!read('style-upgrade.css').includes('.stage-ranking-table .tablebox table{table-layout:fixed'));
+assert(!read('style-upgrade.css').includes('.stage-ranking-table .tablebox th:nth-child('));
+assert(read('style-upgrade.css').includes('.tablebox table:has(.stage-map-link){min-width:0;table-layout:auto}'));
+console.log('PASS: original stage table layout restored, progressive loading retained');
 console.log('PASS: 40-row initial ranking, complete ordered batches, tie continuity, full search and incremental append');
