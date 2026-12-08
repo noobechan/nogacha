@@ -12,7 +12,14 @@ function navItems(){return [
 const title=v=>navItems().find(([key])=>key===v)?.[1]||'';
 // Compact Japanese navigation labels; preserve complete page titles.
 const navLabel=(view,name)=>lang==='jp'?({'decks':'ステージ順位','units':'キャラ順位','players':'プレイヤー順位'})[view]||name:name;
-const syncLabel=()=>updated?tr('마지막 새로고침: ','最終更新日: ')+updated:'';
+function syncTimestamp(raw){
+  if(!raw)return '';
+  // Display the source snapshot's actual timestamp in the common KR/JP UTC+9 timezone.
+  if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return raw;
+  const date=new Date(raw);if(!Number.isFinite(date.getTime()))return '';
+  return new Date(date.getTime()+9*3600000).toISOString().slice(0,19).replace('T',' ');
+}
+const syncLabel=()=>{const stamp=syncTimestamp(updated);return stamp?tr('마지막 새로고침: ','最終更新: ')+stamp:''};
 const none=()=>tr('기록 없음','記録なし');
 const stageText=()=>tr('스테이지','ステージ');
 const playerText=()=>tr('플레이어','プレイヤー');
@@ -49,7 +56,7 @@ function playerRankingView(scope=region){
   return subset.map((p,i)=>{if(p.count!==previous){previous=p.count;rank=i+1}return {...p,rank};});
 }
 const catLabel=c=>names[lang][c]||c;
-const back=(v,k,s)=>anchor(v,k,'‹ '+s,'back');
+const back=(v,k,s)=>'<div class="detail-back-nav"><button type="button" class="back previous-page" data-previous-page="'+esc(href(v,k))+'">'+esc(tr('< 이전','< 前へ'))+'</button>'+anchor(v,k,'‹ '+s,'back')+'</div>';
 const queryLabel=k=>({stage:tr('스테이지 검색','ステージ検索'),unit:tr('유닛 검색','キャラ検索'),player:tr('플레이어 검색','プレイヤー検索')})[k];
 const queryBox=k=>`<label class="query"><span>${esc(queryLabel(k))}</span><input type="search" data-query="${k}" aria-label="${esc(queryLabel(k))}" placeholder="${esc(queryLabel(k))}" autocomplete="off"></label><div class="suggestions" id="results-${k}"></div>`;
 // Search ignores spacing, punctuation, case, width and hiragana/katakana differences.
@@ -202,7 +209,7 @@ function stagePage(key,requested){
   const desktop='<div class="stage-record-table">'+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],entries.map(e=>e.row))+'</div>';
   const mobile='<div class="stage-record-cards">'+(entries.length?entries.map(e=>e.card).join(''):'<div class="stage-record-card">'+esc(none())+'</div>')+'</div>';
   return back('map',mapKey(r),mapLabel(r))+`<div class="stage-heading">${heading(stageLabel(r))}</div>`+
-    starTabs+desktop+mobile+'<p class="stage-evolution-note">'+esc(tr('* 진화 형태는 고려하지 않습니다.','※ 進化形態は考慮しません。'))+'</p>';
+    starTabs+desktop+mobile+'<p class="stage-evolution-note">'+esc(tr('* 진화 형태는 고려하지 않습니다.','* 進化形態は考慮しません。'))+'</p>';
 }
 function rankPage(){
   const ranked=stageRanking();
@@ -396,14 +403,30 @@ for(const id of ['light','dark']) $(id).onclick=()=>{
 $('app').addEventListener('input',e=>{if(e.target.dataset.query)search(e.target);});
 $('app').addEventListener('click',e=>{
   const button=e.target.closest('button');if(!button)return;
+  if(button.hasAttribute('data-previous-page')){
+    if(routeDepth>0){history.back();}
+    else{
+      // A directly opened detail link has no earlier in-site page: use its parent.
+      history.replaceState({...history.state,nogachaDepth:0},'',button.dataset.previousPage);
+      routeDepth=0;transitionPage('route');
+    }
+    return;
+  }
   if(lang==='kr'&&button.dataset.region)transitionPlayerFilter(button.dataset.region);
-
 });
-window.addEventListener('hashchange',()=>transitionPage('route'));
+let routeDepth=Number.isInteger(history.state?.nogachaDepth)?history.state.nogachaDepth:0;
+history.replaceState({...history.state,nogachaDepth:routeDepth},'',location.href);
+window.addEventListener('hashchange',()=>{
+  // Fresh hash navigation adds an entry; browser back/forward restores its saved depth.
+  const depth=history.state?.nogachaDepth;
+  if(Number.isInteger(depth))routeDepth=depth;
+  else{routeDepth++;history.replaceState({...history.state,nogachaDepth:routeDepth},'',location.href);}
+  transitionPage('route');
+});
 window.receiveSheetData=data=>{
   if(!Array.isArray(data?.records))return;
   clearPageMotion();++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
-  rebuild(data.records);updated=(data.updated||'').slice(0,10);loaded=true;render();
+  rebuild(data.records);updated=data.updated||'';loaded=true;render();
 };
 function renderPreservingSearch(){
   const queries=Array.from($('app').querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value,focused:input===document.activeElement,start:input.selectionStart,end:input.selectionEnd}));

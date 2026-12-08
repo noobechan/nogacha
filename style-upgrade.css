@@ -295,16 +295,16 @@ body{overflow-x:clip}
 .search-group .unit-search-label{min-width:0}
 
 /* v0.18.1: tighten lineup typography; consistent Japanese ranking name weight. */
-.stage-unit-chips .unit-visual-label{justify-content:flex-start;padding:1px 4px 6px;gap:1px}
+.stage-unit-chips .unit-visual-label{justify-content:flex-start;padding:0 3px 9px;gap:1px;margin-top:-2px}
 .stage-record-card .stage-unit-chips{margin-top:9px}
-.stage-evolution-note{margin:0 2px 20px;color:var(--muted);font-size:12px;line-height:1.5;-webkit-text-stroke:0}
+.stage-evolution-note{margin:0 5px 20px;color:var(--muted);font-size:12px;line-height:1.5;-webkit-text-stroke:0}
 .stage-record-table .tablebox{margin-bottom:10px}
 .unit-detail-hero{padding-top:19px}
 .unit-detail-copy{padding-top:3px}
 html[lang="ja"] .stage-ranking-table .stage-map-title,
 html[lang="ja"] .unit-ranking-table .unit-visual-name,
 html[lang="ja"] .player-ranking-table tbody td:nth-child(2),
-html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-weight:400;-webkit-text-stroke:.08px currentColor}
+html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-weight:500;-webkit-text-stroke:.12px currentColor}
 .player-ranking-table .tablebox tbody td{padding-block:13px}
 @media(max-width:800px){
  .stage-record-cards{margin-bottom:10px}
@@ -312,3 +312,14 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-weight:400;-w
  .stage-evolution-note{font-size:12px;margin-bottom:16px}
  .player-ranking-table .tablebox tbody td{padding-block:11px}
 }
+
+/* v0.18.2: five unit columns regardless of viewport or browser zoom. */
+.stage-unit-chips,.stage-record-card .stage-unit-chips{grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(3px,.7vw,6px);min-width:0}
+.stage-unit-chips .unit-chip,.stage-record-card .stage-unit-chips .unit-chip{container-type:inline-size;min-width:0;max-width:100%}
+.stage-unit-chips .unit-visual-label{font-size:clamp(8.5px,15cqi,12px);overflow-wrap:anywhere;word-break:keep-all;min-width:0}
+.stage-unit-chips .unit-rarity{font-size:.83em;overflow-wrap:anywhere;white-space:normal}
+.stage-unit-chips .unit-visual-name{overflow-wrap:anywhere;white-space:normal}
+.stage-record-table .tablebox td:nth-child(2){width:50%;min-width:0}
+.detail-back-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}
+.detail-back-nav .back{align-items:center;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.detail-back-nav .previous-page{flex:none;white-space:nowrap}

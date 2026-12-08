@@ -44,8 +44,9 @@ function translated(kind,key,locale='kr') {
   const label=manual.translations[kind]?.[key]?.[locale] || (kind==='units'&&locale==='ja'&&Object.hasOwn(JP_UNIT_OVERRIDES,key)?JP_UNIT_OVERRIDES[key]:undefined) || jdb[kind]?.[key]?.[locale] || curated[kind]?.[key]?.[locale];
   return locale==='kr'?correctKrLabel(label):label;
 }
+const JP_STAGE_OVERRIDES=Object.freeze({'他|宇宙編3章ゾンビ|宇宙編3章ゾンビ[フィリバスター]':'フィリバスター ゾンビ襲撃'});
 function stageLabel(r) {
-  return lang === 'jp' ? r.stage : correctKrLabel(manual.translations.stages[stageKey(r)]?.kr ||
+  return lang === 'jp' ? (JP_STAGE_OVERRIDES[stageKey(r)]||r.stage) : correctKrLabel(manual.translations.stages[stageKey(r)]?.kr ||
     r.names?.kr || translated('stages',stageKey(r)) || r.stage);
 }
 function mapLabel(r) {

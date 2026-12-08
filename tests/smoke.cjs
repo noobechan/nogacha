@@ -54,8 +54,8 @@ console.log('PASS: v0.12 brand, stage search, JP player scope and shared control
 // v0.12.1: compact Japanese navigation and localized refresh date.
 assert(uirun("lang='jp';navItems().map(([v,n])=>navLabel(v,n)).join('|')==='ホーム|ステージ順位|キャラ順位|プレイヤー順位'"));
 assert(uirun("title('players')==='プレイヤーランキング'"));
-assert(uirun("updated='2026-12-05';syncLabel()==='最終更新日: 2026-12-05'"));
-assert(uirun("lang='kr';syncLabel()==='마지막 새로고침: 2026-12-05' && navLabel('decks',title('decks'))==='스테이지 랭킹'"));
+assert(uirun("updated='2026-12-05T16:02:03Z';syncLabel()==='最終更新: 2026-12-06 01:02:03'"));
+assert(uirun("lang='kr';syncLabel()==='마지막 새로고침: 2026-12-06 01:02:03' && navLabel('decks',title('decks'))==='스테이지 랭킹'"));
 assert(uirun("updated='';syncLabel()===''"));
 assert(read('style-upgrade.css').includes('.controls .language button{font-family:"M PLUS Rounded 1c"'));
 assert(read('style-upgrade.css').includes('html[lang="ko"] body{-webkit-text-stroke:.25px currentColor}'));
@@ -130,8 +130,19 @@ assert(uirun("lang='jp';unitRarity('狂乱ゴム')==='激レア'"));
 console.log('PASS: canonical unit aggregation, legacy links, unique record counts, aliases and rarity labels');
 
 assert(uirun("lang='kr';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('* 진화 형태는 고려하지 않습니다.')&&!stagePage(k,g.best?.crown).includes('사용 유닛'))"));
-assert(uirun("lang='jp';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('※ 進化形態は考慮しません。')&&!stagePage(k,g.best?.crown).includes('使用キャラ'))"));
+assert(uirun("lang='jp';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('* 進化形態は考慮しません。')&&!stagePage(k,g.best?.crown).includes('使用キャラ'))"));
 assert(uirun("['塔','降臨','強襲','超獣','開眼','コラボ'].every(c=>catLabel(c)===c+'ステージ')"));
 assert(uirun("rankPage().includes('stage-ranking-table')&&unitPage().includes('unit-ranking-table')&&playerPage().includes('player-ranking-table')"));
-assert(read('style-upgrade.css').includes('padding:1px 4px 6px')&&read('style-upgrade.css').includes('padding-block:11px'));
+assert(read('style-upgrade.css').includes('padding:0 3px 9px')&&read('style-upgrade.css').includes('padding-block:11px'));
 console.log('PASS: compact stage labels, localized evolution note, category suffixes and scoped ranking typography');
+
+assert(uirun("lang='jp';stageLabel({category:'他',map:'宇宙編3章ゾンビ',stage:'宇宙編3章ゾンビ[フィリバスター]'})==='フィリバスター ゾンビ襲撃'"));
+assert(uirun("mapLabel({map:'宇宙編3章ゾンビ'})==='宇宙編3章ゾンビ'"));
+assert(uirun("syncTimestamp('2026-12-05T15:00:00Z')==='2026-12-06 00:00:00'"));
+assert(uirun("syncTimestamp('2026-12-08T01:58:28.852494+00:00')==='2026-12-08 10:58:28'"));
+assert(uirun("back('units','',title('units')).includes('&lt; 前へ')&&back('units','',title('units')).includes('data-previous-page')"));
+assert(uirun("lang='kr';back('units','',title('units')).includes('&lt; 이전')"));
+assert(uirun("Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('class=\"detail-back-nav\"'))"));
+assert(read('style-upgrade.css').includes('grid-template-columns:repeat(5,minmax(0,1fr))'));
+assert(read('index.html').includes('wght@400;500;700'));
+console.log('PASS: five-column lineup, localized stage override, UTC+9 timestamps and previous-page controls');
