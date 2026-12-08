@@ -417,19 +417,35 @@ function transitionPlayerFilter(next){
   if(!['all','kr'].includes(next)||next===(pendingRegion??region))return;
   const serial=++filterSerial;
   filterAnimations.forEach(a=>a.cancel());filterAnimations=[];pendingRegion=null;
-  const app=$('app'),body=app.querySelector('tbody'),toggle=app.querySelector('.player-tabs');
+  const app=$('app'),body=app.querySelector('.player-ranking-table tbody'),toggle=app.querySelector('.player-tabs');
   if(toggle){toggle.dataset.active=next==='kr'?'second':'first';toggle.querySelectorAll('button[data-region]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.region===next)));}
   if(next===region)return;
   if(!body||reducedMotion.matches||!body.animate){region=next;renderPreservingSearch();return}
-  // Update the table once; animate a small set of visible leading rows, not every record.
-  region=next;pendingRegion=null;
-  body.innerHTML=playerRows().join('');
-  const visibleLimit=Math.min(body.children.length,Math.ceil(window.innerHeight/35)+2,24);
-  for(let i=0;i<visibleLimit;i++){
-    const r=body.children[i];
-    filterAnimations.push(r.animate([{opacity:.88,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:ease}));
-  }
-  const input=app.querySelector('input[data-query="player"]');if(input?.value)search(input);
+  pendingRegion=next;
+  const oldRows=[...body.querySelectorAll('tr[data-player]')];
+  // Read positions together before starting any animation; only animate rows near the viewport.
+  const viewport=window.innerHeight,buffer=160;
+  const positions=new Map(oldRows.map(r=>[r.dataset.player,r.getBoundingClientRect().top]));
+  const nearViewport=top=>top>=-buffer&&top<=viewport+buffer;
+  const targetKeys=new Set(playerRankingView(next).map(p=>p.key));
+  const leaving=oldRows.filter(r=>!targetKeys.has(r.dataset.player)&&nearViewport(positions.get(r.dataset.player)));
+  const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:130,easing:ease,fill:'forwards'}));
+  filterAnimations=exit;
+  const finish=()=>{
+    if(serial!==filterSerial||locationRoute().view!=='players'||!body.isConnected)return;
+    pendingRegion=null;filterAnimations=[];
+    region=next;
+    body.innerHTML=playerRows().join('');
+    const nextPositions=[...body.querySelectorAll('tr[data-player]')].map(r=>({r,before:positions.get(r.dataset.player),after:r.getBoundingClientRect().top}));
+    for(const {r,before,after} of nextPositions){
+      if(!nearViewport(after)&&!(before!==undefined&&nearViewport(before)))continue;
+      const delta=before===undefined?10:Math.max(-800,Math.min(800,before-after));
+      if(delta===0&&before!==undefined)continue;
+      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?0:1},{transform:'translateY(0)',opacity:1}],{duration:320,easing:ease}));
+    }
+    const input=app.querySelector('input[data-query="player"]');if(input?.value)search(input);
+  };
+  Promise.all(exit.map(a=>a.finished.catch(()=>{}))).then(finish);
 }
 // Native horizontal swipe gestures only on root pages; don't hijack tables, controls or text fields.
 let swipeStart=null;

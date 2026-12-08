@@ -192,3 +192,10 @@ assert(!read('style-upgrade.css').includes('.stage-ranking-table .tablebox th:nt
 assert(read('style-upgrade.css').includes('.tablebox table:has(.stage-map-link){min-width:0;table-layout:auto}'));
 console.log('PASS: original stage table layout restored, progressive loading retained');
 console.log('PASS: 40-row initial ranking, complete ordered batches, tie continuity, full search and incremental append');
+
+assert(read('app.js').includes("transform:'translateX(8px)'")&&read('app.js').includes("duration:130,easing:ease,fill:'forwards'"));
+assert(read('app.js').includes("duration:320,easing:ease")&&read('app.js').includes("before-after"));
+assert(read('app.js').includes("nearViewport")&&read('app.js').includes("Promise.all(exit.map"));
+assert(uirun("lang='kr';playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))&&playerRankingView('all').length>=playerRankingView('kr').length"));
+assert(uirun("lang='jp';playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))"));
+console.log('PASS: restored exit and FLIP row movement for player filter; viewport-bounded animations');
