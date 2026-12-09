@@ -214,7 +214,7 @@ function categoryPage(c){
 function mapPage(key){
   const ids=maps.get(key)||[];if(!ids.length)return none();
   const r=stages.get(ids[0]).row;
-  return back('category',r.category,catLabel(r.category))+heading(mapLabel(r),true)+list(ids.map(id=>stageLink(stages.get(id).row,'entry')));
+  return back('category',r.category,catLabel(r.category))+heading(mapLabel(r),true)+list(ids.map(id=>anchor('stage',id,stageLabel(stages.get(id).row),'entry')));
 }
 function starSelector(key,stars,selected){
   if(stars.length===1&&stars[0]===1)return '';

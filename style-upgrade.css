@@ -379,12 +379,12 @@ img[src="assets/categories/other.png"]{filter:grayscale(1)}
 }
 @media(max-width:800px){.stage-ranking-table{--rank-cell-pad:clamp(4px,1.45vw,7px)}}
 
-.stage-category-icon{display:block;flex:none;width:19px;height:19px;object-fit:contain}
+:root{--stage-list-icon:22px;--stage-list-gap:11px}
+.stage-category-icon{display:block;flex:none;width:var(--stage-list-icon);height:var(--stage-list-icon);object-fit:contain}
 .stage-category-icon[src$=".png"]{scale:.88}
-.stage-item,.tablebox .stage-map-link{display:inline-flex;align-items:center;flex-direction:row;gap:8px}
-.directory .stage-item{display:flex;justify-content:flex-start}.directory .stage-item:after{margin-inline-start:auto}
-.stage-item-text{min-width:0}.stage-item-text>.stage-map-name,.stage-item-text>.stage-map-title{display:block}
-.search-group .search-result:has(.stage-category-icon){display:grid;grid-template-columns:19px minmax(0,1fr);align-items:center;column-gap:8px}
+.stage-item,.tablebox .stage-map-link{display:inline-flex;align-items:center;flex-direction:row;gap:var(--stage-list-gap)}
+.stage-item-text{min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}.stage-item-text>.stage-map-name,.stage-item-text>.stage-map-title{display:block}
+.search-group .search-result:has(.stage-category-icon){display:grid;grid-template-columns:var(--stage-list-icon) minmax(0,1fr);align-items:center;column-gap:var(--stage-list-gap)}
 .search-result .stage-category-icon{grid-column:1;grid-row:1/3;align-self:center}
 .search-result:has(.stage-category-icon) :is(.search-name,.search-meta){grid-column:2}
 .stage-ranking-table tr>:nth-child(n+3){text-indent:4px;font-variant-numeric:tabular-nums}
@@ -393,4 +393,4 @@ img[src="assets/categories/other.png"]{filter:grayscale(1)}
 #to-top[hidden]{display:none}#app:focus{outline:none}
 .search-result:focus-visible,.stage-item:focus-visible,#to-top:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 @media(hover:hover){.tablebox tbody tr:has(.stage-item):hover td{background:color-mix(in srgb,var(--wash) 55%,var(--panel))}}
-@media(max-width:800px){.stage-category-icon{width:16px;height:16px}.stage-item,.tablebox .stage-map-link{gap:5px}}
+@media(max-width:800px){:root{--stage-list-icon:19px;--stage-list-gap:9px}}
