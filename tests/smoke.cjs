@@ -37,7 +37,7 @@ assert(uirun("unitLabel('タマゴ')==='ネコタマ号' && unitLabel('店長')=
 // Newly synced records may precede the next JDB refresh; preserve original names until matched.
 assert(uirun("Array.from(units.keys()).filter(u=>jdb.units[u]?.ja).every(u=>unitLabel(u)===translated('units',u,'ja'))"));
 assert(uirun("!navItems().some(([k])=>k==='translations')"));
-assert(uirun("names.kr['開眼']==='각성 및 광란 스테이지'"));
+assert(uirun("names.kr['開眼']==='각성 및 광란'"));
 assert(uirun("Array.from(stages).some(([k,g])=>g.best&&stagePage(k,g.best.crown).includes('class=\"stage-unit-chips\"'))"));
 assert(uirun("Array.from(stages).some(([k,g])=>g.best&&g.best.units.length>1&&stagePage(k,g.best.crown).includes('class=\"unit-chip unit-visual-link\"'))"));
 assert(read('style-upgrade.css').includes('white-space:nowrap;overflow-wrap:normal;word-break:normal'));

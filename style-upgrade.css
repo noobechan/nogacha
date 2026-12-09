@@ -364,3 +364,17 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{-webkit-text-strok
 .card .category-icon{padding:0;background:transparent;object-fit:contain}
 
 img[src="assets/categories/other.png"]{filter:grayscale(1)}
+
+/* The five solid-color cat silhouettes share the same icon box. */
+.card .category-icon:is([src$="/legend.png"],[src$="/true-legend.png"],[src$="/zero-legend.png"],[src$="/collab.png"],[src$="/other.png"]){
+  transform:scale(.88)
+}
+
+.stage-ranking-table{--rank-cell-pad:13px;--rank-shift:4px}
+.stage-ranking-table .tablebox tr > :nth-child(n+3){
+  padding-inline:calc(var(--rank-cell-pad) + var(--rank-shift)) calc(var(--rank-cell-pad) - var(--rank-shift))
+}
+.stage-ranking-table .tablebox tr > :nth-child(4){
+  padding-inline-end:calc(var(--rank-cell-pad) + 4px - var(--rank-shift))
+}
+@media(max-width:800px){.stage-ranking-table{--rank-cell-pad:clamp(4px,1.45vw,7px)}}
