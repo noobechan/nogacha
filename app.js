@@ -61,8 +61,15 @@ const table=(heads,rows)=>`<div class="tablebox"><table><thead><tr>${heads.map(h
 const postLink=url=>/^https?:\/\//i.test(url)?`<a class="post-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${tr('게시물 열기','投稿を開く')}" title="${tr('게시물 열기','投稿を開く')}">🔗</a>`:'—';
 const row=(...cells)=>'<tr>'+cells.map(c=>`<td>${c}</td>`).join('')+'</tr>';
 const list=items=>`<div class="directory">${items.join('')||none()}</div>`;
-const stageLink=r=>anchor('stage',stageKey(r),stageLabel(r));
-const stageMapLink=r=>`<a class="stage-map-link" href="${esc(href('stage',stageKey(r)))}"><span class="stage-map-name">${wrapName(mapLabel(r))}</span><span class="stage-map-title">${wrapName(stageLabel(r))}</span></a>`;
+function stageIcon(r){
+  const src=catAssets[r.category];
+  return src?`<img class="stage-category-icon" src="${src}" alt="${esc(catLabel(r.category))}" width="19" height="19" decoding="async">`:'';
+}
+function stageLink(r,cls='link',showMap=false){
+  const text=showMap?`<span class="stage-map-name">${wrapName(mapLabel(r))}</span><span class="stage-map-title">${wrapName(stageLabel(r))}</span>`:wrapName(stageLabel(r));
+  return `<a class="${cls} stage-item" href="${esc(href('stage',stageKey(r)))}">${stageIcon(r)}<span class="stage-item-text">${text}</span></a>`;
+}
+const stageMapLink=r=>stageLink(r,'stage-map-link',true);
 const unitIconRoot='https://jarjarblink.github.io/JDB/static/img/unit_icon/';
 function unitIcon(u,eager=false){
   const f=jdbFamilies[canonicalUnit(u)],file=f?.icons?.[lang==='jp'?'ja':'kr']||f?.icons?.ja;
@@ -179,7 +186,7 @@ function search(input){
   const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map((item,i)=>{
     const rank=kind!=='stage'&&item.rank!==null&&item.rank!==items[i-1]?.rank?'#'+item.rank:'';
     const meta=[item.meta,rank].filter(Boolean).join('  ');
-    return '<a class="search-result" href="'+esc(href(kind,item.id))+'"><span class="search-name">'+(kind==='player'?esc(item.label):wrapName(item.label))+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
+    return '<a class="search-result" href="'+esc(href(kind,item.id))+'">'+(kind==='stage'?stageIcon(stages.get(item.id).row):'')+'<span class="search-name">'+(kind==='player'?esc(item.label):wrapName(item.label))+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
   }).join('')+'</div>':'';
   box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
 }
@@ -207,7 +214,7 @@ function categoryPage(c){
 function mapPage(key){
   const ids=maps.get(key)||[];if(!ids.length)return none();
   const r=stages.get(ids[0]).row;
-  return back('category',r.category,catLabel(r.category))+heading(mapLabel(r),true)+list(ids.map(id=>anchor('stage',id,stageLabel(stages.get(id).row),'entry')));
+  return back('category',r.category,catLabel(r.category))+heading(mapLabel(r),true)+list(ids.map(id=>stageLink(stages.get(id).row,'entry')));
 }
 function starSelector(key,stars,selected){
   if(stars.length===1&&stars[0]===1)return '';
@@ -359,6 +366,7 @@ function render(){
   const route=locationRoute(),{view:v,key,star}=route;
   const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:''})[v]??v;
   const brand=tr('기캐플 공략 기록','無課金攻略記録');
+  $('to-top').setAttribute('aria-label',tr('맨 위로','ページの先頭へ'));$('to-top').title=tr('맨 위로','ページの先頭へ');
   const locale=lang==='kr'?'ko':'ja';
   if(document.documentElement.lang!==locale)document.documentElement.lang=locale;
   if(document.title!==brand)document.title=brand;
@@ -389,28 +397,41 @@ function applyTheme(){
   }
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-let pageAnimation,filterSerial=0,pendingRegion=null,filterAnimations=[];
+let pageAnimations=[],filterSerial=0,pendingRegion=null,filterAnimations=[];
 const ease='cubic-bezier(.22,.75,.25,1)';
 function clearPageMotion(){
-  pageAnimation?.cancel();pageAnimation=null;
+  pageAnimations.forEach(animation=>animation.cancel());pageAnimations=[];
 }
 function animatePage(reason='route'){
-  const app=$('app'),next=locationRoute(),kind=transitionKind(renderedRoute,next,reason);
+  const app=$('app');
   ++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   clearPageMotion();
   const animate=!reducedMotion.matches&&typeof app.animate==='function'&&!!app.firstElementChild;
-  const direction=kind==='next'?1:kind==='prev'?-1:0;
-  // Never reattach a second complete ranking table. Long pages animate only their heading.
   render();
   if(reason==='route')window.scrollTo({top:0,left:0,behavior:'instant'});
   if(!animate)return;
-  const fresh=app.firstElementChild;if(!fresh)return;
-  const large=['decks','units','catalog','players','unit','player'].includes(next.view)||
-    (fresh.querySelector('tbody')?.childElementCount||0)>60||(fresh.querySelector('.directory')?.childElementCount||0)>80;
-  const target=large?(fresh.querySelector('h1')||fresh.firstElementChild):fresh;
-  if(!target)return;
-  const from=direction?'translate3d('+(direction*14)+'px,0,0)':'translate3d(0,'+(kind==='rise'?8:3)+'px,0)';
-  pageAnimation=target.animate([{transform:from,opacity:.94},{transform:'translate3d(0,0,0)',opacity:1}],{duration:170,easing:ease});
+  const content=app.firstElementChild;
+  // Animate only a bounded set of visible elements, even in long ranking tables.
+  const targets=[];
+  for(const section of content.children){
+    const rect=section.getBoundingClientRect();
+    if(!rect.height||rect.bottom<=0||rect.top>=innerHeight)continue;
+    const rows=section.matches('.directory')?section.children:
+      section.querySelector('tbody')?.rows||section.querySelector('.grid')?.children;
+    if(rows){
+      const head=section.querySelector('thead');
+      if(head)targets.push(head);
+      for(const item of rows){
+        if(targets.length>=14||item.getBoundingClientRect().top>=innerHeight)break;
+        targets.push(item);
+      }
+    }else targets.push(section);
+  }
+  pageAnimations=targets.map((el,i)=>el.animate([
+    {transform:'translateY('+ (reason==='route'?12:4) +'px)',opacity:.78},
+    {transform:'translateY(0)',opacity:1}
+  ],{duration:reason==='route'?280:160,delay:Math.min(i,5)*12,easing:ease,fill:'backwards'}));
+
 }
 function transitionPage(reason='route'){animatePage(reason);}
 function transitionPlayerFilter(next){
@@ -460,6 +481,29 @@ $('app').addEventListener('touchend',event=>{
   const i=routeIndex(locationRoute().view),next=i+(dx<0?1:-1);
   if(i>=0&&next>=0&&next<mainPages.length)location.hash=href(mainPages[next]);
 },{passive:true});
+const topButton=$('to-top');
+function updateTopButton(){topButton.hidden=window.scrollY<window.innerHeight;}
+window.addEventListener('scroll',updateTopButton,{passive:true});
+window.addEventListener('resize',updateTopButton);
+topButton.onclick=()=>{
+  const app=$('app');app.focus({preventScroll:true});
+  window.scrollTo({top:0,behavior:reducedMotion.matches?'instant':'smooth'});
+};
+updateTopButton();
+$('app').addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229)return;
+  const input=e.target.closest('input[data-query]');
+  const box=input?$('results-'+input.dataset.query):e.target.closest('.suggestions');
+  if(!box)return;
+  const field=input||$('app').querySelector('input[data-query="'+box.id.slice(8)+'"]');
+  if(e.key==='Escape'){field.value='';box.replaceChildren();field.focus();return}
+  if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+  const links=Array.from(box.querySelectorAll('.search-result'));
+  if(!links.length)return;
+  e.preventDefault();const index=links.indexOf(e.target);
+  if(e.key==='ArrowUp'&&index===0){field.focus();return}
+  links[e.key==='ArrowDown'?Math.min(index+1,links.length-1):index<0?links.length-1:index-1].focus();
+});
 window.addEventListener('resize',moveNavIndicator);
 if(document.fonts?.ready)document.fonts.ready.then(moveNavIndicator);
 
