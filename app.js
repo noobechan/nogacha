@@ -183,20 +183,20 @@ function search(input){
   }).join('')+'</div>':'';
   box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
 }
-const categoryPaths=[
-  'M3 5q5-2 9 1 4-3 9-1v13q-5-2-9 1-4-3-9-1z M12 6v13',
-  'M4 7l8-4 8 4-8 4z M4 12l8 4 8-4 M4 17l8 4 8-4',
-  'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z',
-  'M5 21h14 M7 20l1-12h8l1 12 M7 8V3h3v3h4V3h3v5 M11 20v-4h2v4',
-  'M4 7h16 M7 11l5 5 5-5 M12 3v13 M5 20h14',
-  'M13 2L5 14h6l-1 8 9-13h-7z',
-  'M3 16l4-9 4 6 4-8 6 11 M4 20h16',
-  'M2 12q10-14 20 0-10 14-20 0z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
-  'M3 9l6-6 6 6-6 6z M9 15l6-6 6 6-6 6z',
-  'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z'
-];
+const catAssets = {
+  "旧レ": "assets/categories/legend.png",
+  "真レ": "assets/categories/true-legend.png",
+  "零レ": "assets/categories/zero-legend.png",
+  "他": "assets/categories/other.png",
+  "超獣": "assets/categories/behemoth.webp",
+  "強襲": "assets/categories/gauntlet.webp",
+  "コラボ": "assets/categories/collab.png",
+  "塔": "assets/categories/tower.webp",
+  "開眼": "assets/categories/crazed.webp",
+  "降臨": "assets/categories/advent.webp"
+};
 function home(){
-  const cards=categories.map((c,i)=>`<a class="card" href="${esc(href('category',c))}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${categoryPaths[i]}"/></svg><span>${wrapName(catLabel(c))}</span></a>`);
+  const cards=categories.map(c=>`<a class="card" href="${esc(href('category',c))}"><img class="category-icon" src="${catAssets[c]}" alt=""><span>${wrapName(catLabel(c))}</span></a>`);
   return `<div class="hero"><div class="hero-copy">${heading(tr('기캐플 공략 기록','無課金攻略記録'))}${['stage','unit','player'].map(queryBox).join('')}</div></div>
     <section class="home-categories"><div class="grid">${cards.join('')}</div></section>`;
 }
