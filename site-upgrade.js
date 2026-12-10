@@ -95,8 +95,10 @@ function rebuildUnitIndex(){
   }
   for(const r of records)if(validRecord(r)){
     for(const u of new Set(r.units.filter(isUnit).map(canonicalUnit))){
-      if(!units.has(u))units.set(u,{count:0,stages:new Set()});
-      const entry=units.get(u);entry.count++;entry.stages.add(stageKey(r));
+      if(!units.has(u))units.set(u,{count:0,stages:new Set(),stageCrowns:new Map()});
+      const entry=units.get(u),key=stageKey(r);entry.count++;entry.stages.add(key);
+      if(!entry.stageCrowns.has(key))entry.stageCrowns.set(key,new Set());
+      entry.stageCrowns.get(key).add(Number(r.crown)||1);
     }
   }
 }
