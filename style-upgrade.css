@@ -394,3 +394,25 @@ img[src="assets/categories/other.png"]{filter:grayscale(1)}
 .search-result:focus-visible,.stage-item:focus-visible,#to-top:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 @media(hover:hover){.tablebox tbody tr:has(.stage-item):hover td{background:color-mix(in srgb,var(--wash) 55%,var(--panel))}}
 @media(max-width:800px){:root{--stage-list-icon:19px;--stage-list-gap:9px}}
+
+/* v0.18.14: record crown counts, ranking alignment and denser unit rows. */
+.stage-ranking-table{--stage-list-gap:14px}
+.stage-ranking-table .tablebox tr>:nth-child(n+3){
+  width:1%;text-align:right;text-indent:0;white-space:nowrap;
+  padding-inline:var(--rank-cell-pad) 5px;
+}
+.stage-ranking-table .tablebox tr>:nth-child(4){padding-inline-end:8px}
+.stage-ranking-table .tablebox tr>:nth-child(2){width:auto}
+.unit-ranking-table .tablebox tbody td{padding-block:6px}
+.crown-icon{display:block;width:1em;height:1em;flex:none;fill:none;overflow:visible}
+.star-selector .star-choice .crown-icon{width:22px;height:22px}
+.star-selector .star-choice.filled .crown-icon,.record-crown .crown-icon{fill:currentColor}
+.record-crown{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;white-space:nowrap;color:var(--accent);font-size:.78em;font-weight:700;line-height:1.2;-webkit-text-stroke:0}
+.stage-map-title .record-crown{margin-inline-start:3px}
+.record-slot-stack,.stage-slot{display:inline-flex;flex-direction:column;align-items:center;gap:3px}
+@media(max-width:800px){
+  .stage-ranking-table{--stage-list-gap:12px}
+  .stage-ranking-table .tablebox tr>:nth-child(n+3){padding-inline:var(--rank-cell-pad) 3px}
+  .stage-ranking-table .tablebox tr>:nth-child(4){padding-inline-end:5px}
+  .unit-ranking-table .tablebox tbody td{padding-block:4px}
+}
