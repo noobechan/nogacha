@@ -368,7 +368,7 @@ function youtubeAvatarAccount(authorUrl){
     if(!['youtube.com','www.youtube.com','m.youtube.com'].includes(u.hostname))return '';
     const path=u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
     if(path[0]==='channel'&&/^UC[A-Za-z0-9_-]{22}$/.test(path[1]||''))return path[1];
-    if(path[0]?.startsWith('@')&&path[0].length>1)return path[0];
+    if(path[0]?.startsWith('@')&&path[0].length>1)return path[0].slice(1);
     if(['user','c'].includes(path[0])&&path[1])return path[1];
   }catch(_){}
   return '';
@@ -378,7 +378,7 @@ async function resolvePlayerAvatar(p,skipDirect=false){
   const direct=skipDirect?'':avatarManifest[p.key]?.image;
   const {names,videoIds,x}=avatarCandidates(p);
   const urls=trustedAvatarImage(direct)?[direct]:[];
-  if(x)urls.push(avatarUrl('twitter',x),avatarUrl('x',x));
+  if(x)urls.push(avatarUrl('x',x));
   if(urls.length&&trustedAvatarImage(urls[0]))return urls;
   const accounts=new Map();
   for(const id of videoIds){
