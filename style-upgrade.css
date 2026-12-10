@@ -454,7 +454,7 @@ img[src="assets/categories/other.png"]{filter:grayscale(1)}
 /* v0.18.17: final spacing refinements, grouped record crowns, consistent Han strokes. */
 .han-glyph{font-family:"M PLUS Rounded 1c","Noto Sans CJK JP","Hiragino Sans","PingFang TC","Malgun Gothic",sans-serif;font-weight:inherit;font-synthesis:none;-webkit-text-stroke:0;letter-spacing:inherit}
 html[lang="ko"] .han-glyph{font-weight:500}
-html[lang="ja"] .han-glyph{font-weight:inherit}
+html[lang="ja"] .han-glyph{font-weight:500}
 html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLUS Rounded 1c",SquareRound,sans-serif;font-weight:500;-webkit-text-stroke:0}
 .stage-ranking-table{--stage-list-gap:10px}
 .stage-heading{margin:20px 0 23px}
