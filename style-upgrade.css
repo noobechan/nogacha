@@ -450,3 +450,28 @@ img[src="assets/categories/other.png"]{filter:grayscale(1)}
  .player-detail-hero{gap:14px}
  .player-detail-hero .player-avatar{width:72px}
 }
+
+/* v0.18.17: final spacing refinements, grouped record crowns, consistent Han strokes. */
+.han-glyph{font-family:"M PLUS Rounded 1c","Noto Sans CJK JP","Hiragino Sans","PingFang TC","Malgun Gothic",sans-serif;font-weight:inherit;font-synthesis:none;-webkit-text-stroke:0;letter-spacing:inherit}
+html[lang="ko"] .han-glyph{font-weight:500}
+html[lang="ja"] .han-glyph{font-weight:inherit}
+html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLUS Rounded 1c",SquareRound,sans-serif;font-weight:500;-webkit-text-stroke:0}
+.stage-ranking-table{--stage-list-gap:10px}
+.stage-heading{margin:20px 0 23px}
+.stage-heading+.stage-record-table .tablebox{margin-top:23px}
+.home-categories .card .category-icon:is([src$="/legend.png"],[src$="/true-legend.png"],[src$="/zero-legend.png"],[src$="/collab.png"],[src$="/other.png"]){transform:scale(.81)}
+.player-ranking-table .tablebox .player-ranking-link{gap:14px}
+.crown-range{gap:3px;font-variant-numeric:tabular-nums;font-weight:500;vertical-align:baseline}
+.crown-range .crown-icon{width:1em;height:1em}
+.unit-detail-table .stage-item{white-space:normal;min-width:0}
+.unit-detail-table .stage-item-text{min-width:0}
+.player-detail-table .player-record-stage{vertical-align:top}
+.player-detail-table .player-stage-continuation td{box-shadow:none}
+.player-record-crown{display:block;margin-top:3px;white-space:nowrap}
+.player-detail-table .player-stage-start:not(:first-child)>td{border-top:1px solid var(--line)}
+@media(max-width:800px){
+ .stage-ranking-table{--stage-list-gap:8px}
+ .stage-heading{margin:18px 0 21px}
+ .stage-heading+.stage-record-table+.stage-record-cards{margin-top:21px}
+ .player-ranking-table .tablebox .player-ranking-link{gap:12px}
+}
