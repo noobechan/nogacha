@@ -1,0 +1,33 @@
+name: Refresh public player avatars
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/refresh-player-avatars.cjs'
+      - '.github/workflows/player-avatars.yml'
+  schedule:
+    - cron: '35 3 * * 3'
+permissions:
+  contents: write
+concurrency:
+  group: nogacha-player-avatars
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/refresh-player-avatars.cjs
+      - name: Publish verified profile index
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add player-avatars.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'chore: refresh verified public player avatars'
+          git pull --rebase origin main
+          git push origin HEAD:main
