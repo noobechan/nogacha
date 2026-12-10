@@ -83,7 +83,9 @@ function crownRange(values){
   return ranges.join(', ');
 }
 function crownRangeBadge(values){
-  const range=crownRange(values);if(!range)return '';
+  const levels=[...new Set([...values].map(Number).filter(n=>Number.isInteger(n)&&n>0))];
+  if(levels.length===1)return crownBadge(levels[0]);
+  const range=crownRange(levels);if(!range)return '';
   const label=tr('왕관 ','冠 ')+range;
   return '<span class="record-crown crown-range" role="img" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+crownIcon+'<span>'+esc(range)+'</span></span>';
 }
@@ -272,7 +274,7 @@ function stagePage(key,requested){
   });
   const desktop='<div class="stage-record-table">'+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],entries.map(e=>e.row))+'</div>';
   const mobile='<div class="stage-record-cards">'+(entries.length?entries.map(e=>e.card).join(''):'<div class="stage-record-card">'+esc(none())+'</div>')+'</div>';
-  return back('map',mapKey(r),mapLabel(r))+`<div class="stage-heading">${heading(stageLabel(r),true)}${starTabs}</div>`+
+  return back('map',mapKey(r),mapLabel(r))+`<div class="unit-detail-hero stage-detail-hero"><span class="stage-detail-icon" aria-hidden="true">${stageIcon(r)}</span><div class="unit-detail-copy">${heading(stageLabel(r),true)}${starTabs}</div></div>`+
     desktop+mobile+'<p class="stage-evolution-note">'+esc(tr('진화 형태는 고려하지 않습니다.','進化形態は考慮しません。'))+'</p>';
 }
 const STAGE_RANK_BATCH=40;
