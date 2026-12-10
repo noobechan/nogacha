@@ -475,3 +475,26 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLU
  .stage-heading+.stage-record-table+.stage-record-cards{margin-top:21px}
  .player-ranking-table .tablebox .player-ranking-link{gap:12px}
 }
+
+/* v0.18.19: consistent detail heroes and compact crown range labels. */
+.unit-detail-table .stage-item-text>.crown-range,
+.player-detail-table .stage-map-title>.crown-range{margin-inline-start:5px}
+.crown-range>span{font-size:.92em;font-weight:inherit}
+.unit-detail-hero>.unit-icon-frame,
+.unit-detail-hero>.player-avatar,
+.unit-detail-hero>.stage-detail-icon,
+.unit-detail-hero>.unit-detail-copy{transform:translateY(-2px)}
+.stage-detail-hero{margin:20px 0 23px;gap:17px}
+.stage-detail-icon{display:grid;place-items:center;flex:none;width:clamp(76px,12vw,110px);aspect-ratio:1}
+.stage-detail-icon .stage-category-icon{width:100%;height:100%;object-fit:contain}
+.stage-detail-hero .unit-detail-copy{flex:1;min-width:0}
+.stage-detail-hero .star-selector{display:inline-flex;flex:none;margin:1px 0 0;padding:2px 5px;gap:1px;max-width:100%}
+.stage-detail-hero .star-choice{width:26px;height:29px}
+.stage-detail-hero:not(:has(.star-selector)) h1{margin-bottom:0}
+.stage-detail-hero+.stage-record-table .tablebox{margin-top:23px}
+@media(max-width:800px){
+ .stage-detail-hero{margin:18px 0 21px;gap:14px}
+ .stage-detail-icon{width:72px}
+ .stage-detail-hero .star-choice{width:25px;height:28px}
+ .stage-detail-hero+.stage-record-table+.stage-record-cards{margin-top:21px}
+}
