@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hanText=value=>String(value??'').split(/(\p{Script=Han}+)/u).map((part,i)=>i%2?'<span class="han-glyph">'+esc(part)+'</span>':esc(part)).join('');
 const href=(view='',key='',star='')=>'#/'+[view,key,star].map(encodeURIComponent).join('/').replace(/\/+$/,'');
 // Prefer meaningful word boundaries; split an oversized word only as a last resort.
 const jaWordSegmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'word'}):null;
@@ -28,11 +29,11 @@ const wrappedNames=new Map();
 function wrapName(value){
   const key=lang+'|'+String(value??'');
   if(wrappedNames.has(key))return wrappedNames.get(key);
-  const html=nameChunks(value).map((part,i,parts)=>/^\s+$/u.test(part)?esc(part):'<span class="name-chunk">'+esc(part)+'</span>'+(i+1<parts.length&&!/^\s+$/u.test(parts[i+1])?'<wbr>':'')).join('');
+  const html=nameChunks(value).map((part,i,parts)=>/^\s+$/u.test(part)?esc(part):'<span class="name-chunk">'+hanText(part)+'</span>'+(i+1<parts.length&&!/^\s+$/u.test(parts[i+1])?'<wbr>':'')).join('');
   if(wrappedNames.size>=12000)wrappedNames.clear();
   wrappedNames.set(key,html);return html;
 }
-const anchor=(view,key,label,cls='link')=>`<a class="${cls}" href="${esc(href(view,key))}">${['map','stage'].includes(view)&&cls!=='back'?'<span class="semantic-name">'+wrapName(label)+'</span>':esc(label)}</a>`;
+const anchor=(view,key,label,cls='link')=>`<a class="${cls}" href="${esc(href(view,key))}">${['map','stage'].includes(view)&&cls!=='back'?'<span class="semantic-name">'+wrapName(label)+'</span>':hanText(label)}</a>`;
 let lang=localStorage.getItem('lang')==='jp'?'jp':'kr';
 let updated='',loaded=false,loadError=false,region='all';
 const tr=(kr,jp)=>lang==='kr'?kr:jp;
@@ -197,7 +198,7 @@ function search(input){
   const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map((item,i)=>{
     const rank=kind!=='stage'&&item.rank!==null&&item.rank!==items[i-1]?.rank?'#'+item.rank:'';
     const meta=[item.meta,rank].filter(Boolean).join('  ');
-    return '<a class="search-result" href="'+esc(href(kind,item.id))+'">'+(kind==='stage'?stageIcon(stages.get(item.id).row):'')+'<span class="search-name">'+(kind==='player'?esc(item.label):wrapName(item.label))+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
+    return '<a class="search-result" href="'+esc(href(kind,item.id))+'">'+(kind==='stage'?stageIcon(stages.get(item.id).row):'')+'<span class="search-name">'+(kind==='player'?hanText(item.label):wrapName(item.label))+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
   }).join('')+'</div>':'';
   box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
 }
@@ -318,7 +319,9 @@ function unitDetail(u){
     table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row(anchor('map',mapKey(r),mapLabel(r)),stageLink(r));}));
 }
 // Resolve public profile pictures only from the player's recorded post links.
-const avatarCache=new Map(),avatarPending=new Map();
+const avatarCache=new Map(),avatarPending=new Map(),avatarFailures=new Map();
+let avatarManifest={};
+const trustedAvatarImage=url=>{try{const u=new URL(url);return u.protocol==='https:'&&(['yt3.googleusercontent.com','yt3.ggpht.com','pbs.twimg.com'].includes(u.hostname)||/^i[0-9]+\.hdslb\.com$/.test(u.hostname));}catch(_){return false}};
 let avatarObserver=null,avatarActive=0,avatarQueue=[];
 const avatarNameKey=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');
 function avatarCandidates(p){
@@ -344,7 +347,7 @@ function avatarCandidates(p){
     const other=players.some(q=>q.key!==p.key&&q.posts.some(r=>new RegExp('^https?://(?:www\\.)?(?:x|twitter)\\.com/'+handle+'/status/','i').test(String(r.url))));
     if(!other&&(ids.size>=2||names.has(avatarNameKey(handle))))x=handle;
   }
-  return {names,videoIds:[...videoIds].slice(0,4),x};
+  return {names,videoIds:[...videoIds].slice(0,6),x};
 }
 function youtubeAvatarAccount(authorUrl){
   try{
@@ -359,45 +362,57 @@ function youtubeAvatarAccount(authorUrl){
 }
 const avatarUrl=(provider,account)=>'https://unavatar.io/'+provider+'/'+encodeURIComponent(account)+'?fallback=false';
 async function resolvePlayerAvatar(p){
+  const direct=avatarManifest[p.key]?.image;
   const {names,videoIds,x}=avatarCandidates(p);
-  // X handles are taken from consistent, unshared post URLs; YouTube must match the credited name.
-  if(x)return avatarUrl('x',x);
+  const urls=trustedAvatarImage(direct)?[direct]:[];
+  if(x)urls.push(avatarUrl('x',x));
+  if(urls.length&&trustedAvatarImage(urls[0]))return urls;
+  const accounts=new Map();
   for(const id of videoIds){
     try{
       const res=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+id),{signal:AbortSignal.timeout(4500)});
       if(!res.ok)continue;
       const data=await res.json();
       const account=youtubeAvatarAccount(data.author_url);
-      if(account&&names.has(avatarNameKey(data.author_name)))return avatarUrl('youtube',account);
+      if(account){
+        if(names.has(avatarNameKey(data.author_name))){urls.unshift(avatarUrl('youtube',account));return [...new Set(urls)];}
+        accounts.set(account,(accounts.get(account)||0)+1);
+      }
     }catch(_){}
   }
-  return '';
+  if(accounts.size===1){const [account,count]=[...accounts][0];if(count>=2)urls.unshift(avatarUrl('youtube',account));}
+  return [...new Set(urls)];
 }
 function playerAvatar(p){
   return '<span class="player-avatar" data-avatar-player="'+esc(p.key)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg></span>';
 }
-function paintAvatar(el,url){
-  if(!el.isConnected||!url||el.querySelector('img'))return;
-  const img=document.createElement('img');img.alt='';img.width=32;img.height=32;img.decoding='async';
-  img.referrerPolicy='no-referrer';
-  img.onload=()=>el.classList.add('has-avatar');
-  img.onerror=()=>{img.remove();el.classList.remove('has-avatar')};
-  el.appendChild(img);img.src=url;
+function paintAvatar(el,urls){
+  if(!el.isConnected||!urls?.length||el.querySelector('img'))return;
+  const candidates=urls.filter(url=>(avatarFailures.get(url)||0)<Date.now());
+  const next=()=>{
+    if(!el.isConnected||!candidates.length)return;
+    const url=candidates.shift(),img=document.createElement('img');
+    img.alt='';img.width=96;img.height=96;img.decoding='async';img.referrerPolicy='no-referrer';
+    img.onload=()=>el.classList.add('has-avatar');
+    img.onerror=()=>{avatarFailures.set(url,Date.now()+5*60000);img.remove();el.classList.remove('has-avatar');next()};
+    el.appendChild(img);img.src=url;
+  };next();
 }
 function drainAvatarQueue(){
-  while(avatarActive<3&&avatarQueue.length){
-    const el=avatarQueue.shift();
-    if(!el.isConnected)continue;
+  while(avatarActive<4&&avatarQueue.length){
+    const el=avatarQueue.shift();if(!el.isConnected)continue;
     const p=players.find(q=>q.key===el.dataset.avatarPlayer);if(!p)continue;
-    const key=p.key;
-    if(avatarCache.has(key)){paintAvatar(el,avatarCache.get(key));continue;}
-    if(avatarPending.has(key)){avatarPending.get(key).then(url=>paintAvatar(el,url));continue;}
+    const key=p.key,direct=avatarManifest[key]?.image;
+    if(trustedAvatarImage(direct)){paintAvatar(el,[direct,...(avatarCache.get(key)?.urls||[])]);continue;}
+    const cached=avatarCache.get(key);
+    if(cached&&cached.until>Date.now()){paintAvatar(el,cached.urls);continue;}
+    if(avatarPending.has(key)){avatarPending.get(key).then(urls=>paintAvatar(el,urls));continue;}
     avatarActive++;
-    const promise=resolvePlayerAvatar(p).catch(()=> '').then(url=>{
-      avatarCache.set(key,url);avatarPending.delete(key);return url;
+    const promise=resolvePlayerAvatar(p).catch(()=>[]).then(urls=>{
+      avatarCache.set(key,{urls,until:Date.now()+(urls.length?30:2)*60000});avatarPending.delete(key);return urls;
     });
     avatarPending.set(key,promise);
-    promise.then(url=>paintAvatar(el,url)).finally(()=>{avatarActive--;drainAvatarQueue()});
+    promise.then(urls=>paintAvatar(el,urls)).finally(()=>{avatarActive--;drainAvatarQueue()});
   }
 }
 function observePlayerAvatars(root){
@@ -412,7 +427,7 @@ function observePlayerAvatars(root){
   for(const el of els)avatarObserver.observe(el);
 }
 function playerRankingLink(p){
-  return '<a class="link player-ranking-link" href="'+esc(href('player',p.key))+'">'+playerAvatar(p)+'<span class="player-ranking-name">'+esc(valueLabel(p.name))+'</span></a>';
+  return '<a class="link player-ranking-link" href="'+esc(href('player',p.key))+'">'+playerAvatar(p)+'<span class="player-ranking-name">'+hanText(valueLabel(p.name))+'</span></a>';
 }
 function playerRows(scope=region){
   const ranked=playerRankingView(scope);
@@ -425,8 +440,8 @@ function playerPage(){
 function playerDetail(key){
   const p=players.find(x=>x.key===key);if(!p)return none();
   const posts=[...p.posts].sort((a,b)=>(Number.isFinite(dateValue(b))?dateValue(b):0)-(Number.isFinite(dateValue(a))?dateValue(a):0));
-  return back('players','',title('players'))+heading(valueLabel(p.name))+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p>`+
-    '<div class="player-detail-table">'+table([stageText(),countText(),dateText(),tr('링크','リンク')],posts.map(r=>row(stageMapLink(r,r),esc(r.slots),esc(valueLabel(r.date)),postLink(r.url))))+'</div>';
+  return back('players','',title('players'))+'<div class="unit-detail-hero player-detail-hero">'+playerAvatar(p)+'<div class="unit-detail-copy">'+heading(valueLabel(p.name),true)+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p></div></div>`+
+    '<div class="player-detail-table">'+table([stageText(),countText(),dateText(),tr('링크','リンク')],posts.map(r=>row(stageMapLink(r,r),esc(r.slots),esc(valueLabel(r.date)),postLink(r.url))))+'<p class="avatar-attribution"><a href="https://unavatar.io" target="_blank" rel="noopener">Avatars provided by Unavatar</a></p></div>';
 }
 const mainPages=['','decks','units','players'];
 function locationRoute(){
@@ -491,7 +506,7 @@ function render(){
   stopStageRankLoading();
   $('app').replaceChildren(content);
   if(v==='decks')observeStageRanking(content.querySelector('.stage-ranking-table'));
-  observePlayerAvatars(v==='players'?content:null);
+  observePlayerAvatars(v==='players'||v==='player'?content:null);
   renderedRoute=route;
   applyTheme();
 }
@@ -700,6 +715,7 @@ async function load(){
   try{
     const [data,labels,seed]=await Promise.all([json('data.json'),json('translations.json').catch(()=>({})),json('unit-families.json').catch(()=>({}))]);
     curated=labels;jdbFamilies=seed;window.receiveSheetData(data);
+    json('player-avatars.json').then(data=>{avatarManifest=data?.players||{};avatarCache.clear();const view=locationRoute().view;if(view==='players'||view==='player'){const root=$('app');for(const el of root.querySelectorAll('.player-avatar[data-avatar-player]')){const image=avatarManifest[el.dataset.avatarPlayer]?.image;if(trustedAvatarImage(image)){el.querySelector('img')?.remove();el.classList.remove('has-avatar');paintAvatar(el,[image]);}}observePlayerAvatars(root);}}).catch(()=>{});
   }catch{loadError=true;render();}
   const ep=window.SITE_CONFIG?.endpoint;
   if(ep){const script=document.createElement('script');script.src=ep+(ep.includes('?')?'&':'?')+'callback=receiveSheetData&_='+Date.now();document.head.appendChild(script);}
