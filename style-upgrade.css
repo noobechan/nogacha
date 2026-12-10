@@ -431,3 +431,22 @@ img[src="assets/categories/other.png"]{filter:grayscale(1)}
  .player-ranking-table .tablebox .player-ranking-link{gap:7px}
  .player-avatar{width:30px;height:30px}
 }
+
+/* v0.18.16: CJK weight, vertical rhythm and player profile detail. */
+.han-glyph{font-family:"M PLUS Rounded 1c","Noto Sans CJK JP","Hiragino Sans","PingFang TC","Malgun Gothic",sans-serif;font-weight:500;font-synthesis:none;-webkit-text-stroke:0;letter-spacing:inherit}
+.stage-ranking-table{--stage-list-gap:11px}
+.stage-heading{margin:17px 0 19px}
+.stage-heading+.stage-record-table .tablebox{margin-top:19px}
+.home-categories .card .category-icon:is([src$="/legend.png"],[src$="/true-legend.png"],[src$="/zero-legend.png"],[src$="/collab.png"],[src$="/other.png"]){transform:scale(.83)}
+.player-ranking-table .tablebox .player-ranking-link{gap:12px}
+.player-detail-hero{gap:17px}
+.player-detail-hero .player-avatar{width:clamp(76px,12vw,110px);height:auto;aspect-ratio:1}
+.player-detail-hero .unit-detail-copy{flex:1}
+@media(max-width:800px){
+ .stage-ranking-table{--stage-list-gap:9px}
+ .stage-heading{margin:15px 0 17px}
+ .stage-record-cards{margin-top:17px}
+ .player-ranking-table .tablebox .player-ranking-link{gap:10px}
+ .player-detail-hero{gap:14px}
+ .player-detail-hero .player-avatar{width:72px}
+}
