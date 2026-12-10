@@ -206,6 +206,12 @@ function searchResults(kind,input){
   };
   return {direct:grouped(direct).slice(0,40),similar:grouped(similar).slice(0,8)};
 }
+function searchResultLead(kind,item){
+  if(kind==='stage'){const r=stages.get(item.id)?.row;return r?stageIcon(r):'';}
+  if(kind==='unit')return unitIcon(item.id);
+  if(kind==='player'){const p=players.find(x=>x.key===item.id);return p?playerAvatar(p):'';}
+  return '';
+}
 function search(input){
   const kind=input.dataset.query,box=$('results-'+kind);
   if(!searchKey(input.value)){box.innerHTML='';return}
@@ -213,9 +219,10 @@ function search(input){
   const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map((item,i)=>{
     const rank=kind!=='stage'&&item.rank!==null&&item.rank!==items[i-1]?.rank?'#'+item.rank:'';
     const meta=[item.meta,rank].filter(Boolean).join('  ');
-    return '<a class="search-result" href="'+esc(href(kind,item.id))+'">'+(kind==='stage'?stageIcon(stages.get(item.id).row):'')+'<span class="search-name">'+(kind==='player'?hanText(item.label):wrapName(item.label))+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
+    return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+(kind==='player'?hanText(item.label):wrapName(item.label))+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
   }).join('')+'</div>':'';
   box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
+  if(kind==='player')observePlayerAvatars(box,true);
 }
 const catAssets = {
   "旧レ": "assets/categories/legend.png",
@@ -274,7 +281,7 @@ function stagePage(key,requested){
   });
   const desktop='<div class="stage-record-table">'+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],entries.map(e=>e.row))+'</div>';
   const mobile='<div class="stage-record-cards">'+(entries.length?entries.map(e=>e.card).join(''):'<div class="stage-record-card">'+esc(none())+'</div>')+'</div>';
-  return back('map',mapKey(r),mapLabel(r))+`<div class="unit-detail-hero stage-detail-hero"><span class="stage-detail-icon" aria-hidden="true">${stageIcon(r)}</span><div class="unit-detail-copy">${heading(stageLabel(r),true)}${starTabs}</div></div>`+
+  return back('map',mapKey(r),mapLabel(r))+`<div class="unit-detail-hero stage-detail-hero"><span class="stage-detail-icon" aria-hidden="true">${stageIcon(r)}</span><div class="unit-detail-copy stage-detail-title">${heading(stageLabel(r),true)}</div>${starTabs}</div>`+
     desktop+mobile+'<p class="stage-evolution-note">'+esc(tr('진화 형태는 고려하지 않습니다.','進化形態は考慮しません。'))+'</p>';
 }
 const STAGE_RANK_BATCH=40;
@@ -331,7 +338,7 @@ function unitDetail(u){
   const info=units.get(u);if(!info)return none();
   return back('units','',title('units'))+'<div class="unit-detail-hero">'+unitIcon(u,true)+'<div class="unit-detail-copy">'+heading(unitDisplayLabel(u),true)+
     `<p>${tr('사용 기록','使用記録')} ${info.count} · ${stageText()} ${info.stages.size}</p></div></div>`+
-    '<div class="unit-detail-table">'+table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row(anchor('map',mapKey(r),mapLabel(r)),stageLink(r,'link',false,null,info.stageCrowns.get(key)));}))+'</div>';
+    '<div class="unit-detail-table">'+table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row('<div class="map-scroll" tabindex="0" aria-label="'+esc(tr('맵 이름 가로 스크롤','マップ名の横スクロール'))+'">'+anchor('map',mapKey(r),mapLabel(r))+'</div>',stageLink(r,'link',false,null,info.stageCrowns.get(key)));}))+'</div>';
 }
 // Resolve public profile pictures only from the player's recorded post links.
 const avatarCache=new Map(),avatarPending=new Map(),avatarFailures=new Map();
@@ -441,13 +448,14 @@ function drainAvatarQueue(){
     promise.then(urls=>paintAvatar(el,urls)).finally(()=>{avatarActive--;drainAvatarQueue()});
   }
 }
-function observePlayerAvatars(root){
-  avatarObserver?.disconnect();avatarObserver=null;avatarQueue=[];
-  const els=root?.querySelectorAll('.player-avatar[data-avatar-player]')||[];
+function observePlayerAvatars(root,append=false){
+  if(!append){avatarObserver?.disconnect();avatarObserver=null;avatarQueue=[];}
+  else avatarQueue=avatarQueue.filter(el=>el.isConnected);
+  const els=[...(root?.querySelectorAll('.player-avatar[data-avatar-player]')||[])].filter(el=>!el.querySelector('img'));
   if(!els.length)return;
   if(typeof IntersectionObserver!=='function'){avatarQueue.push(...els);drainAvatarQueue();return;}
-  avatarObserver=new IntersectionObserver(entries=>{
-    for(const e of entries)if(e.isIntersecting){avatarObserver?.unobserve(e.target);avatarQueue.push(e.target);}
+  if(!avatarObserver)avatarObserver=new IntersectionObserver(entries=>{
+    for(const e of entries)if(e.isIntersecting){avatarObserver?.unobserve(e.target);if(e.target.isConnected)avatarQueue.push(e.target);}
     drainAvatarQueue();
   },{rootMargin:'100px 0px'});
   for(const el of els)avatarObserver.observe(el);
@@ -464,10 +472,11 @@ function playerPage(){
   return heading(title('players'))+queryBox('player')+tabs+'<div class="player-ranking-table">'+table(['#',playerText(),tr('기록 수','記録数')],playerRows())+'<p class="avatar-attribution"><a href="https://unavatar.io" target="_blank" rel="noopener">Avatars provided by Unavatar</a></p></div>';
 }
 function playerRecordRows(posts){
-  // One stage heading per stage, preserving every distinct record's slots, date and post URL.
+  // Merge crown records only when both stage and slot count match.
+  // Different slot counts remain independent rows/groups with their original crown decorations.
   const groups=new Map();
   for(const r of posts){
-    const key=stageKey(r);
+    const key=JSON.stringify([stageKey(r),String(r.slots)]);
     if(!groups.has(key))groups.set(key,{r,crowns:new Set(),entries:new Map()});
     const g=groups.get(key),crown=crownCount(r),entryKey=JSON.stringify([r.slots,r.date,r.url]);
     g.crowns.add(crown);
@@ -765,7 +774,7 @@ async function load(){
     manifestPromise.then(data=>{
       avatarManifest=data?.players||{};avatarCache.clear();
       const view=locationRoute().view;
-      if(view==='players'||view==='player')observePlayerAvatars($('app'));
+      if(view==='players'||view==='player'||$('app').querySelector('.player-avatar'))observePlayerAvatars($('app'));
     }).catch(()=>{});
   }catch{loadError=true;render();}
   const ep=window.SITE_CONFIG?.endpoint;
