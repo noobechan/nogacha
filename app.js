@@ -65,11 +65,18 @@ function stageIcon(r){
   const src=catAssets[r.category];
   return src?`<img class="stage-category-icon" src="${src}" alt="${esc(catLabel(r.category))}" width="19" height="19" decoding="async">`:'';
 }
-function stageLink(r,cls='link',showMap=false){
-  const text=showMap?`<span class="stage-map-name">${wrapName(mapLabel(r))}</span><span class="stage-map-title">${wrapName(stageLabel(r))}</span>`:wrapName(stageLabel(r));
-  return `<a class="${cls} stage-item" href="${esc(href('stage',stageKey(r)))}">${stageIcon(r)}<span class="stage-item-text">${text}</span></a>`;
+const crownIcon='<svg class="crown-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l4.5 4L12 3l4.5 6L21 5l-2.5 13h-13L3 5zM6 21h12"/></svg>';
+const crownCount=r=>Number(r?.crown)||1;
+const crownLabel=n=>tr(n+'성',n+'冠');
+function crownBadge(n){
+  return '<span class="record-crown" aria-label="'+esc(crownLabel(n))+'" title="'+esc(crownLabel(n))+'">'+crownIcon+'<span>×'+esc(n)+'</span></span>';
 }
-const stageMapLink=r=>stageLink(r,'stage-map-link',true);
+function stageLink(r,cls='link',showMap=false,record=null){
+  const crown=record?crownCount(record):null;
+  const text=showMap?`<span class="stage-map-name">${wrapName(mapLabel(r))}</span><span class="stage-map-title">${wrapName(stageLabel(r))}${record?' '+crownBadge(crown):''}</span>`:wrapName(stageLabel(r));
+  return `<a class="${cls} stage-item" href="${esc(href('stage',stageKey(r),crown??''))}">${stageIcon(r)}<span class="stage-item-text">${text}</span></a>`;
+}
+const stageMapLink=(r,record=null)=>stageLink(r,'stage-map-link',true,record);
 const unitIconRoot='https://jarjarblink.github.io/JDB/static/img/unit_icon/';
 function unitIcon(u,eager=false){
   const f=jdbFamilies[canonicalUnit(u)],file=f?.icons?.[lang==='jp'?'ja':'kr']||f?.icons?.ja;
@@ -219,11 +226,11 @@ function mapPage(key){
 function starSelector(key,stars,selected){
   if(stars.length===1&&stars[0]===1)return '';
   const max=Math.max(...stars);
-  const label=n=>tr(n+'성',n+'冠');
-  return '<div class="star-selector" role="group" aria-label="'+esc(tr('별 선택','冠の選択'))+'">'+Array.from({length:max},(_,i)=>{
+  const label=crownLabel;
+  return '<div class="star-selector" role="group" aria-label="'+esc(tr('왕관 선택','冠の選択'))+'">'+Array.from({length:max},(_,i)=>{
     const n=i+1,filled=n<=selected,cls='star-choice'+(filled?' filled':'');
-    if(!stars.includes(n))return '<span class="'+cls+' unavailable" aria-disabled="true" title="'+esc(label(n))+'">'+(filled?'★':'☆')+'</span>';
-    return '<a class="'+cls+'" href="'+esc(href('stage',key,n))+'" aria-current="'+(n===selected?'true':'false')+'" aria-label="'+esc(label(n))+'" title="'+esc(label(n))+'">'+(filled?'★':'☆')+'</a>';
+    if(!stars.includes(n))return '<span class="'+cls+' unavailable" aria-disabled="true" title="'+esc(label(n))+'">'+crownIcon+'</span>';
+    return '<a class="'+cls+'" href="'+esc(href('stage',key,n))+'" aria-current="'+(n===selected?'true':'false')+'" aria-label="'+esc(label(n))+'" title="'+esc(label(n))+'">'+crownIcon+'</a>';
   }).join('')+'</div>';
 }
 function stagePage(key,requested){
@@ -241,8 +248,8 @@ function stagePage(key,requested){
     const lineup='<div class="stage-unit-chips">'+(chips||'<span class="stage-empty-units">—</span>')+'</div>';
     const slotLabel=/^\d+$/.test(String(record.slots))?slots+tr('덱','枠'):slots;
     return {
-      row:row(slots,lineup,name,date,url),
-      card:'<article class="stage-record-card"><div class="stage-record-head"><span class="stage-slot" aria-label="'+esc(countText()+': '+record.slots)+'">'+slotLabel+'</span><span class="stage-record-player" aria-label="'+esc(playerText()+': '+valueLabel(record.player))+'">'+name+'</span><span class="stage-record-date" aria-label="'+esc(dateText()+': '+valueLabel(record.date))+'">'+date+'</span><span class="stage-record-post">'+url+'</span></div>'+lineup+'</article>'
+      row:row('<span class="record-slot-stack">'+slots+crownBadge(crownCount(record))+'</span>',lineup,name,date,url),
+      card:'<article class="stage-record-card"><div class="stage-record-head"><span class="stage-slot" aria-label="'+esc(countText()+': '+record.slots)+'">'+slotLabel+crownBadge(crownCount(record))+'</span><span class="stage-record-player" aria-label="'+esc(playerText()+': '+valueLabel(record.player))+'">'+name+'</span><span class="stage-record-date" aria-label="'+esc(dateText()+': '+valueLabel(record.date))+'">'+date+'</span><span class="stage-record-post">'+url+'</span></div>'+lineup+'</article>'
     };
   });
   const desktop='<div class="stage-record-table">'+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],entries.map(e=>e.row))+'</div>';
@@ -254,7 +261,7 @@ const STAGE_RANK_BATCH=40;
 function stageRankRows(ranked,start=0,count=STAGE_RANK_BATCH){
   return ranked.slice(start,start+count).map(({g,rank},offset)=>{
     const i=start+offset;
-    return row(rankCell(rank,ranked[i-1]?.rank),stageMapLink(g.row),esc(g.best.slots),esc(valueLabel(g.best.date)));
+    return row(rankCell(rank,ranked[i-1]?.rank),stageMapLink(g.row,g.best),esc(g.best.slots),esc(valueLabel(g.best.date)));
   });
 }
 function rankPage(){
@@ -318,7 +325,7 @@ function playerDetail(key){
   const p=players.find(x=>x.key===key);if(!p)return none();
   const posts=[...p.posts].sort((a,b)=>(Number.isFinite(dateValue(b))?dateValue(b):0)-(Number.isFinite(dateValue(a))?dateValue(a):0));
   return back('players','',title('players'))+heading(valueLabel(p.name))+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p>`+
-    '<div class="player-detail-table">'+table([stageText(),countText(),dateText(),tr('링크','リンク')],posts.map(r=>row(stageMapLink(r),esc(r.slots),esc(valueLabel(r.date)),postLink(r.url))))+'</div>';
+    '<div class="player-detail-table">'+table([stageText(),countText(),dateText(),tr('링크','リンク')],posts.map(r=>row(stageMapLink(r,r),esc(r.slots),esc(valueLabel(r.date)),postLink(r.url))))+'</div>';
 }
 const mainPages=['','decks','units','players'];
 function locationRoute(){
