@@ -263,6 +263,8 @@ function searchResultLead(kind,item){
   return '';
 }
 function search(input){
+  // Keep the input face independent of the search results and current locale.
+  input.dataset.inputScript=/\p{Script=Hangul}/u.test(input.value)?'ko':'default';
   const kind=input.dataset.query,box=$('results-'+kind);
   if(!searchKey(input.value)){box.innerHTML='';return}
   const {direct,similar}=searchResults(kind,input.value);
@@ -510,7 +512,9 @@ function observePlayerAvatars(root,append=false){
   for(const el of els)avatarObserver.observe(el);
 }
 function playerRankingLink(p){
-  return '<a class="link player-ranking-link" href="'+esc(href('player',p.key))+'">'+playerAvatar(p)+'<span class="player-ranking-name">'+wrapName(valueLabel(p.name))+'</span></a>';
+  const name=valueLabel(p.name);
+  const koMetrics=lang==='jp'&&/[\p{Script=Hangul}A-Za-z0-9]/u.test(name)&&!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(name);
+  return '<a class="link player-ranking-link'+(koMetrics?' ko-player-metrics':'')+'" href="'+esc(href('player',p.key))+'">'+playerAvatar(p)+'<span class="player-ranking-name">'+wrapName(name)+'</span></a>';
 }
 function playerRows(scope=region){
   const ranked=playerRankingView(scope);
