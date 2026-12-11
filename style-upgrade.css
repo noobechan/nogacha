@@ -583,11 +583,11 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLU
 /* v0.18.25: rounded Japanese face matched to the Korean typography; preserve Hangul glyphs. */
 @font-face{
  font-family:SquareRoundHangul;src:local("NanumSquareRoundR"),url("https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/NanumSquareRoundR.woff2") format("woff2");
- font-weight:400;font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7AF,U+D7B0-D7FF,U+FFA0-FFDC;
+ font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7AF,U+D7B0-D7FF,U+FFA0-FFDC;
 }
 @font-face{
  font-family:SquareRoundHangul;src:local("NanumSquareRoundB"),url("https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/NanumSquareRoundB.woff2") format("woff2");
- font-weight:700;font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7AF,U+D7B0-D7FF,U+FFA0-FFDC;
+ font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7AF,U+D7B0-D7FF,U+FFA0-FFDC;
 }
 html[lang="ja"]{
  --jp-unified-font:SquareRoundHangul,"Zen Maru Gothic","M PLUS Rounded 1c","Noto Sans CJK JP","Hiragino Sans",sans-serif;
@@ -682,4 +682,31 @@ html[lang="ja"] .player-detail-table .stage-map-title:has(>.record-crown){
 html[lang="ja"] .stage-item-text:has(>.record-crown)>.smart-name-part,
 html[lang="ja"] .stage-map-title:has(>.record-crown)>.smart-name-part{
  font-family:var(--jp-unified-font);
+}
+
+/* v0.18.33: Korean input and identical Korean baseline metrics across locales.
+   The primary restricted face includes the space glyph so inline line boxes
+   use the Korean font's metrics even on Japanese pages. */
+html[lang="ja"] .query input[data-input-script="ko"]:not(:placeholder-shown){
+ font-family:SquareRoundHangul,"Zen Maru Gothic","M PLUS Rounded 1c",system-ui,sans-serif;
+ font-weight:400;font-size:16px;line-height:1.55;
+ -webkit-text-stroke:.32px currentColor;
+}
+html[lang="ja"] .ko-font-run{
+ font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;
+ font-size:inherit;line-height:inherit;vertical-align:baseline;
+ position:static;top:auto;transform:none;
+ -webkit-text-stroke:.32px currentColor;
+}
+html[lang="ja"] .player-ranking-table tbody td:nth-child(2):has(>.ko-player-metrics),
+html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a.ko-player-metrics{
+ font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;
+ font-weight:400;
+}
+html[lang="ja"] .player-ranking-table .ko-player-metrics .player-ranking-name,
+html[lang="ja"] .player-ranking-table .ko-player-metrics .smart-name-part{
+ font-family:inherit;font-size:inherit;line-height:1.35;vertical-align:baseline;
+}
+html[lang="ja"] .player-ranking-table .ko-player-metrics .ko-font-run{
+ font-weight:400;-webkit-text-stroke:.43px currentColor;
 }
