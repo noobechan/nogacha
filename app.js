@@ -23,7 +23,9 @@ function smartNameParts(value,locale){
       const previous=groups[groups.length-1];
       if(previous&&!prefix&&(jpParticle.test(word)||jpClosing.test(word)||
         (katakana.test(previous)&&katakana.test(word))||
-        (/^[0-9０-９]+$/u.test(previous)&&/^(?:号|階|回|章|冠|枠|体|周年|丁目|丁目|番|倍|円|秒|分)$/u.test(word)))){
+        (/^(?:第|全|約)?[0-9０-９]+$/u.test(previous)&&/^(?:号機|号|階|回|章|冠|枠|体|周年|丁目|番|倍|円|秒|分)$/u.test(word))||
+        (/^(?:第|全|約)$/u.test(previous)&&/^[0-9０-９]+$/u.test(word))||
+        (/^(?:超|極|超極)$/u.test(previous)&&/^(?:極|難度|難易度)$/u.test(word)))){
         groups[groups.length-1]+=word;
       }else{
         groups.push(prefix+word);prefix='';
