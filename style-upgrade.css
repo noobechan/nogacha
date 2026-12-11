@@ -724,3 +724,6 @@ html[lang="ja"] .player-ranking-table .ko-player-metrics .ko-font-run{
 
 /* v0.18.35: slightly increase outer stage search row spacing only. */
 .search-group .search-result-stage{padding-block:10px}
+
+/* v0.18.36: add a subtle gap between map and stage labels only in ranking and player records. */
+:is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:1px}
