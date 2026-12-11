@@ -1,7 +1,16 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const hanText=value=>String(value??'').split(/(\p{Script=Han}+)/u).map((part,i)=>i%2?'<span class="han-glyph">'+esc(part)+'</span>':esc(part)).join('');
+const hanText=value=>{
+  const raw=String(value??'');
+  if(lang!=='jp')return raw.split(/(\p{Script=Han}+)/u).map((part,i)=>i%2?'<span class="han-glyph">'+esc(part)+'</span>':esc(part)).join('');
+  // Use the original Korean face for Hangul and Latin text, not the Japanese fallback.
+  return raw.split(/(\p{Script=Han}+|[\p{Script=Hangul}]+|[A-Za-z0-9]+(?:[._'-][A-Za-z0-9]+)*)/u).map((part,index)=>{
+    if(index%2===0)return esc(part);
+    const cls=/^\p{Script=Han}/u.test(part)?'han-glyph':'ko-font-run';
+    return '<span class="'+cls+'">'+esc(part)+'</span>';
+  }).join('');
+};
 const href=(view='',key='',star='')=>'#/'+[view,key,star].map(encodeURIComponent).join('/').replace(/\/+$/,'');
 // Prefer natural lexical boundaries, but allow an oversized chunk to wrap inside.
 const japaneseWords=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'word'}):null;
@@ -259,7 +268,7 @@ function search(input){
   const {direct,similar}=searchResults(kind,input.value);
   const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map(item=>{
     const meta=searchResultMeta(kind,item);
-    return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+wrapName(item.label)+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
+    return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+wrapName(item.label)+'</span>'+(meta?'<small class="search-meta">'+hanText(meta)+'</small>':'')+'</a>';
   }).join('')+'</div>':'';
   box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
   if(kind==='player')observePlayerAvatars(box,true);
@@ -308,10 +317,10 @@ function stagePage(key,requested){
   const starTabs=starSelector(key,stars,selected);
   const entries=g.crowns.get(selected).map(record=>{
     const p=playerKey(record.player);
-    const name=p&&p!=='__unknown__'?anchor('player',p,valueLabel(record.player)):esc(valueLabel(record.player));
+    const name=p&&p!=='__unknown__'?anchor('player',p,valueLabel(record.player)):hanText(valueLabel(record.player));
     const url=postLink(record.url);
     const slots=esc(record.slots),date=esc(valueLabel(record.date));
-    const chips=recordUnitKeys(record.units).map(u=>isUnit(u)?unitLink(u,'unit-chip'):'<span class="unit-chip unit-visual-link">'+unitIcon(u)+'<span class="unit-visual-label">'+esc(unitLabel(u))+'</span></span>').join('');
+    const chips=recordUnitKeys(record.units).map(u=>isUnit(u)?unitLink(u,'unit-chip'):'<span class="unit-chip unit-visual-link">'+unitIcon(u)+'<span class="unit-visual-label">'+hanText(unitLabel(u))+'</span></span>').join('');
     const lineup='<div class="stage-unit-chips">'+(chips||'<span class="stage-empty-units">—</span>')+'</div>';
     const slotLabel=/^\d+$/.test(String(record.slots))?slots+tr('덱','枠'):slots;
     return {
