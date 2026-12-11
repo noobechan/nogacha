@@ -710,3 +710,14 @@ html[lang="ja"] .player-ranking-table .ko-player-metrics .smart-name-part{
 html[lang="ja"] .player-ranking-table .ko-player-metrics .ko-font-run{
  font-weight:400;-webkit-text-stroke:.43px currentColor;
 }
+
+/* v0.18.34: match stage search title/subtitle spacing to unit and player search. */
+.search-group .search-result-stage:has(.stage-category-icon){
+ grid-template-rows:auto auto;row-gap:2px;
+}
+.search-group .search-result-stage:has(.stage-category-icon)>.search-name{
+ grid-column:2;grid-row:1;align-self:end;line-height:1.35;
+}
+.search-group .search-result-stage:has(.stage-category-icon)>.search-meta{
+ grid-column:2;grid-row:2;align-self:start;line-height:1.35;min-width:0;white-space:normal;
+}
