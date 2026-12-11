@@ -580,3 +580,15 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLU
  .search-group .search-result:is(.search-result-unit,.search-result-player){padding-block:10px}
  .search-group .search-result-unit{--search-picture-size:54px}
 }
+
+/* v0.18.24: use the existing Han glyph font and weight consistently in Japanese mode. */
+html[lang="ja"]{
+ --jp-unified-font:"M PLUS Rounded 1c","Noto Sans CJK JP","Hiragino Sans","PingFang TC","Malgun Gothic",sans-serif;
+}
+html[lang="ja"],html[lang="ja"] body,
+html[lang="ja"] body :not(svg,svg *,img){
+ font-family:var(--jp-unified-font)!important;
+ font-weight:500!important;
+ font-synthesis:none!important;
+ -webkit-text-stroke:0!important;
+}
