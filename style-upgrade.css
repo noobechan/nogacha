@@ -648,3 +648,20 @@ html[lang="ja"] .controls .language button{font-family:SquareRound,"M PLUS Round
 .stage-item-text,.semantic-name,.unit-visual-name,.player-ranking-name{min-width:0;max-width:100%}
 /* Scrolling map labels and fixed one-line controls must not acquire soft breaks. */
 .unit-detail-table .map-scroll .smart-name-part{display:inline;white-space:nowrap;max-width:none;overflow-wrap:normal}
+
+/* v0.18.31: match KR glyph dimensions in Japanese pages, slightly strengthen Korean text only. */
+html[lang="ja"] .ko-font-run{
+ display:inline;padding:0;margin:0;
+ font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;
+ font-size:inherit;font-size-adjust:none;font-weight:inherit;
+ font-synthesis:none;-webkit-text-stroke:.32px currentColor;
+ letter-spacing:inherit;white-space:inherit;word-break:inherit;overflow-wrap:inherit;
+}
+/* Korean and Latin player nicknames retain the original KR face, size and regular weight. */
+html[lang="ja"] .player-ranking-table .player-ranking-name{font-size:inherit}
+html[lang="ja"] .player-ranking-table .player-ranking-name .ko-font-run{
+ font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;
+ font-size:inherit;font-weight:400;-webkit-text-stroke:.43px currentColor;
+}
+/* Keep language controls in the original Korean typeface and preserve crown range metrics. */
+html[lang="ja"] .controls .language button{-webkit-text-stroke:.12px currentColor}
