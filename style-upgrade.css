@@ -567,3 +567,16 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLU
  :root{--record-crown-size:12px}
  .search-group .search-result-unit{--search-picture-size:44px}
 }
+
+/* v0.18.23: more breathing room and larger search thumbnails, scoped to suggestions. */
+.search-group .search-result:is(.search-result-unit,.search-result-player){padding-block:10px}
+.search-group .search-result-unit{--search-picture-size:58px}
+.search-group .search-result-unit>.unit-icon-frame{aspect-ratio:104/66}
+.search-group .search-result-unit>.unit-icon-frame>.unit-icon{object-fit:cover;object-position:center}
+.search-group .search-result-stage:has(.stage-category-icon){column-gap:calc(var(--stage-list-gap) + 2px)}
+.search-group .search-result-stage>.stage-category-icon[src$=".png"]{scale:.84}
+.search-group .search-result-stage>.stage-category-icon[src$=".webp"]{scale:1.06}
+@media(max-width:800px){
+ .search-group .search-result:is(.search-result-unit,.search-result-player){padding-block:10px}
+ .search-group .search-result-unit{--search-picture-size:54px}
+}
