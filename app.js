@@ -206,6 +206,35 @@ function searchResults(kind,input){
   };
   return {direct:grouped(direct).slice(0,40),similar:grouped(similar).slice(0,8)};
 }
+function playerSearchPlatforms(p){
+  const known=new Set();
+  for(const r of p?.posts||[]){
+    const h=(/^https?:\/\/([^/:?#]+)(?:[/:?#]|$)/i.exec(String(r.url))?.[1]||'').toLowerCase().replace(/^www\./,'');
+    if(['youtube.com','m.youtube.com','youtu.be'].includes(h))known.add('YouTube');
+    else if(['x.com','twitter.com','mobile.twitter.com'].includes(h))known.add('X (Twitter)');
+    else if(['bilibili.com','m.bilibili.com','b23.tv'].includes(h))known.add('Bilibili');
+    else if(['imgur.com','i.imgur.com'].includes(h))known.add('Imgur');
+    else if(['tiktok.com','vm.tiktok.com','vt.tiktok.com'].includes(h))known.add('TikTok');
+    else if(['nicovideo.jp','sp.nicovideo.jp','nico.ms'].includes(h))known.add('Niconico');
+    else if(['instagram.com','instagr.am'].includes(h))known.add('Instagram');
+    else if(['facebook.com','fb.watch','m.facebook.com'].includes(h))known.add('Facebook');
+  }
+  const provider=avatarManifest[p?.key]?.provider;
+  if(provider==='youtube')known.add('YouTube');
+  if(provider==='x'||provider==='twitter')known.add('X (Twitter)');
+  if(provider==='bilibili')known.add('Bilibili');
+  return ['YouTube','X (Twitter)','Bilibili','Imgur','TikTok','Niconico','Instagram','Facebook'].filter(x=>known.has(x)).join(' / ')||tr('플랫폼 미확인','プラットフォーム不明');
+}
+function searchResultMeta(kind,item){
+  if(kind==='stage')return item.meta;
+  let label='';
+  if(kind==='unit'){
+    const rarity=unitRarity(item.id);
+    label=rarity?rarity+tr(' 캐릭터','キャラ'):tr('등급 미확인','レア度不明');
+  }else if(kind==='player')label=playerSearchPlatforms(players.find(p=>p.key===item.id));
+  const rank=item.rank!=null?'#'+item.rank:'';
+  return [label,rank].filter(Boolean).join(' · ');
+}
 function searchResultLead(kind,item){
   if(kind==='stage'){const r=stages.get(item.id)?.row;return r?stageIcon(r):'';}
   if(kind==='unit')return unitIcon(item.id);
@@ -216,10 +245,9 @@ function search(input){
   const kind=input.dataset.query,box=$('results-'+kind);
   if(!searchKey(input.value)){box.innerHTML='';return}
   const {direct,similar}=searchResults(kind,input.value);
-  const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map((item,i)=>{
-    const rank=kind!=='stage'&&item.rank!==null&&item.rank!==items[i-1]?.rank?'#'+item.rank:'';
-    const meta=item.meta;
-    return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+(kind==='player'?hanText(item.label):wrapName(item.label))+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+(rank?'<small class="search-rank">'+esc(rank)+'</small>':'')+'</a>';
+  const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map(item=>{
+    const meta=searchResultMeta(kind,item);
+    return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+(kind==='player'?hanText(item.label):wrapName(item.label))+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
   }).join('')+'</div>':'';
   box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
   if(kind==='player')observePlayerAvatars(box,true);
