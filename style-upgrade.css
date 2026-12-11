@@ -551,3 +551,19 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLU
  .search-group .search-result-unit{--search-picture-size:40px}
  .search-group .search-result-player{--search-picture-size:26px}
 }
+
+/* v0.18.22: shared record-crown metrics and two-line search result metadata. */
+:root{--record-crown-size:13px}
+.record-crown,.record-crown.crown-range{display:inline-flex;align-items:center;vertical-align:middle;font-size:var(--record-crown-size);line-height:1;height:var(--record-crown-size);position:relative;top:0}
+.record-crown .crown-icon,.record-crown.crown-range .crown-icon{display:block;flex:none;width:var(--record-crown-size);height:var(--record-crown-size);align-self:center}
+.record-crown.crown-range{gap:2.35px}
+.record-crown.crown-range>span{font-size:.73em;font-weight:700;line-height:1;transform:translateY(.75px)}
+.stage-map-title>.record-crown,.player-detail-table .stage-map-title>.record-crown,.unit-detail-table .stage-item-text>.record-crown,.unit-detail-table .stage-item-text>.record-crown:not(.crown-range){margin-inline-start:3px}
+.search-group .search-result:is(.search-result-unit,.search-result-player){grid-template-columns:var(--search-picture-size,30px) minmax(0,1fr);grid-template-rows:auto auto;row-gap:2px}
+.search-group .search-result-unit{--search-picture-size:48px}
+.search-group .search-result:is(.search-result-unit,.search-result-player)>.search-name{grid-column:2;grid-row:1;align-self:end;line-height:1.35}
+.search-group .search-result:is(.search-result-unit,.search-result-player)>.search-meta{grid-column:2;grid-row:2;align-self:start;line-height:1.35;min-width:0;white-space:normal}
+@media(max-width:800px){
+ :root{--record-crown-size:12px}
+ .search-group .search-result-unit{--search-picture-size:44px}
+}
