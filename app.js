@@ -3,9 +3,46 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hanText=value=>String(value??'').split(/(\p{Script=Han}+)/u).map((part,i)=>i%2?'<span class="han-glyph">'+esc(part)+'</span>':esc(part)).join('');
 const href=(view='',key='',star='')=>'#/'+[view,key,star].map(encodeURIComponent).join('/').replace(/\/+$/,'');
-// Prefer meaningful word boundaries; split an oversized word only as a last resort.
-// Let the browser handle line breaks without custom segmentation.
-const wrapName=hanText;
+// Prefer natural lexical boundaries, but allow an oversized chunk to wrap inside.
+const japaneseWords=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'word'}):null;
+const smartNameCache=new Map();
+const jpParticle=/^(?:の|に|を|が|は|で|と|へ|も|や|から|まで|より|など|だけ|でも|には|では|とは|への|との)$/u;
+const jpOpening=/^[（(「『【［〈《〔｛{]+$/u;
+const jpClosing=/^[）)」』】］〉》〕｝}、。，．！？!?：:；;ー々％%]+$/u;
+const katakana=/^[\p{Script=Katakana}ー・･]+$/u;
+function smartNameParts(value,locale){
+  const parts=String(value??'').split(/(\s+)/u).filter(Boolean);
+  return parts.flatMap(part=>{
+    if(/^\s+$/u.test(part)||/[\p{Script=Hangul}]/u.test(part)||!japaneseWords||
+      (!/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(part)&&
+        !(locale==='jp'&&/\p{Script=Han}/u.test(part))))return [part];
+    const words=Array.from(japaneseWords.segment(part),x=>x.segment),groups=[];
+    let prefix='';
+    for(const word of words){
+      if(jpOpening.test(word)){prefix+=word;continue;}
+      const previous=groups[groups.length-1];
+      if(previous&&!prefix&&(jpParticle.test(word)||jpClosing.test(word)||
+        (katakana.test(previous)&&katakana.test(word))||
+        (/^[0-9０-９]+$/u.test(previous)&&/^(?:号|階|回|章|冠|枠|体|周年|丁目|丁目|番|倍|円|秒|分)$/u.test(word)))){
+        groups[groups.length-1]+=word;
+      }else{
+        groups.push(prefix+word);prefix='';
+      }
+    }
+    if(prefix){if(groups.length)groups[groups.length-1]+=prefix;else groups.push(prefix);}
+    return groups;
+  });
+}
+function wrapName(value){
+  const raw=String(value??''),key=lang+'|'+raw;
+  if(smartNameCache.has(key))return smartNameCache.get(key);
+  const parts=smartNameParts(raw,lang);
+  const html=parts.map((part,index)=>/^\s+$/u.test(part)?esc(part):
+    '<span class="smart-name-part">'+hanText(part)+'</span>'+
+    (index+1<parts.length&&!/^\s+$/u.test(parts[index+1])?'<wbr>':'')).join('');
+  if(smartNameCache.size>=10000)smartNameCache.clear();
+  smartNameCache.set(key,html);return html;
+}
 const anchor=(view,key,label,cls='link')=>`<a class="${cls}" href="${esc(href(view,key))}">${['map','stage'].includes(view)&&cls!=='back'?'<span class="semantic-name">'+wrapName(label)+'</span>':hanText(label)}</a>`;
 let lang=localStorage.getItem('lang')==='jp'?'jp':'kr';
 let updated='',loaded=false,loadError=false,region='all';
@@ -220,7 +257,7 @@ function search(input){
   const {direct,similar}=searchResults(kind,input.value);
   const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map(item=>{
     const meta=searchResultMeta(kind,item);
-    return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+(kind==='player'?hanText(item.label):wrapName(item.label))+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
+    return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+wrapName(item.label)+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
   }).join('')+'</div>':'';
   box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
   if(kind==='player')observePlayerAvatars(box,true);
@@ -462,7 +499,7 @@ function observePlayerAvatars(root,append=false){
   for(const el of els)avatarObserver.observe(el);
 }
 function playerRankingLink(p){
-  return '<a class="link player-ranking-link" href="'+esc(href('player',p.key))+'">'+playerAvatar(p)+'<span class="player-ranking-name">'+hanText(valueLabel(p.name))+'</span></a>';
+  return '<a class="link player-ranking-link" href="'+esc(href('player',p.key))+'">'+playerAvatar(p)+'<span class="player-ranking-name">'+wrapName(valueLabel(p.name))+'</span></a>';
 }
 function playerRows(scope=region){
   const ranked=playerRankingView(scope);
@@ -529,7 +566,7 @@ function updateNav(active){
 }
 // Cache bounded, locale-specific markup; invalidate on any data/translation change.
 const pageMarkupCache=new Map();
-function clearRenderCache(){pageMarkupCache.clear()}
+function clearRenderCache(){pageMarkupCache.clear();smartNameCache.clear()}
 function cachedPageMarkup(route,build){
   const key=JSON.stringify([lang,route.view,route.key,route.star,route.view==='players'?region:'']);
   if(pageMarkupCache.has(key)){
