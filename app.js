@@ -218,8 +218,8 @@ function search(input){
   const {direct,similar}=searchResults(kind,input.value);
   const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map((item,i)=>{
     const rank=kind!=='stage'&&item.rank!==null&&item.rank!==items[i-1]?.rank?'#'+item.rank:'';
-    const meta=[item.meta,rank].filter(Boolean).join('  ');
-    return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+(kind==='player'?hanText(item.label):wrapName(item.label))+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+'</a>';
+    const meta=item.meta;
+    return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+(kind==='player'?hanText(item.label):wrapName(item.label))+'</span>'+(meta?'<small class="search-meta">'+esc(meta)+'</small>':'')+(rank?'<small class="search-rank">'+esc(rank)+'</small>':'')+'</a>';
   }).join('')+'</div>':'';
   box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
   if(kind==='player')observePlayerAvatars(box,true);
