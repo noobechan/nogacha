@@ -591,6 +591,12 @@ function cachedPageMarkup(route,build){
   if(pageMarkupCache.size>=8)pageMarkupCache.delete(pageMarkupCache.keys().next().value);
   pageMarkupCache.set(key,html);return html;
 }
+let pendingLanguage=null,languageFrame=0;
+function updateLanguageToggle(language){
+  const segment=language==='jp'?'second':'first';
+  if($('language-toggle').dataset.active!==segment)$('language-toggle').dataset.active=segment;
+  for(const l of ['kr','jp']) if($(l).getAttribute('aria-pressed')!==String(l===language))$(l).setAttribute('aria-pressed',l===language);
+}
 function render(){
   const route=locationRoute(),{view:v,key,star}=route;
   const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:''})[v]??v;
@@ -601,9 +607,7 @@ function render(){
   if(document.title!==brand)document.title=brand;
   if($('brand').textContent!==brand)$('brand').textContent=brand;
   const stamp=syncLabel();if($('sync').textContent!==stamp)$('sync').textContent=stamp;
-  const segment=lang==='jp'?'second':'first';
-  if($('language-toggle').dataset.active!==segment)$('language-toggle').dataset.active=segment;
-  for(const l of ['kr','jp']) if($(l).getAttribute('aria-pressed')!==String(l===lang))$(l).setAttribute('aria-pressed',l===lang);
+  updateLanguageToggle(pendingLanguage??lang);
   updateNav(active);
   const pages={'':home,category:()=>categoryPage(key),map:()=>mapPage(key),stage:()=>stagePage(key,star),decks:rankPage,
     units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key)};
@@ -636,6 +640,7 @@ function animatePage(reason='route'){
   const app=$('app');
   ++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   clearPageMotion();
+  if(reason==='language'){renderPreservingSearch();return;}
   const animate=!reducedMotion.matches&&typeof app.animate==='function'&&!!app.firstElementChild;
   render();
   if(reason==='route')window.scrollTo({top:0,left:0,behavior:'instant'});
@@ -752,9 +757,19 @@ document.addEventListener('click',event=>{
 },true);
 systemTheme.addEventListener('change',applyTheme);
 for(const l of ['kr','jp']) $(l).onclick=()=>{
-  if(lang===l)return;
-  lang=l;
-  localStorage.setItem('lang',l);transitionPage('language');
+  if((pendingLanguage??lang)===l)return;
+  if(languageFrame)cancelAnimationFrame(languageFrame);
+  pendingLanguage=l;
+  updateLanguageToggle(l);
+  const commit=()=>{
+    languageFrame=0;pendingLanguage=null;
+    if(lang===l)return;
+    lang=l;
+    localStorage.setItem('lang',l);transitionPage('language');
+  };
+  // Give the compositor a paint before generating a different locale's markup.
+  if(reducedMotion.matches)commit();
+  else languageFrame=requestAnimationFrame(()=>{languageFrame=requestAnimationFrame(commit)});
 };
 for(const id of ['light','dark']) $(id).onclick=()=>{
   localStorage.setItem('siteTheme',id);applyTheme();
