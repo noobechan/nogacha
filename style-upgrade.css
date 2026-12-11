@@ -536,3 +536,18 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLU
  .stage-detail-hero .star-choice{width:18px;height:25px}
  .stage-detail-hero .star-choice .crown-icon{width:15px;height:15px}
 }
+
+/* v0.18.21: align search ranks at the trailing edge, enlarge unit previews and refine crown spacing. */
+.unit-detail-table .stage-item-text>.record-crown:not(.crown-range){margin-inline-start:3px}
+.crown-range{gap:2px}
+.crown-range>span{font-size:.73em;transform:translateY(.75px)}
+.search-group .search-result:is(.search-result-unit,.search-result-player){grid-template-columns:var(--search-picture-size,30px) minmax(0,1fr) auto}
+.search-group .search-result-unit{--search-picture-size:44px}
+.search-group .search-result:is(.search-result-unit,.search-result-player)>:is(.unit-icon-frame,.player-avatar){width:var(--search-picture-size,30px)}
+.search-group .search-result-unit>.unit-icon-frame{height:auto;aspect-ratio:104/79}
+.search-group .search-result-player>.player-avatar{height:var(--search-picture-size,30px)}
+.search-group .search-result>.search-rank{grid-column:3;grid-row:1/3;align-self:center;justify-self:end;white-space:nowrap;text-align:end;font-size:.76em;font-weight:400;color:var(--muted);opacity:.75;font-variant-numeric:tabular-nums;-webkit-text-stroke:0}
+@media(max-width:800px){
+ .search-group .search-result-unit{--search-picture-size:40px}
+ .search-group .search-result-player{--search-picture-size:26px}
+}
