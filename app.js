@@ -4,35 +4,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const hanText=value=>String(value??'').split(/(\p{Script=Han}+)/u).map((part,i)=>i%2?'<span class="han-glyph">'+esc(part)+'</span>':esc(part)).join('');
 const href=(view='',key='',star='')=>'#/'+[view,key,star].map(encodeURIComponent).join('/').replace(/\/+$/,'');
 // Prefer meaningful word boundaries; split an oversized word only as a last resort.
-const jaWordSegmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'word'}):null;
-function nameChunks(value){
-  const parts=String(value??'').split(/(\s+)/u).filter(Boolean);
-  const chunks=[];
-  for(const part of parts){
-    if(/^\s+$/u.test(part)||!/[ぁ-ゖァ-ヺ一-龯々]/u.test(part)||/[가-힣]/u.test(part)||lang!=='jp'){chunks.push(part);continue}
-    // Keep common possessive prefixes with their particle, e.g. 覚醒の / ネコムート.
-    const pieces=part.split(/(?<=[一-龯々]の)(?=.)/u);
-    for(const piece of pieces){
-      const tokens=jaWordSegmenter?Array.from(jaWordSegmenter.segment(piece),x=>x.segment):[piece];
-      const grouped=[];
-      for(const token of tokens){
-        const prev=grouped[grouped.length-1];
-        if(prev&&(/^(の|に|を|が|は|で|と|へ|も|から|まで|より)$/u.test(token)||(/^[ァ-ヺー・]+$/u.test(prev)&&/^[ァ-ヺー・]+$/u.test(token))||/^[、。！？）］】]$/u.test(token)))grouped[grouped.length-1]+=token;
-        else grouped.push(token);
-      }
-      chunks.push(...grouped);
-    }
-  }
-  return chunks;
-}
-const wrappedNames=new Map();
-function wrapName(value){
-  const key=lang+'|'+String(value??'');
-  if(wrappedNames.has(key))return wrappedNames.get(key);
-  const html=nameChunks(value).map((part,i,parts)=>/^\s+$/u.test(part)?esc(part):'<span class="name-chunk">'+hanText(part)+'</span>'+(i+1<parts.length&&!/^\s+$/u.test(parts[i+1])?'<wbr>':'')).join('');
-  if(wrappedNames.size>=12000)wrappedNames.clear();
-  wrappedNames.set(key,html);return html;
-}
+// Let the browser handle line breaks without custom segmentation.
+const wrapName=hanText;
 const anchor=(view,key,label,cls='link')=>`<a class="${cls}" href="${esc(href(view,key))}">${['map','stage'].includes(view)&&cls!=='back'?'<span class="semantic-name">'+wrapName(label)+'</span>':hanText(label)}</a>`;
 let lang=localStorage.getItem('lang')==='jp'?'jp':'kr';
 let updated='',loaded=false,loadError=false,region='all';
@@ -556,7 +529,7 @@ function updateNav(active){
 }
 // Cache bounded, locale-specific markup; invalidate on any data/translation change.
 const pageMarkupCache=new Map();
-function clearRenderCache(){pageMarkupCache.clear();wrappedNames.clear()}
+function clearRenderCache(){pageMarkupCache.clear()}
 function cachedPageMarkup(route,build){
   const key=JSON.stringify([lang,route.view,route.key,route.star,route.view==='players'?region:'']);
   if(pageMarkupCache.has(key)){
