@@ -665,3 +665,21 @@ html[lang="ja"] .player-ranking-table .player-ranking-name .ko-font-run{
 }
 /* Keep language controls in the original Korean typeface and preserve crown range metrics. */
 html[lang="ja"] .controls .language button{-webkit-text-stroke:.12px currentColor}
+
+/* v0.18.32: use the Korean baseline metrics for both record-crown styles.
+   Keep Japanese name glyphs in their own font; only the containing inline
+   formatting context uses the same font metrics as the Korean version. */
+.record-crown,.record-crown.crown-range{
+ font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;
+ vertical-align:middle;top:0;
+}
+html[lang="ja"] .stage-item-text:has(>.record-crown),
+html[lang="ja"] .stage-map-title:has(>.record-crown),
+html[lang="ja"] .stage-ranking-table .stage-map-title:has(>.record-crown),
+html[lang="ja"] .player-detail-table .stage-map-title:has(>.record-crown){
+ font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;
+}
+html[lang="ja"] .stage-item-text:has(>.record-crown)>.smart-name-part,
+html[lang="ja"] .stage-map-title:has(>.record-crown)>.smart-name-part{
+ font-family:var(--jp-unified-font);
+}
