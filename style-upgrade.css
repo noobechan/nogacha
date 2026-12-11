@@ -636,3 +636,15 @@ html[lang="ja"] .search-group :is(.search-name,.search-meta){line-break:strict;w
 .search-group .search-result>.search-meta{min-width:0;max-width:100%}
 html .controls .language button,
 html[lang="ja"] .controls .language button{font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;font-weight:500;-webkit-text-stroke:.04px currentColor}
+
+/* v0.18.29: adaptive lexical wrapping, with normal inline Han inside each chunk. */
+.smart-name-part{
+ display:inline-block;vertical-align:baseline;max-width:100%;min-width:0;
+ padding:0;margin:0;white-space:normal;word-break:normal;overflow-wrap:anywhere;line-break:strict;
+}
+.smart-name-part>.han-glyph{display:inline;padding:0;margin:0;white-space:inherit;word-break:inherit;overflow-wrap:inherit}
+.search-group .search-name .smart-name-part{display:inline-block;padding:0;margin:0;max-width:100%;min-width:0}
+.search-group .search-name{min-width:0;max-width:100%;white-space:normal}
+.stage-item-text,.semantic-name,.unit-visual-name,.player-ranking-name{min-width:0;max-width:100%}
+/* Scrolling map labels and fixed one-line controls must not acquire soft breaks. */
+.unit-detail-table .map-scroll .smart-name-part{display:inline;white-space:nowrap;max-width:none;overflow-wrap:normal}
