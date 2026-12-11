@@ -721,3 +721,6 @@ html[lang="ja"] .player-ranking-table .ko-player-metrics .ko-font-run{
 .search-group .search-result-stage:has(.stage-category-icon)>.search-meta{
  grid-column:2;grid-row:2;align-self:start;line-height:1.35;min-width:0;white-space:normal;
 }
+
+/* v0.18.35: slightly increase outer stage search row spacing only. */
+.search-group .search-result-stage{padding-block:10px}
