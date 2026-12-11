@@ -562,10 +562,19 @@ function transitionKind(from,to,reason='route'){
   return 'rise';
 }
 let renderedRoute={view:'',key:'',star:''};
-let navFrame=0;
+let navFrame=0,navSettleTimer=0,previousNavView=null;
 function moveNavIndicator(){
   const nav=$('nav'),active=nav.querySelector('[aria-current="page"]'),indicator=nav.querySelector('.nav-indicator');
-  if(!active||!indicator)return;
+  if(!active||!indicator){
+    clearTimeout(navSettleTimer);nav.classList.remove('nav-ready','nav-moving');previousNavView=null;return;
+  }
+  const view=active.dataset.view;
+  const changed=previousNavView!==null&&previousNavView!==view&&nav.classList.contains('nav-ready');
+  if(changed&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    clearTimeout(navSettleTimer);nav.classList.add('nav-moving');
+    navSettleTimer=setTimeout(()=>nav.classList.remove('nav-moving'),320);
+  }
+  previousNavView=view;
   indicator.style.width=active.offsetWidth+'px';indicator.style.height=active.offsetHeight+'px';
   indicator.style.transform='translate('+active.offsetLeft+'px,'+active.offsetTop+'px)';
   indicator.style.opacity='1';nav.classList.add('nav-ready');
@@ -741,6 +750,7 @@ $('app').addEventListener('keydown',e=>{
   links[e.key==='ArrowDown'?Math.min(index+1,links.length-1):index<0?links.length-1:index-1].focus();
 });
 window.addEventListener('resize',moveNavIndicator);
+window.addEventListener('pageshow',()=>{clearTimeout(navSettleTimer);$('nav').classList.remove('nav-moving');moveNavIndicator();});
 if(document.fonts?.ready)document.fonts.ready.then(moveNavIndicator);
 
 // Keep tap feedback on the viewport when navigation replaces the original control.
