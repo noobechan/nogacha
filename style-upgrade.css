@@ -581,14 +581,38 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLU
  .search-group .search-result-unit{--search-picture-size:54px}
 }
 
-/* v0.18.24: use the existing Han glyph font and weight consistently in Japanese mode. */
-html[lang="ja"]{
- --jp-unified-font:"M PLUS Rounded 1c","Noto Sans CJK JP","Hiragino Sans","PingFang TC","Malgun Gothic",sans-serif;
+
+/* v0.18.25: rounded Japanese face matched to the Korean typography; preserve Hangul glyphs. */
+@font-face{
+ font-family:SquareRoundHangul;src:local("NanumSquareRoundR"),url("https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/NanumSquareRoundR.woff2") format("woff2");
+ font-weight:400;font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7AF,U+D7B0-D7FF,U+FFA0-FFDC;
 }
-html[lang="ja"],html[lang="ja"] body,
-html[lang="ja"] body :not(svg,svg *,img){
- font-family:var(--jp-unified-font)!important;
- font-weight:500!important;
- font-synthesis:none!important;
- -webkit-text-stroke:0!important;
+@font-face{
+ font-family:SquareRoundHangul;src:local("NanumSquareRoundB"),url("https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/NanumSquareRoundB.woff2") format("woff2");
+ font-weight:700;font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7AF,U+D7B0-D7FF,U+FFA0-FFDC;
+}
+html[lang="ja"]{
+ --jp-unified-font:SquareRoundHangul,"Zen Maru Gothic","M PLUS Rounded 1c","Noto Sans CJK JP","Hiragino Sans",sans-serif;
+ font-family:var(--jp-unified-font);font-weight:500;font-synthesis:none;
+}
+html[lang="ja"] body{font-family:inherit;-webkit-text-stroke:0}
+html[lang="ja"] .han-glyph{font-family:inherit;font-weight:inherit;font-synthesis:none;-webkit-text-stroke:0}
+html[lang="ja"] .stage-ranking-table .stage-map-title,
+html[lang="ja"] .unit-ranking-table .unit-visual-name,
+html[lang="ja"] .player-ranking-table tbody td:nth-child(2),
+html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a,
+html[lang="ja"] .player-detail-table .stage-map-title{font-family:var(--jp-unified-font);font-weight:700;-webkit-text-stroke:0}
+html[lang="ja"] .controls .language button{font-family:var(--jp-unified-font)}
+/* Numeric range labels use the identical Korean family and metrics in both locales. */
+.record-crown.crown-range>span,
+html[lang="ja"] .record-crown.crown-range>span{font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;font-size:.73em;font-weight:700;line-height:1;-webkit-text-stroke:.12px currentColor;transform:translateY(.75px);font-synthesis:none}
+.record-crown.crown-range{gap:2.35px}
+.search-group .search-result-player{--search-picture-size:34px}
+.player-detail-table .player-record-stage{vertical-align:middle}
+.player-detail-table .player-record-lines{display:grid;gap:2px;align-content:center}
+.player-detail-table .player-record-line{display:flex;align-items:center;justify-content:center;min-height:24px;line-height:1.3;white-space:nowrap}
+.player-detail-table .player-record-line .post-link{padding-block:0}
+@media(max-width:800px){
+ .search-group .search-result-player{--search-picture-size:30px}
+ .player-detail-table .player-record-line{min-height:22px}
 }
