@@ -211,7 +211,7 @@ function playerSearchPlatforms(p){
   for(const r of p?.posts||[]){
     const h=(/^https?:\/\/([^/:?#]+)(?:[/:?#]|$)/i.exec(String(r.url))?.[1]||'').toLowerCase().replace(/^www\./,'');
     if(['youtube.com','m.youtube.com','youtu.be'].includes(h))known.add('YouTube');
-    else if(['x.com','twitter.com','mobile.twitter.com'].includes(h))known.add('X (Twitter)');
+    else if(['x.com','twitter.com','mobile.twitter.com'].includes(h))known.add('X (Twitter)');
     else if(['bilibili.com','m.bilibili.com','b23.tv'].includes(h))known.add('Bilibili');
     else if(['imgur.com','i.imgur.com'].includes(h))known.add('Imgur');
     else if(['tiktok.com','vm.tiktok.com','vt.tiktok.com'].includes(h))known.add('TikTok');
@@ -221,9 +221,9 @@ function playerSearchPlatforms(p){
   }
   const provider=avatarManifest[p?.key]?.provider;
   if(provider==='youtube')known.add('YouTube');
-  if(provider==='x'||provider==='twitter')known.add('X (Twitter)');
+  if(provider==='x'||provider==='twitter')known.add('X (Twitter)');
   if(provider==='bilibili')known.add('Bilibili');
-  return ['YouTube','X (Twitter)','Bilibili','Imgur','TikTok','Niconico','Instagram','Facebook'].filter(x=>known.has(x)).join(' / ')||tr('플랫폼 미확인','プラットフォーム不明');
+  return ['YouTube','X (Twitter)','Bilibili','Imgur','TikTok','Niconico','Instagram','Facebook'].filter(x=>known.has(x)).join(' / ')||tr('플랫폼 미확인','プラットフォーム不明');
 }
 function searchResultMeta(kind,item){
   if(kind==='stage')return item.meta;
@@ -500,24 +500,22 @@ function playerPage(){
   return heading(title('players'))+queryBox('player')+tabs+'<div class="player-ranking-table">'+table(['#',playerText(),tr('기록 수','記録数')],playerRows())+'<p class="avatar-attribution"><a href="https://unavatar.io" target="_blank" rel="noopener">Avatars provided by Unavatar</a></p></div>';
 }
 function playerRecordRows(posts){
-  // Merge crown records only when both stage and slot count match.
-  // Different slot counts remain independent rows/groups with their original crown decorations.
+  // Exactly one display row per stage and slot count, regardless of lineup or post.
+  // Keep all distinct date/link pairs in matching order inside that row.
   const groups=new Map();
   for(const r of posts){
     const key=JSON.stringify([stageKey(r),String(r.slots)]);
     if(!groups.has(key))groups.set(key,{r,crowns:new Set(),entries:new Map()});
-    const g=groups.get(key),crown=crownCount(r),entryKey=JSON.stringify([r.slots,r.date,r.url]);
+    const g=groups.get(key),crown=crownCount(r),entryKey=JSON.stringify([r.date,r.url]);
     g.crowns.add(crown);
     if(!g.entries.has(entryKey))g.entries.set(entryKey,{r,crowns:new Set()});
     g.entries.get(entryKey).crowns.add(crown);
   }
-  return [...groups.values()].flatMap(g=>{
-    const entries=[...g.entries.values()],multiple=entries.length>1&&g.crowns.size>1&&hasCrowns(g.r);
-    return entries.map(({r,crowns},n)=>{
-      const stage=n===0?'<td class="player-record-stage" rowspan="'+entries.length+'">'+stageMapLink(g.r,null,g.crowns)+'</td>':'';
-      const detail=multiple?'<small class="player-record-crown">'+crownRangeBadge(crowns)+'</small>':'';
-      return '<tr class="'+(n===0?'player-stage-start':'player-stage-continuation')+'">'+stage+'<td>'+esc(r.slots)+detail+'</td><td>'+esc(valueLabel(r.date))+'</td><td>'+postLink(r.url)+'</td></tr>';
-    });
+  return [...groups.values()].map(g=>{
+    const entries=[...g.entries.values()];
+    const dateList=entries.map(({r})=>'<span class="player-record-line">'+esc(valueLabel(r.date))+'</span>').join('');
+    const linkList=entries.map(({r,crowns})=>'<span class="player-record-line"'+(hasCrowns(g.r)?' title="'+esc(tr('왕관 ','冠 ')+crownRange(crowns))+'"':'')+'>'+postLink(r.url)+'</span>').join('');
+    return '<tr class="player-stage-start"><td class="player-record-stage">'+stageMapLink(g.r,null,g.crowns)+'</td><td>'+esc(g.r.slots)+'</td><td><div class="player-record-lines">'+dateList+'</div></td><td><div class="player-record-lines">'+linkList+'</div></td></tr>';
   });
 }
 function playerDetail(key){
