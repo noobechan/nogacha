@@ -209,30 +209,22 @@ body{overflow-x:clip}
 }
 @media(max-width:300px){.grid{grid-template-columns:minmax(0,1fr)}}
 
-/* v0.15: compact unit chips and mobile-only stage record cards. */
+/* Shared stage record cards and compact unit chips. */
 .stage-unit-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%}
 .stage-unit-chips .unit-chip{display:inline-block;min-width:0;max-width:100%;padding:4px 9px;border:1px solid var(--line);border-top-color:var(--panel-rim);border-radius:7px;background:linear-gradient(155deg,var(--raised),var(--panel));box-shadow:inset 0 1px var(--edge),0 1px 3px var(--shade);color:var(--ink);font-size:.92em;line-height:1.45;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;text-decoration:none}
 .stage-unit-chips a.unit-chip:focus-visible{outline-offset:2px}
 .stage-empty-units{color:var(--muted)}
 @media(hover:hover){.stage-unit-chips a.unit-chip:hover{border-color:var(--accent);background:var(--wash)}}
-.stage-record-table .tablebox table{min-width:0;table-layout:auto}
-.stage-record-table .tablebox th:nth-child(2){width:50%}
-.stage-record-table .tablebox td:nth-child(2){min-width:0;white-space:normal}
-.stage-record-table .tablebox td:nth-child(3),.stage-record-table .tablebox td:nth-child(3) a{white-space:normal;overflow-wrap:anywhere;word-break:normal}
-.stage-record-cards{display:none}
-@media(max-width:800px){
- .stage-record-table{display:none}
- .stage-record-cards{display:grid;gap:10px;margin:12px 0 20px;min-width:0}
- .stage-record-card{min-width:0;padding:12px 13px;border:1px solid var(--line);border-top-color:var(--panel-rim);border-radius:13px;background:linear-gradient(150deg,var(--raised),var(--panel) 62%);box-shadow:inset 0 1px var(--panel-glint),inset 0 -1px 1px var(--shade),0 3px 6px var(--shade),0 10px 24px -15px var(--shade)}
- .stage-record-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
- .stage-slot{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--wash);color:var(--accent);font-weight:700;white-space:nowrap;box-shadow:inset 0 1px var(--edge)}
- .stage-record-player{min-width:0;font-weight:700;overflow-wrap:anywhere}
- .stage-record-player a{max-width:100%;white-space:normal;overflow-wrap:anywhere}
- .stage-record-date{color:var(--muted);font-size:12px;white-space:nowrap}
- .stage-record-post{justify-self:end;white-space:nowrap}
- .stage-record-post .post-link{padding:3px;min-width:22px;text-align:center}
- .stage-record-card .unit-chip{font-size:13px;padding:4px 8px}
-}
+.stage-record-cards{display:grid;gap:10px;margin:12px 0 20px;min-width:0}
+.stage-record-card{min-width:0;padding:12px 13px;border:1px solid var(--line);border-top-color:var(--panel-rim);border-radius:13px;background:linear-gradient(150deg,var(--raised),var(--panel) 62%);box-shadow:inset 0 1px var(--panel-glint),inset 0 -1px 1px var(--shade),0 3px 6px var(--shade),0 10px 24px -15px var(--shade)}
+.stage-record-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.stage-slot{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--wash);color:var(--accent);font-weight:700;white-space:nowrap;box-shadow:inset 0 1px var(--edge)}
+.stage-record-player{min-width:0;font-weight:700;overflow-wrap:anywhere}
+.stage-record-player a{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.stage-record-date{color:var(--muted);font-size:12px;white-space:nowrap}
+.stage-record-post{justify-self:end;white-space:nowrap}
+.stage-record-post .post-link{padding:3px;min-width:22px;text-align:center}
+.stage-record-card .unit-chip{font-size:13px;padding:4px 8px}
 @media(max-width:340px){
  .stage-record-card{padding:10px}
  .stage-record-head{gap:5px}
@@ -298,7 +290,6 @@ body{overflow-x:clip}
 .stage-unit-chips .unit-visual-label{justify-content:flex-start;padding:0 3px 9px;gap:1px;margin-top:-2px}
 .stage-record-card .stage-unit-chips{margin-top:9px}
 .stage-evolution-note{margin:0 5px 20px;color:var(--muted);font-size:12px;line-height:1.5;-webkit-text-stroke:0}
-.stage-record-table .tablebox{margin-bottom:10px}
 .unit-detail-hero{padding-top:19px}
 .unit-detail-copy{padding-top:3px}
 html[lang="ja"] .stage-ranking-table .stage-map-title,
@@ -319,7 +310,6 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-weight:500;-w
 .stage-unit-chips .unit-visual-label{font-size:clamp(8.5px,15cqi,12px);overflow-wrap:anywhere;word-break:keep-all;min-width:0}
 .stage-unit-chips .unit-rarity{font-size:.83em;overflow-wrap:anywhere;white-space:normal}
 .stage-unit-chips .unit-visual-name{overflow-wrap:anywhere;white-space:normal}
-.stage-record-table .tablebox td:nth-child(2){width:50%;min-width:0}
 .detail-back-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}
 .detail-back-nav .back{align-items:center;min-width:0;overflow-wrap:anywhere;line-height:1.35}
 .detail-back-nav .previous-page{flex:none;white-space:nowrap}
@@ -434,7 +424,6 @@ img[src="assets/categories/other.png"]{filter:grayscale(1)}
 .han-glyph{font-family:"M PLUS Rounded 1c","Noto Sans CJK JP","Hiragino Sans","PingFang TC","Malgun Gothic",sans-serif;font-weight:500;font-synthesis:none;-webkit-text-stroke:0;letter-spacing:inherit}
 .stage-ranking-table{--stage-list-gap:11px}
 .stage-heading{margin:17px 0 19px}
-.stage-heading+.stage-record-table .tablebox{margin-top:19px}
 .home-categories .card .category-icon:is([src$="/legend.png"],[src$="/true-legend.png"],[src$="/zero-legend.png"],[src$="/collab.png"],[src$="/other.png"]){transform:scale(.83)}
 .player-ranking-table .tablebox .player-ranking-link{gap:12px}
 .player-detail-hero{gap:17px}
@@ -456,7 +445,6 @@ html[lang="ja"] .han-glyph{font-weight:500}
 html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLUS Rounded 1c",SquareRound,sans-serif;font-weight:500;-webkit-text-stroke:0}
 .stage-ranking-table{--stage-list-gap:10px}
 .stage-heading{margin:20px 0 23px}
-.stage-heading+.stage-record-table .tablebox{margin-top:23px}
 .home-categories .card .category-icon:is([src$="/legend.png"],[src$="/true-legend.png"],[src$="/zero-legend.png"],[src$="/collab.png"],[src$="/other.png"]){transform:scale(.81)}
 .player-ranking-table .tablebox .player-ranking-link{gap:14px}
 .crown-range{gap:3px;font-variant-numeric:tabular-nums;font-weight:500;vertical-align:baseline}
@@ -470,7 +458,6 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLU
 @media(max-width:800px){
  .stage-ranking-table{--stage-list-gap:8px}
  .stage-heading{margin:18px 0 21px}
- .stage-heading+.stage-record-table+.stage-record-cards{margin-top:21px}
  .player-ranking-table .tablebox .player-ranking-link{gap:12px}
 }
 
@@ -489,12 +476,12 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLU
 .stage-detail-hero .star-selector{display:inline-flex;flex:none;margin:1px 0 0;padding:2px 5px;gap:1px;max-width:100%}
 .stage-detail-hero .star-choice{width:26px;height:29px}
 .stage-detail-hero:not(:has(.star-selector)) h1{margin-bottom:0}
-.stage-detail-hero+.stage-record-table .tablebox{margin-top:23px}
+.stage-detail-hero+.stage-record-cards{margin-top:23px;margin-bottom:10px}
 @media(max-width:800px){
  .stage-detail-hero{margin:18px 0 21px;gap:14px}
  .stage-detail-icon{width:72px}
  .stage-detail-hero .star-choice{width:25px;height:28px}
- .stage-detail-hero+.stage-record-table+.stage-record-cards{margin-top:21px}
+ .stage-detail-hero+.stage-record-cards{margin-top:21px}
 }
 
 /* v0.18.20: inline stage header, small bold crown ranges, bounded map cells and search pictures. */
@@ -894,4 +881,12 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
   background-image:linear-gradient(160deg,var(--selected-top),var(--selected-bottom));
   box-shadow:inset 0 0 0 1px var(--selected-border),var(--button-shadow);
  }
+}
+
+/* v0.19.3: identical stage record structure at all screen widths.
+   Limit the desktop title and its em-sized category icon, and keep five unit
+   columns without stretching unit portraits excessively on wide screens. */
+@media(min-width:801px){
+ .stage-detail-hero{font-size:clamp(20px,2.5vw,27px)}
+ .stage-record-card .stage-unit-chips{max-width:660px}
 }
