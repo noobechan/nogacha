@@ -1008,3 +1008,6 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
   clip-path:inset(-2px 0 -28px 0);
  }
 }
+
+/* v0.19.11: nudge only the player name, without moving the avatar or stats. */
+.player-detail-hero>.unit-detail-copy>h1{position:relative;top:.75px}
