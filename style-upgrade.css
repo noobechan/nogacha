@@ -714,7 +714,7 @@ html[lang="ja"] .player-ranking-table .ko-player-metrics .ko-font-run{
 
 /* v0.18.36: add a subtle gap between map and stage labels only in ranking and player records. */
 :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:2px}
-html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:3px}
+html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:4px}
 
 
 /* Nogacha Monochrome / Sculpted surfaces
@@ -1133,4 +1133,14 @@ html[lang="ko"] :is(.stage-ranking-table,.player-detail-table) .stage-map-title>
   font-size:23px;
   margin-block:18px 23px;
  }
+}
+
+/* v0.19.20: refine standalone headings without affecting boxed detail titles. */
+html[lang="ko"] .page-content>h1{
+ margin-block-start:20px;
+ -webkit-text-stroke:calc(.35px + var(--light-ink-boost, 0px)) currentColor;
+}
+@media(max-width:800px){
+ .page-content>h1{margin-inline-start:4px}
+ html[lang="ko"] .page-content>h1{margin-block-start:19px}
 }
