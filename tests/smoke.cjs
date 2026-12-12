@@ -27,9 +27,9 @@ run("rebuild([1,2,3,4].map(crown=>({...records[0],crown,slots:crown})))");
 assert(run('stages.size===1 && [...stages.values()][0].crowns.size===4'));
 
 // v0.11: render page functions without browser event wiring.
-const ui={window:{},localStorage:{getItem:()=>null},console};vm.createContext(ui);
+const ui={window:{addEventListener(){}},document:{addEventListener(){}},navigator:{},localStorage:{getItem:()=>null},console};vm.createContext(ui);
 const app=read('app.js').split('const systemTheme=')[0];
-vm.runInContext(read('manual-review.js')+'\n'+read('site-upgrade.js')+'\n'+app,ui);
+vm.runInContext(read('manual-review.js')+'\n'+read('site-upgrade.js')+'\n'+read('lab.js')+'\n'+app,ui);
 const uirun=s=>vm.runInContext(s,ui);
 uirun("jdb="+read('jdb-translations.json')+".translations;rebuild("+read('data.json')+".records);lang='jp'");
 assert(uirun("unitLabel('ラッパー')==='ネコラッパー'"));
@@ -61,7 +61,7 @@ assert(uirun("updated='2026-12-05T16:02:03Z';syncLabel()==='最終更新: 2026-1
 assert(uirun("lang='kr';syncLabel()==='마지막 새로고침: 2026-12-06 01:02:03' && navLabel('decks',title('decks'))==='스테이지 랭킹'"));
 assert(uirun("updated='';syncLabel()===''"));
 assert(read('style-upgrade.css').includes('.controls .language button{font-family:"M PLUS Rounded 1c"'));
-assert(read('style-upgrade.css').includes('html[lang="ko"] body{-webkit-text-stroke:.25px currentColor}'));
+assert(read('style-upgrade.css').includes('html[lang="ko"] body{-webkit-text-stroke:calc(.25px + var(--light-ink-boost, 0px)) currentColor}'));
 console.log('PASS: v0.12.1 compact navigation and localized refresh date');
 
 // User-confirmed Korean spacing; source IDs and Japanese names are unchanged.
@@ -97,8 +97,8 @@ assert(uirun("searchResults('stage','경계Lv.MAX').direct.some(x=>x.rank===2&&x
 assert(uirun("searchResults('player','a').direct.every((x,i,a)=>!i||x.rank!==a[i-1].rank||!x.korean||a[i-1].korean)"));
 
 assert(uirun("starSelector('x',[1],1)===''"));
-assert(uirun("starSelector('x',[1,2,3,4],1).match(/>★<\\//g).length===1 && starSelector('x',[1,2,3,4],1).match(/>☆<\\//g).length===3"));
-assert(uirun("starSelector('x',[1,2,3,4],3).match(/>★<\\//g).length===3"));
+assert(uirun("starSelector('x',[1,2,3,4],1).match(/class=\"star-choice filled\"/g).length===1 && starSelector('x',[1,2,3,4],1).match(/class=\"star-choice\"/g).length===3"));
+assert(uirun("starSelector('x',[1,2,3,4],3).match(/class=\"star-choice filled\"/g).length===3"));
 assert(uirun("starSelector('x',[1,3],1).includes('aria-disabled=\"true\"')"));
 assert(read('index.html').includes('data-view="players"'));
 assert(read('style-upgrade.css').includes('.wrap{zoom:.85}'));
@@ -134,7 +134,7 @@ console.log('PASS: canonical unit aggregation, legacy links, unique record count
 
 assert(uirun("lang='kr';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('진화 형태는 고려하지 않습니다.')&&!stagePage(k,g.best?.crown).includes('사용 유닛'))"));
 assert(uirun("lang='jp';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('進化形態は考慮しません。')&&!stagePage(k,g.best?.crown).includes('使用キャラ'))"));
-assert(uirun("['塔','降臨','強襲','超獣','開眼','コラボ'].every(c=>catLabel(c)===c+'ステージ')"));
+assert(uirun("['塔','降臨','強襲','超獣','コラボ'].every(c=>catLabel(c)===c+'ステージ')&&catLabel('開眼')==='開眼と狂乱'"));
 assert(uirun("rankPage().includes('stage-ranking-table')&&unitPage().includes('unit-ranking-table')&&playerPage().includes('player-ranking-table')"));
 assert(read('style-upgrade.css').includes('padding:0 3px 9px')&&read('style-upgrade.css').includes('padding-block:10.5px'));
 console.log('PASS: compact stage labels, localized evolution note, category suffixes and scoped ranking typography');
@@ -159,16 +159,16 @@ console.log('PASS: per-rank unknown dates, shared KR/JP player switch, matching 
 
 assert(uirun("lang='kr';playerPage().includes('>한국</button>')&&!playerPage().includes('한국 플레이어')"));
 assert(uirun("lang='jp';playerPage().includes('>韓国</button>')&&!playerPage().includes('韓国プレイヤー')"));
-assert(read('style-upgrade.css').includes('padding-block:12.5px')&&read('style-upgrade.css').includes('-webkit-text-stroke:.35px currentColor'));
+assert(read('style-upgrade.css').includes('padding-block:12.5px')&&read('style-upgrade.css').includes('-webkit-text-stroke:calc(.35px + var(--light-ink-boost, 0px)) currentColor'));
 console.log('PASS: shortened player scope labels and subtle row typography');
 
-assert(uirun("lang='jp';JSON.stringify(nameChunks('覚醒のネコムート'))===JSON.stringify(['覚醒の','ネコムート'])"));
-assert(uirun("wrapName('覚醒のネコムート').includes('覚醒の</span><wbr><span class=\"name-chunk\">ネコムート')"));
-assert(uirun("lang='kr';JSON.stringify(nameChunks('각성의 고양이 무트'))===JSON.stringify(['각성의',' ','고양이',' ','무트'])"));
-assert(uirun("nameChunks('각성의 고양이 무트').join('')==='각성의 고양이 무트'"));
+assert(uirun("lang='jp';JSON.stringify(smartNameParts('覚醒のネコムート','jp'))===JSON.stringify(['覚醒の','ネコムート'])"));
+assert(uirun("wrapName('覚醒のネコムート').includes('<wbr><span class=\"smart-name-part\">ネコムート')"));
+assert(uirun("lang='kr';JSON.stringify(smartNameParts('각성의 고양이 무트','kr'))===JSON.stringify(['각성의',' ','고양이',' ','무트'])"));
+assert(uirun("smartNameParts('각성의 고양이 무트','kr').join('')==='각성의 고양이 무트'"));
 assert(uirun("!home().includes('스테이지 분류')&&home().includes('home-categories')"));
 assert(uirun("lang='jp';!home().includes('ステージ分類')&&home().includes('home-categories')"));
-assert(uirun("unitPage().includes('name-chunk')&&rankPage().includes('name-chunk')"));
+assert(uirun("unitPage().includes('smart-name-part')&&rankPage().includes('smart-name-part')"));
 assert(read('style-upgrade.css').includes('.player-ranking-table .tablebox{margin-top:17px}')&&read('style-upgrade.css').includes('grid-template-columns:repeat(5,minmax(0,1fr))'));
 console.log('PASS: semantic JP/KR wrapping, home heading removal and player filter spacing');
 
@@ -199,3 +199,13 @@ assert(read('app.js').includes("nearViewport")&&read('app.js').includes("Promise
 assert(uirun("lang='kr';playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))&&playerRankingView('all').length>=playerRankingView('kr').length"));
 assert(uirun("lang='jp';playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))"));
 console.log('PASS: restored exit and FLIP row movement for player filter; viewport-bounded animations');
+
+// Production migration: exercise the real filter module and retain equal detail-panel spacing.
+assert(uirun("lang='kr';labControls({view:'unit',key:'sample',star:''}).includes('필터 및 정렬')"));
+assert(uirun("labControls({view:'player',key:'sample',star:''}).includes('정렬')"));
+assert(uirun("labState({view:'decks',key:'',star:''}).category=['塔'];labStageRanking().every(({g})=>g.row.category==='塔')"));
+assert(uirun("labState({view:'decks',key:'',star:''}).category=[];labStageRanking().length===stageRanking().length"));
+assert(read('lab.css').includes('padding-block:17px')&&read('lab.css').includes('padding-block:16px'));
+assert(read('lab.js').includes('https://github.com/noobechan/nogacha/issues/new'));
+assert(!read('index.html').includes('github.io/uilab/'));
+console.log('PASS: migrated detail filters, category ranking, symmetric gaps and production links');
