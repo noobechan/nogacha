@@ -590,7 +590,7 @@ html[lang="ja"] .player-detail-table .stage-map-title{font-family:var(--jp-unifi
 html[lang="ja"] .controls .language button{font-family:var(--jp-unified-font)}
 /* Numeric range labels use the identical Korean family and metrics in both locales. */
 .record-crown.crown-range>span,
-html[lang="ja"] .record-crown.crown-range>span{font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;font-size:.73em;font-weight:700;line-height:1;-webkit-text-stroke:.12px currentColor;transform:translateY(.75px);font-synthesis:none}
+html[lang="ja"] .record-crown.crown-range>span{font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;font-size:.73em;font-weight:700;line-height:1;-webkit-text-stroke:.28px currentColor;transform:translateY(.75px);font-synthesis:none}
 .record-crown.crown-range{gap:2.35px}
 .search-group .search-result-player{--search-picture-size:34px}
 .player-detail-table .player-record-stage{vertical-align:middle}
@@ -829,14 +829,15 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline-color:var(--acc
 
 /* Crowns keep their gold tones and change instantly with the theme. */
 .record-crown .crown-icon,.star-selector .star-choice.filled .crown-icon{
- fill:var(--crown-accent);stroke:var(--crown-accent);
+ fill:currentColor;stroke:currentColor;
 }
-.star-selector .star-choice:not(.filled) .crown-icon{fill:none;stroke:var(--crown-accent)}
-.record-crown,.record-crown.crown-range,.record-crown.crown-range>span{
- color:var(--crown-accent);transition:none;
+.star-selector .star-choice:not(.filled) .crown-icon{fill:none;stroke:currentColor}
+.record-crown,.record-crown.crown-range{
+ color:var(--crown-accent);transition:color .22s ease;
 }
+.record-crown.crown-range>span{color:inherit;transition:none}
 .record-crown .crown-icon,.star-selector .star-choice .crown-icon{transition:none}
-.star-selector .star-choice{transition:transform .15s}
+.star-selector .star-choice{color:var(--crown-accent);transition:color .22s ease,transform .15s}
 /* Match the regular Korean note's weight, muted color and opacity in both locales. */
 html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
  font-weight:400;color:var(--muted);opacity:1;-webkit-text-stroke:0;
@@ -1000,8 +1001,7 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
  }
 }
 
-/* Crown range numerals share the same monochrome theme color as the icon. */
-:root[data-theme="light"] .record-crown.crown-range>span{color:var(--crown-accent)}
+/* Crown range numerals inherit the animated monochrome color from the icon's wrapper. */
 
 /* v0.19.11: nudge only the player name, without moving the avatar or stats. */
 .player-detail-hero>.unit-detail-copy>h1{position:relative;top:.75px}
@@ -1097,4 +1097,11 @@ html[lang="ja"] .player-detail-hero>.unit-detail-copy>h1{top:0}
 }
 html[lang="ko"][data-theme="light"] .unit-detail-hero .unit-detail-copy{
  -webkit-text-stroke:calc(.25px + var(--light-ink-boost)) currentColor;
+}
+
+/* v0.19.17: refine crown alignment only in stage rankings and player records.
+   The SVG and the range numeral inherit one animated color, matching the
+   existing .22s ease text color transition rather than animating twice. */
+:is(.stage-ranking-table,.player-detail-table) .stage-map-title>.record-crown{
+ top:-1px;margin-inline-start:2.5px;
 }
