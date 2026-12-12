@@ -325,15 +325,11 @@ function stagePage(key,requested){
     const chips=recordUnitKeys(record.units).map(u=>isUnit(u)?unitLink(u,'unit-chip'):'<span class="unit-chip unit-visual-link">'+unitIcon(u)+'<span class="unit-visual-label">'+hanText(unitLabel(u))+'</span></span>').join('');
     const lineup='<div class="stage-unit-chips">'+(chips||'<span class="stage-empty-units">—</span>')+'</div>';
     const slotLabel=/^\d+$/.test(String(record.slots))?slots+tr('덱','枠'):slots;
-    return {
-      row:row(slots,lineup,name,date,url),
-      card:'<article class="stage-record-card"><div class="stage-record-head"><span class="stage-slot" aria-label="'+esc(countText()+': '+record.slots)+'">'+slotLabel+'</span><span class="stage-record-player" aria-label="'+esc(playerText()+': '+valueLabel(record.player))+'">'+name+'</span><span class="stage-record-date" aria-label="'+esc(dateText()+': '+valueLabel(record.date))+'">'+date+'</span><span class="stage-record-post">'+url+'</span></div>'+lineup+'</article>'
-    };
+    return '<article class="stage-record-card"><div class="stage-record-head"><span class="stage-slot" aria-label="'+esc(countText()+': '+record.slots)+'">'+slotLabel+'</span><span class="stage-record-player" aria-label="'+esc(playerText()+': '+valueLabel(record.player))+'">'+name+'</span><span class="stage-record-date" aria-label="'+esc(dateText()+': '+valueLabel(record.date))+'">'+date+'</span><span class="stage-record-post">'+url+'</span></div>'+lineup+'</article>';
   });
-  const desktop='<div class="stage-record-table">'+table([countText(),unitText(),playerText(),dateText(),tr('링크','リンク')],entries.map(e=>e.row))+'</div>';
-  const mobile='<div class="stage-record-cards">'+(entries.length?entries.map(e=>e.card).join(''):'<div class="stage-record-card">'+esc(none())+'</div>')+'</div>';
+  const cards='<div class="stage-record-cards">'+(entries.length?entries.join(''):'<div class="stage-record-card">'+esc(none())+'</div>')+'</div>';
   return back('map',mapKey(r),mapLabel(r))+`<div class="unit-detail-hero stage-detail-hero"><span class="stage-detail-icon" aria-hidden="true">${stageIcon(r)}</span><div class="unit-detail-copy stage-detail-title">${heading(stageLabel(r),true)}</div>${starTabs}</div>`+
-    desktop+mobile+'<p class="stage-evolution-note">'+esc(tr('진화 형태는 고려하지 않습니다.','進化形態は考慮しません。'))+'</p>';
+    cards+'<p class="stage-evolution-note">'+esc(tr('진화 형태는 고려하지 않습니다.','進化形態は考慮しません。'))+'</p>';
 }
 const STAGE_RANK_BATCH=40;
 function stageRankRows(ranked,start=0,count=STAGE_RANK_BATCH){
