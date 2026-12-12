@@ -90,8 +90,8 @@ main{min-width:0;padding:26px 0 20px}h1,h2{line-height:1.24;letter-spacing:-.045
 }
 
 /* v0.12: shared sliding segmented language/theme controls. */
-html[lang="ko"] body{-webkit-text-stroke:.25px currentColor}
-html[lang="ja"] body{-webkit-text-stroke:0}
+html[lang="ko"] body{-webkit-text-stroke:calc(.25px + var(--light-ink-boost, 0px)) currentColor}
+html[lang="ja"] body{-webkit-text-stroke:var(--light-ink-boost, 0px) currentColor}
 .controls{gap:7px;flex:none}
 .controls .seg-toggle{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,var(--segment-width));gap:1px;padding:2px;margin:0;border:1px solid var(--line);border-radius:24px;background:var(--soft);--segment-width:29px;--segment-height:29px;--segment-active:var(--raised)}
 .controls .language{--segment-width:36px;--segment-active:var(--wash)}
@@ -123,8 +123,8 @@ html[lang="ja"] body{-webkit-text-stroke:0}
 
 /* v0.13: preserve the compact mobile scale; add restrained depth and motion. */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-html[lang="ja"] body{-webkit-text-stroke:.15px currentColor}
-html[lang="ja"] h1,html[lang="ja"] h2,html[lang="ja"] .brand,html[lang="ja"] .controls button{-webkit-text-stroke:0}
+html[lang="ja"] body{-webkit-text-stroke:calc(.15px + var(--light-ink-boost, 0px)) currentColor}
+html[lang="ja"] h1,html[lang="ja"] h2,html[lang="ja"] .brand,html[lang="ja"] .controls button{-webkit-text-stroke:var(--light-ink-boost, 0px) currentColor}
 .site-nav{position:sticky;isolation:isolate}
 .site-nav .nav-indicator{position:absolute;left:0;top:0;z-index:0;border-radius:10px;background:linear-gradient(155deg,var(--wash),var(--raised));border:1px solid var(--edge);box-shadow:inset 0 1px 1px var(--edge),0 3px 8px var(--shade);opacity:0;pointer-events:none;transition:transform .29s cubic-bezier(.22,.75,.25,1),width .29s cubic-bezier(.22,.75,.25,1),height .29s cubic-bezier(.22,.75,.25,1),opacity .15s}
 .site-nav.nav-ready a[aria-current=page]{background:transparent;box-shadow:none}
@@ -138,7 +138,7 @@ html[lang="ja"] h1,html[lang="ja"] h2,html[lang="ja"] .brand,html[lang="ja"] .co
 .controls .seg-toggle::before{box-shadow:inset 0 1px 0 var(--edge),0 2px 4px var(--shade)}
 .search-group .search-result{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px;padding:8px 13px;max-width:100%}
 .search-group .search-name{display:inline;padding:0;min-width:0;overflow-wrap:anywhere}
-.search-group .search-meta{color:var(--muted);opacity:.75;font-size:.76em;font-weight:400;-webkit-text-stroke:0;overflow-wrap:anywhere}
+.search-group .search-meta{color:var(--muted);opacity:.75;font-size:.76em;font-weight:400;-webkit-text-stroke:var(--light-ink-boost, 0px) currentColor;overflow-wrap:anywhere}
 #app{overflow-x:clip}
 @media(max-width:800px){
  .site-nav{position:relative;top:auto;z-index:2}
@@ -235,7 +235,7 @@ body{overflow-x:clip}
 
 /* v0.16: paired map/stage labels in ranking and player detail. */
 .tablebox .stage-map-link{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
-.stage-map-name{font-size:.78em;line-height:1.3;color:var(--muted);font-weight:400;-webkit-text-stroke:0}
+.stage-map-name{font-size:.78em;line-height:1.3;color:var(--muted);font-weight:400;-webkit-text-stroke:var(--light-ink-boost, 0px) currentColor}
 .stage-map-title{font-weight:700;line-height:1.4}
 .tablebox td:has(>.stage-map-link){white-space:normal;min-width:min(170px,40vw)}
 .tablebox table:has(.stage-map-link){min-width:0;table-layout:auto}
@@ -278,7 +278,7 @@ body{overflow-x:clip}
 .stage-unit-chips .unit-icon-frame{width:100%;aspect-ratio:104/79}
 .stage-unit-chips .unit-visual-label{padding:5px 4px 6px;gap:2px}
 .unit-visual-label,.unit-search-label{display:flex;flex-direction:column;gap:2px}
-.unit-rarity{display:block;color:var(--muted);font-size:.78em;line-height:1.25;font-weight:400;white-space:normal;overflow-wrap:anywhere;-webkit-text-stroke:0}
+.unit-rarity{display:block;color:var(--muted);font-size:.78em;line-height:1.25;font-weight:400;white-space:normal;overflow-wrap:anywhere;-webkit-text-stroke:var(--light-ink-boost, 0px) currentColor}
 .unit-visual-name{display:block;font-weight:700}
 .unit-detail-copy>.unit-rarity{font-size:13px;margin-bottom:4px}
 .unit-ranking-table .unit-ranking-link{gap:7px}
@@ -289,13 +289,13 @@ body{overflow-x:clip}
 /* v0.18.1: tighten lineup typography; consistent Japanese ranking name weight. */
 .stage-unit-chips .unit-visual-label{justify-content:flex-start;padding:0 3px 9px;gap:1px;margin-top:-2px}
 .stage-record-card .stage-unit-chips{margin-top:9px}
-.stage-evolution-note{margin:0 5px 20px;color:var(--muted);font-size:12px;line-height:1.5;-webkit-text-stroke:0}
+.stage-evolution-note{margin:0 5px 20px;color:var(--muted);font-size:12px;line-height:1.5;-webkit-text-stroke:var(--light-ink-boost, 0px) currentColor}
 .unit-detail-hero{padding-top:19px}
 .unit-detail-copy{padding-top:3px}
 html[lang="ja"] .stage-ranking-table .stage-map-title,
 html[lang="ja"] .unit-ranking-table .unit-visual-name,
 html[lang="ja"] .player-ranking-table tbody td:nth-child(2),
-html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-weight:500;-webkit-text-stroke:.12px currentColor}
+html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-weight:500;-webkit-text-stroke:calc(.12px + var(--light-ink-boost, 0px)) currentColor}
 .player-ranking-table .tablebox tbody td{padding-block:12.5px}
 @media(max-width:800px){
  .stage-record-cards{margin-bottom:10px}
@@ -317,10 +317,10 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-weight:500;-w
 /* v0.18.3: same button geometry, shared player scope switch and consistent typography. */
 .stage-evolution-note{padding-inline-start:.65em}
 .detail-back-nav>a.back{font:inherit;font-size:13px;line-height:1.35;white-space:normal}
-.controls .language button{font-weight:500;-webkit-text-stroke:.04px currentColor}
+.controls .language button{font-weight:500;-webkit-text-stroke:calc(.04px + var(--light-ink-boost, 0px)) currentColor}
 html[lang="ja"] .player-ranking-table tbody td:nth-child(2),
-html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;font-weight:400;-webkit-text-stroke:.25px currentColor}
-html[lang="ja"] .player-detail-table .stage-map-title{font-weight:500;-webkit-text-stroke:.12px currentColor}
+html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;font-weight:400;-webkit-text-stroke:calc(.25px + var(--light-ink-boost, 0px)) currentColor}
+html[lang="ja"] .player-detail-table .stage-map-title{font-weight:500;-webkit-text-stroke:calc(.12px + var(--light-ink-boost, 0px)) currentColor}
 .stage-ranking-table .tablebox,.unit-ranking-table .tablebox{margin-top:18px}
 .player-tabs.seg-toggle{position:relative;isolation:isolate;display:inline-grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;padding:2px;margin:8px 0 0;border:1px solid var(--line);border-radius:24px;background:var(--soft);max-width:100%}
 .player-tabs.seg-toggle::before{content:"";position:absolute;z-index:0;top:2px;bottom:2px;left:2px;width:calc((100% - 5px)/2);border-radius:22px;background:var(--raised);box-shadow:inset 0 1px 0 var(--edge),0 2px 4px var(--shade);transform:translateX(0);transition:transform .28s cubic-bezier(.22,.75,.25,1),background-color .22s,box-shadow .22s;pointer-events:none}
@@ -333,7 +333,7 @@ html[lang="ja"] .player-detail-table .stage-map-title{font-weight:500;-webkit-te
 
 /* v0.18.4: subtle player row and name refinement in both locales. */
 html[lang="ko"] .player-ranking-table tbody td:nth-child(2) a,
-html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{-webkit-text-stroke:.35px currentColor}
+html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{-webkit-text-stroke:calc(.35px + var(--light-ink-boost, 0px)) currentColor}
 
 /* v0.18.5: semantic wrapping, preserving original text and five-column lineup. */
 .player-ranking-table .tablebox{margin-top:17px}
@@ -580,8 +580,8 @@ html[lang="ja"]{
  --jp-unified-font:SquareRoundHangul,"Zen Maru Gothic","M PLUS Rounded 1c","Noto Sans CJK JP","Hiragino Sans",sans-serif;
  font-family:var(--jp-unified-font);font-weight:500;font-synthesis:none;
 }
-html[lang="ja"] body{font-family:inherit;-webkit-text-stroke:0}
-html[lang="ja"] .han-glyph{font-family:inherit;font-weight:inherit;font-synthesis:none;-webkit-text-stroke:0}
+html[lang="ja"] body{font-family:inherit;-webkit-text-stroke:var(--light-ink-boost, 0px) currentColor}
+html[lang="ja"] .han-glyph{font-family:inherit;font-weight:inherit;font-synthesis:none;-webkit-text-stroke:var(--light-ink-boost, 0px) currentColor}
 html[lang="ja"] .stage-ranking-table .stage-map-title,
 html[lang="ja"] .unit-ranking-table .unit-visual-name,
 html[lang="ja"] .player-ranking-table tbody td:nth-child(2),
@@ -622,7 +622,7 @@ h1,h2{text-wrap:wrap}
 html[lang="ja"] .search-group :is(.search-name,.search-meta){line-break:strict;word-break:normal;overflow-wrap:break-word}
 .search-group .search-result>.search-meta{min-width:0;max-width:100%}
 html .controls .language button,
-html[lang="ja"] .controls .language button{font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;font-weight:500;-webkit-text-stroke:.04px currentColor}
+html[lang="ja"] .controls .language button{font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;font-weight:500;-webkit-text-stroke:calc(.04px + var(--light-ink-boost, 0px)) currentColor}
 
 /* v0.18.29: adaptive lexical wrapping, with normal inline Han inside each chunk. */
 .smart-name-part{
@@ -641,17 +641,17 @@ html[lang="ja"] .ko-font-run{
  display:inline;padding:0;margin:0;
  font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;
  font-size:inherit;font-size-adjust:none;font-weight:inherit;
- font-synthesis:none;-webkit-text-stroke:.32px currentColor;
+ font-synthesis:none;-webkit-text-stroke:calc(.32px + var(--light-ink-boost, 0px)) currentColor;
  letter-spacing:inherit;white-space:inherit;word-break:inherit;overflow-wrap:inherit;
 }
 /* Korean and Latin player nicknames retain the original KR face, size and regular weight. */
 html[lang="ja"] .player-ranking-table .player-ranking-name{font-size:inherit}
 html[lang="ja"] .player-ranking-table .player-ranking-name .ko-font-run{
  font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;
- font-size:inherit;font-weight:400;-webkit-text-stroke:.43px currentColor;
+ font-size:inherit;font-weight:400;-webkit-text-stroke:calc(.43px + var(--light-ink-boost, 0px)) currentColor;
 }
 /* Keep language controls in the original Korean typeface and preserve crown range metrics. */
-html[lang="ja"] .controls .language button{-webkit-text-stroke:.12px currentColor}
+html[lang="ja"] .controls .language button{-webkit-text-stroke:calc(.12px + var(--light-ink-boost, 0px)) currentColor}
 
 /* v0.18.32: use the Korean baseline metrics for both record-crown styles.
    Keep Japanese name glyphs in their own font; only the containing inline
@@ -677,13 +677,13 @@ html[lang="ja"] .stage-map-title:has(>.record-crown)>.smart-name-part{
 html[lang="ja"] .query input[data-input-script="ko"]:not(:placeholder-shown){
  font-family:SquareRoundHangul,"Zen Maru Gothic","M PLUS Rounded 1c",system-ui,sans-serif;
  font-weight:400;font-size:16px;line-height:1.55;
- -webkit-text-stroke:.32px currentColor;
+ -webkit-text-stroke:calc(.32px + var(--light-ink-boost, 0px)) currentColor;
 }
 html[lang="ja"] .ko-font-run{
  font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;
  font-size:inherit;line-height:inherit;vertical-align:baseline;
  position:static;top:auto;transform:none;
- -webkit-text-stroke:.32px currentColor;
+ -webkit-text-stroke:calc(.32px + var(--light-ink-boost, 0px)) currentColor;
 }
 html[lang="ja"] .player-ranking-table tbody td:nth-child(2):has(>.ko-player-metrics),
 html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a.ko-player-metrics{
@@ -695,7 +695,7 @@ html[lang="ja"] .player-ranking-table .ko-player-metrics .smart-name-part{
  font-family:inherit;font-size:inherit;line-height:1.35;vertical-align:baseline;
 }
 html[lang="ja"] .player-ranking-table .ko-player-metrics .ko-font-run{
- font-weight:400;-webkit-text-stroke:.43px currentColor;
+ font-weight:400;-webkit-text-stroke:calc(.43px + var(--light-ink-boost, 0px)) currentColor;
 }
 
 /* v0.18.34: match stage search title/subtitle spacing to unit and player search. */
@@ -1001,13 +1001,33 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
 
 /* v0.19.10: retain the original crown range numeral color independently of the icon. */
 :root[data-theme="light"] .record-crown.crown-range>span{color:#8e672c}
-/* Clip the lateral exterior shadow, leaving the panel border and vertical depth.
-   Keep the scrollable table interior and mobile surfaces unchanged. */
-@media(min-width:801px){
- :root :is(.hero,.card,.tablebox,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero,.stage-unit-chips .unit-chip){
-  clip-path:inset(-2px 0 -28px 0);
- }
-}
 
 /* v0.19.11: nudge only the player name, without moving the avatar or stats. */
 .player-detail-hero>.unit-detail-copy>h1{position:relative;top:.75px}
+
+/* v0.19.12: eliminate asymmetric edge compositing instead of clipping shadows.
+   A single opaque border and border-box background share the same rounded edge.
+   Do not paint outside desktop panels or add a second inset perimeter.
+   Keep the existing surface gradient, mobile appearance and table scrolling. */
+:root[data-theme="light"]{--light-ink-boost:.08px}
+@media(min-width:801px){
+ :root :is(.hero,.card,.tablebox,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero,.stage-unit-chips .unit-chip),
+ :root[data-theme="light"] :is(.hero,.card,.tablebox,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero,.stage-unit-chips .unit-chip){
+  background-clip:border-box;
+  border-color:var(--panel-side);
+  clip-path:none;
+  box-shadow:none;
+ }
+ :root :is(.hero,.card,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero,.stage-unit-chips .unit-chip),
+ :root[data-theme="light"] :is(.hero,.card,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero,.stage-unit-chips .unit-chip){
+  box-shadow:inset 0 1px 0 var(--panel-glint),inset 0 -1px 0 var(--inner);
+ }
+ :root[data-theme="light"] .directory .entry{box-shadow:inset 0 1px 0 var(--edge)}
+ @media(hover:hover){
+  :root .card:hover,:root[data-theme="light"] .card:hover{
+   border-color:var(--accent);
+   box-shadow:inset 0 1px 0 var(--panel-glint),inset 0 -1px 0 var(--inner);
+  }
+ }
+ :root .card:active,:root[data-theme="light"] .card:active{box-shadow:inset 0 1px 3px var(--inner)}
+}
