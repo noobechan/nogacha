@@ -55,7 +55,9 @@ function wrapName(value){
   smartNameCache.set(key,html);return html;
 }
 const anchor=(view,key,label,cls='link')=>`<a class="${cls}" href="${esc(href(view,key))}">${['map','stage'].includes(view)&&cls!=='back'?'<span class="semantic-name">'+wrapName(label)+'</span>':hanText(label)}</a>`;
-let lang=localStorage.getItem('lang')==='jp'?'jp':'kr';
+function browserLanguage(locale=globalThis.navigator?.language||globalThis.navigator?.languages?.[0]||''){return /^ja(?:[-_]|$)/i.test(String(locale))?'jp':'kr'}
+function resolveSiteTheme(override,dark){return override==='light'||override==='dark'?override:dark?'dark':'light'}
+let lang=browserLanguage(),manualTheme=null;
 let updated='',loaded=false,loadError=false,region='all';
 const tr=(kr,jp)=>lang==='kr'?kr:jp;
 function navItems(){return [
@@ -605,6 +607,7 @@ function updateLanguageToggle(language){
 }
 function render(){
   const route=locationRoute(),{view:v,key,star}=route;
+  if(labKey(route)!==labKey(renderedRoute))labResetPageState();
   const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:'',tools:''})[v]??v;
   const brand=tr('기캐플 공략 기록','無課金攻略記録');
   $('to-top').setAttribute('aria-label',tr('맨 위로','ページの先頭へ'));$('to-top').title=tr('맨 위로','ページの先頭へ');
@@ -629,9 +632,9 @@ function render(){
 }
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){
-  const choice=localStorage.getItem('siteTheme');
-  const theme=['light','dark'].includes(choice)?choice:systemTheme.matches?'dark':'light';
+  const theme=resolveSiteTheme(manualTheme,systemTheme.matches);
   document.documentElement.dataset.theme=theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#000000':'#ffffff');
   $('theme-toggle').dataset.active=theme==='dark'?'second':'first';
   for(const [id,label] of [['light',tr('라이트 모드','ライトモード')],['dark',tr('다크 모드','ダークモード')]]){
     $(id).setAttribute('aria-pressed',theme===id);$(id).setAttribute('aria-label',label);$(id).title=label;
@@ -649,9 +652,8 @@ function animatePage(reason='route'){
   clearPageMotion();
   if(reason==='language'){renderPreservingSearch();return;}
   const animate=!reducedMotion.matches&&typeof app.animate==='function'&&!!app.firstElementChild;
-  if(reason==='route'){labCapture(renderedRoute);labPrepare(locationRoute());}
   render();
-  if(reason==='route'){window.scrollTo({top:0,left:0,behavior:'instant'});labRestore(locationRoute());}
+  if(reason==='route')window.scrollTo({top:0,left:0,behavior:'instant'});
   if(!animate)return;
   const content=app.firstElementChild;
   // Animate only a bounded set of visible elements, even in long ranking tables.
@@ -749,7 +751,10 @@ $('app').addEventListener('keydown',e=>{
   links[e.key==='ArrowDown'?Math.min(index+1,links.length-1):index<0?links.length-1:index-1].focus();
 });
 window.addEventListener('resize',moveNavIndicator);
-window.addEventListener('pageshow',()=>{clearTimeout(navSettleTimer);$('nav').classList.remove('nav-moving');moveNavIndicator();});
+window.addEventListener('pageshow',event=>{
+  if(event.persisted){labResetPageState();transitionPage('route');}
+  clearTimeout(navSettleTimer);$('nav').classList.remove('nav-moving');moveNavIndicator();
+});
 if(document.fonts?.ready)document.fonts.ready.then(moveNavIndicator);
 
 // Keep tap feedback on the viewport when navigation replaces the original control.
@@ -774,14 +779,14 @@ for(const l of ['kr','jp']) $(l).onclick=()=>{
     languageFrame=0;pendingLanguage=null;
     if(lang===l)return;
     lang=l;
-    localStorage.setItem('lang',l);transitionPage('language');
+    transitionPage('language');
   };
   // Give the compositor a paint before generating a different locale's markup.
   if(reducedMotion.matches)commit();
   else languageFrame=requestAnimationFrame(()=>{languageFrame=requestAnimationFrame(commit)});
 };
 for(const id of ['light','dark']) $(id).onclick=()=>{
-  localStorage.setItem('siteTheme',id);applyTheme();
+  manualTheme=id;applyTheme();
 };
 $('app').addEventListener('input',e=>{if(e.target.dataset.query)search(e.target);});
 $('app').addEventListener('click',e=>{
@@ -805,6 +810,7 @@ $('app').addEventListener('click',e=>{
   }
   if(button?.dataset.region)transitionPlayerFilter(button.dataset.region);
 });
+if('scrollRestoration' in history)history.scrollRestoration='manual';
 let routeDepth=Number.isInteger(history.state?.nogachaDepth)?history.state.nogachaDepth:0;
 history.replaceState({...history.state,nogachaDepth:routeDepth},'',location.href);
 window.addEventListener('hashchange',()=>{
@@ -820,6 +826,7 @@ window.receiveSheetData=data=>{
   rebuild(data.records);clearRenderCache();updated=data.updated||'';loaded=true;render();
 };
 function renderPreservingSearch(){
+  if(labKey(locationRoute())!==labKey(renderedRoute)){render();window.scrollTo({top:0,left:0,behavior:'instant'});return;}
   const app=$('app');
   const queries=Array.from(app.querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value,focused:input===document.activeElement,start:input.selectionStart,end:input.selectionEnd}));
   const priorCount=Number(app.querySelector('.stage-ranking-table')?.dataset.stageRankCount)||0,priorScroll=window.scrollY;

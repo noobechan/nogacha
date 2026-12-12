@@ -1,5 +1,5 @@
 'use strict';
-const labViews=new Map(),labFilters=new Map();
+const labFilters=new Map();
 const labKey=r=>JSON.stringify([r.view,r.key,r.star]);
 const labRead=(k,d)=>{try{return JSON.parse(localStorage.getItem('uilab:'+k))??d}catch(_){return d}};
 const labWrite=(k,v)=>{try{localStorage.setItem('uilab:'+k,JSON.stringify(v))}catch(_){}};
@@ -53,9 +53,8 @@ const labBtn=(a,l)=>'<button type="button" data-lab-action="'+a+'">'+(['share','
 const labNav=(k,l)=>'<a class="lab-action" href="'+esc(href('tools',k))+'">'+esc(l)+'</a>';
 const labPanel=(t,b,o=false)=>'<details class="lab-panel"'+(o?' open':'')+'><summary>'+esc(t)+'</summary><div class="lab-body">'+b+'</div></details>';
 function labState(r=locationRoute()){const k=labKey(r);if(!labFilters.has(k))labFilters.set(k,{});return labFilters.get(k)}
-function labCapture(r){if(!loaded)return;const a=$('app');labViews.set(labKey(r),{scroll:scrollY,region,queries:[...a.querySelectorAll('input[data-query]')].map(x=>[x.dataset.query,x.value]),count:Number(a.querySelector('.stage-ranking-table')?.dataset.stageRankCount)||0});if(labViews.size>60)labViews.delete(labViews.keys().next().value)}
-function labPrepare(r){const s=labViews.get(labKey(r));if(s&&r.view==='players')region=s.region}
-function labRestore(r){const s=labViews.get(labKey(r));if(!s)return;for(const [k,v] of s.queries){const i=$('app').querySelector('input[data-query="'+k+'"]');if(i){i.value=v;if(v)search(i)}}const t=$('app').querySelector('.stage-ranking-table');if(t&&s.count>Number(t.dataset.stageRankCount))appendStageRankRows(t,s.count-Number(t.dataset.stageRankCount));window.scrollTo({top:s.scroll,left:0,behavior:'instant'})}
+// Route-local interaction state never survives leaving a page.
+function labResetPageState(){labInlineClose();labDrag=null;labFilters.clear();labChoices.clear();region='all';clearRenderCache()}
 function labTrack(r){if(!['stage','unit','player','category','map'].includes(r.view))return;const label=$('app').querySelector('h1')?.textContent;if(!label)return;const link=href(r.view,r.key,r.star);labWrite('recent',[{link,label,view:r.view,key:r.key,star:r.star},...labRead('recent',[]).filter(x=>x.link!==link)].slice(0,20))}
 function labHistoryItem(x){let v=x.view,k=x.key,star=x.star;try{if(!v){[v,k,star]=x.link.slice(2).split('/').map(decodeURIComponent)}}catch(_){}let label=x.label,meta=[],pic='';
  if(v==='stage'){const g=stages.get(k);if(g){const r=g.row;label=stageLabel(r);meta=[catLabel(r.category),mapLabel(r)];if(g.crowns.size>1||Number(star)>1)meta.push(crownLabel(Number(star)||[...g.crowns.keys()].sort((a,b)=>a-b)[0]));pic=stageIcon(r)}}
@@ -103,7 +102,7 @@ function labFitStageTitle(c){
  if(document.fonts?.ready)document.fonts.ready.then(()=>fit(true));
 }
 function labEnhance(c,r){labInlineClose();const v=r.view,f=labState(r);labFitStageTitle(c);
- if(v==='')c.insertAdjacentHTML('beforeend','<section class="lab-home-tools"><div class="lab-home-grid">'+[['combo','search',tr('공략 조건 검색','攻略条件検索'),tr('덱 수·왕관 등으로 검색','枠数・冠などで検索')],['recent','clock',tr('최근 공략','最近の攻略'),tr('새로 등록된 기록 확인','新着記録を確認')],['history','history',tr('최근 열람','閲覧履歴'),tr('이전에 본 페이지로 이동','前に見たページへ')]].map(([key,icon,t,sub])=>'<a class="card lab-home-card" href="'+esc(href('tools',key))+'">'+labIcon(icon).replace('<svg ','<svg class="category-icon lab-home-icon" ')+'<span class="lab-tool-copy"><strong>'+esc(t)+'</strong><small>'+esc(sub)+'</small></span></a>').join('')+'</div></section>');
+ if(v==='')c.insertAdjacentHTML('beforeend','<section class="lab-home-tools"><div class="lab-home-grid">'+[['combo','search',tr('조건 검색','攻略条件検索'),tr('덱 수·왕관 등으로 검색','枠数・冠などで検索')],['recent','clock',tr('최근 공략','最近の攻略'),tr('새로 등록된 기록 확인','新着記録を確認')],['history','history',tr('최근 열람','閲覧履歴'),tr('이전에 본 페이지로 이동','前に見たページへ')]].map(([key,icon,t,sub])=>'<a class="card lab-home-card" href="'+esc(href('tools',key))+'">'+labIcon(icon).replace('<svg ','<svg class="category-icon lab-home-icon" ')+'<span class="lab-tool-copy"><strong>'+esc(t)+'</strong><small>'+esc(sub)+'</small></span></a>').join('')+'</div></section>');
  if(['unit','player'].includes(v)&&c.querySelector('.unit-detail-hero')){c.querySelector('.unit-detail-hero').insertAdjacentHTML('afterend','<div class="lab-detail-tools">'+labControls(r)+'</div>');labDetail(r)}
  if(['players','units','decks'].includes(v)){const target=c.querySelector(v==='players'?'.player-ranking-table':v==='units'?'.unit-ranking-table':'.stage-ranking-table');target?.insertAdjacentHTML('beforebegin','<div class="lab-rank-filter'+(v==='players'?' lab-player-rank-filter':'')+'">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+'</div>');if(v==='players'){const tabs=c.querySelector('.player-tabs'),filter=c.querySelector('.lab-player-rank-filter');if(tabs&&filter)filter.append(tabs)}labRank()}
  labTrack(r);if(v==='tools'&&['combo','recent'].includes(r.key))labResults();if(v==='tools'&&r.key==='history')observePlayerAvatars(c);
@@ -111,7 +110,7 @@ function labEnhance(c,r){labInlineClose();const v=r.view,f=labState(r);labFitSta
 }
 
 function labPage(k){const f=labState(),h=t=>back('','',title(''))+heading(t);
- if(k==='combo')return h(tr('공략 조건 검색','攻略条件検索'))+'<div class="lab-panel lab-standard"><div class="lab-fields">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+labSelect('sort',tr('정렬','並び替え'),labSorts(),f.sort||'slots')+labRange('max',tr('덱 수 조건','枠数条件'),f.max)+labRange('crown',tr('왕관 조건','冠条件'),f.crown)+'</div>' +'<div class="lab-actions lab-form-actions">'+labBtn('reset',tr('초기화','リセット'))+labBtn('search',tr('검색 결과 보기','検索結果を見る'))+'</div></div><div id="lab-results"></div>';
+ if(k==='combo')return h(tr('조건 검색','攻略条件検索'))+'<div class="lab-panel lab-standard"><div class="lab-fields">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+labSelect('sort',tr('정렬','並び替え'),labSorts(),f.sort||'slots')+labRange('max',tr('덱 수 조건','枠数条件'),f.max)+labRange('crown',tr('왕관 조건','冠条件'),f.crown)+'</div>' +'<div class="lab-actions lab-form-actions">'+labBtn('reset',tr('초기화','リセット'))+labBtn('search',tr('검색 결과 보기','検索結果を見る'))+'</div></div><div id="lab-results"></div>';
  if(k==='recent')return h(tr('최근 공략','最近の攻略'))+'<div class="lab-panel lab-standard"><div class="lab-fields">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+labSelect('recentMode',tr('기준','基準'),[['date',tr('최근 등록일','登録日順')],['changed',tr('이전 방문 이후 변경','前回閲覧以降の変更')]],f.recentMode||'date')+'</div><p class="lab-muted lab-recent-note">'+esc(tr('변경 목록은 이 브라우저에서 확인한 이전 데이터와 비교합니다.','変更一覧はこのブラウザの前回データとの比較です。'))+'</p></div><div id="lab-results"></div>';
  if(k==='history')return h(tr('최근 열람','閲覧履歴'))+labHistory();
  if(k==='report')return h(tr('오류·누락 제보','誤り・不足報告'))+'<div class="lab-panel"><div class="lab-fields">'+labSelect('type',tr('제보 유형','報告種類'),[['translation',tr('번역·오탈자','翻訳・誤字')],['missing',tr('누락 기록','不足記録')],['link',tr('링크 오류','リンクエラー')],['other',tr('기타','その他')]],f.type)+labInput('url',tr('관련 페이지 주소','対象ページURL'),'url',f.url||'')+'<label class="lab-field lab-message-field"><span>'+esc(tr('내용','内容'))+'</span><textarea data-lab-field="message" rows="5">'+esc(f.message||'')+'</textarea></label></div><div class="lab-actions">'+labBtn('submit',tr('GitHub 제보 열기','GitHub報告を開く'))+labBtn('copy',tr('내용 복사','内容をコピー'))+'</div></div>';

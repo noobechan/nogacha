@@ -209,3 +209,15 @@ assert(read('lab.css').includes('padding-block:17px')&&read('lab.css').includes(
 assert(read('lab.js').includes('https://github.com/noobechan/nogacha/issues/new'));
 assert(!read('index.html').includes('github.io/uilab/'));
 console.log('PASS: migrated detail filters, category ranking, symmetric gaps and production links');
+
+// Browser preferences on a fresh visit, with Japanese as the only non-Korean default.
+assert(uirun("['ja','ja-JP','JA-jp'].every(x=>browserLanguage(x)==='jp')"));
+assert(uirun("['ko-KR','en-US','zh-TW','fr-FR',''].every(x=>browserLanguage(x)==='kr')"));
+assert(uirun("resolveSiteTheme(null,true)==='dark'&&resolveSiteTheme(null,false)==='light'"));
+assert(uirun("resolveSiteTheme('light',true)==='light'&&resolveSiteTheme('dark',false)==='dark'"));
+assert(uirun("(()=>{const r={view:'player',key:'sample',star:''};Object.assign(labState(r),{category:['開眼'],sort:'old',max:[1,2],open:true,limit:80});region='kr';labResetPageState();return Object.keys(labState(r)).length===0&&region==='all'})()"));
+assert(uirun("lang='kr';labPage('combo').includes('조건 검색')&&!labPage('combo').includes('공략 조건 검색')"));
+assert(uirun("lang='jp';labPage('combo').includes('攻略条件検索')"));
+assert(read('lab.css').includes('html[lang="ko"] .lab-home-card>.lab-tool-copy{gap:4px}')&&read('lab.css').includes('html[lang="ko"] .lab-home-card>.lab-tool-copy{gap:3px}'));
+assert(!read('app.js').includes('labRestore(')&&!read('lab.js').includes('function labCapture('));
+console.log('PASS: browser locale/theme defaults, route-local reset, Korean home wording and spacing');
