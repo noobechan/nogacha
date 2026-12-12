@@ -894,14 +894,14 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
 
 /* v0.19.5: visibly compact desktop profiles and increased avatar separation. */
 .player-detail-hero{gap:27px}
-.player-detail-hero .player-avatar{width:clamp(64px,10vw,88px)}
+.player-detail-hero .player-avatar{width:clamp(58px,8.5vw,76px)}
 @media(max-width:800px){
  .player-detail-hero{gap:23px}
- .player-detail-hero .player-avatar{width:60px}
+ .player-detail-hero .player-avatar{width:54px}
 }
 @media(min-width:801px){
  .unit-detail-hero:not(.stage-detail-hero){padding:12px 12px 10px}
- .unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy h1{font-size:clamp(20px,2.4vw,28px);margin-bottom:5px}
+ .unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy h1{font-size:clamp(18px,2.1vw,24px);margin-bottom:5px}
  .unit-detail-hero:not(.stage-detail-hero)>.unit-icon-frame{width:clamp(78px,12vw,116px)}
 }
 /* Light surfaces: reduce the bottom tint, keep a soft perimeter including
@@ -924,4 +924,11 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
 }
 @media(hover:hover){
  :root[data-theme="light"] .card:hover{border-color:var(--accent)}
+}
+
+/* v0.19.6: further reduce only unit/player detail typography and player avatar. */
+.unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy p{font-size:13px}
+@media(max-width:800px){
+ .unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy h1{font-size:clamp(17px,4.5vw,23px)}
+ .unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy p{font-size:12px}
 }
