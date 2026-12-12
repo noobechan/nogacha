@@ -1087,7 +1087,13 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
 /* v0.19.15: move only the Japanese detail title, preserving icons and stats. */
 html[lang="ja"] .unit-detail-hero:not(.stage-detail-hero):not(.player-detail-hero)>.unit-detail-copy>h1{position:relative;top:-.75px}
 html[lang="ja"] .player-detail-hero>.unit-detail-copy>h1{top:0}
- /* Stronger light-mode detail typography without altering layout or crown colors. */
+/* Stronger light-mode detail typography without altering layout or crown colors.
+   Set the stroke on the detail copy itself, since an inherited computed stroke
+   does not recalculate when a descendant changes the custom property. */
 :root[data-theme="light"] .unit-detail-hero .unit-detail-copy{
  --light-ink-boost:.43px;
+ -webkit-text-stroke:var(--light-ink-boost) currentColor;
+}
+html[lang="ko"][data-theme="light"] .unit-detail-hero .unit-detail-copy{
+ -webkit-text-stroke:calc(.25px + var(--light-ink-boost)) currentColor;
 }
