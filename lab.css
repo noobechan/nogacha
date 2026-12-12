@@ -283,7 +283,7 @@ main:has(.lab-home-tools){--lab-home-section-gap:27px;--lab-home-edge-gap:26px;p
 @media(max-width:800px){
  .lab-home-grid{display:flex;flex-direction:column;align-items:stretch;gap:0}
  .lab-home-grid>.lab-home-card{flex:none;margin-block:0;border-bottom-width:1px}
- .lab-home-grid>.lab-home-card:nth-child(2){margin-block-start:8.7px}
+ .lab-home-grid>.lab-home-card:nth-child(2){margin-block-start:7.5px}
  .lab-home-grid>.lab-home-card:nth-child(3){margin-block-start:9.5px}
 }
 
