@@ -1,5 +1,5 @@
-@font-face{font-family:SquareRound;src:local("NanumSquareRoundR"),url("https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/NanumSquareRoundR.woff2") format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:SquareRound;src:local("NanumSquareRoundB"),url("https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/NanumSquareRoundB.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:SquareRound;src:local("NanumSquareRoundR"),url("./fonts/NanumSquareRoundR.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:SquareRound;src:local("NanumSquareRoundB"),url("./fonts/NanumSquareRoundB.woff2") format("woff2");font-weight:700;font-display:swap}
 :root{
  color-scheme:dark;--bg:#201e21;--panel:#302e30;--raised:#393538;--soft:#3d3938;--ink:#f6f0e8;--muted:#c5bcb4;--line:#504946;
  --accent:#f3bd8e;--sage:#a5c3ae;--wash:#44362e;--halo:#edac7421;--ambient:#a2b7a312;--edge:#ffffff10;--shade:#100e1166;
@@ -569,11 +569,11 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLU
 
 /* v0.18.25: rounded Japanese face matched to the Korean typography; preserve Hangul glyphs. */
 @font-face{
- font-family:SquareRoundHangul;src:local("NanumSquareRoundR"),url("https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/NanumSquareRoundR.woff2") format("woff2");
+ font-family:SquareRoundHangul;src:local("NanumSquareRoundR"),url("./fonts/NanumSquareRoundR.woff2") format("woff2");
  font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7AF,U+D7B0-D7FF,U+FFA0-FFDC;
 }
 @font-face{
- font-family:SquareRoundHangul;src:local("NanumSquareRoundB"),url("https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/NanumSquareRoundB.woff2") format("woff2");
+ font-family:SquareRoundHangul;src:local("NanumSquareRoundB"),url("./fonts/NanumSquareRoundB.woff2") format("woff2");
  font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7AF,U+D7B0-D7FF,U+FFA0-FFDC;
 }
 html[lang="ja"]{

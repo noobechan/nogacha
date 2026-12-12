@@ -223,3 +223,5 @@ assert(!read('app.js').includes('labRestore(')&&!read('lab.js').includes('functi
 console.log('PASS: browser locale/theme defaults, route-local reset, Korean home wording and spacing');
 assert(read('lab.js').includes('덱 수 · 왕관 등으로 검색'));
 assert(read('lab.css').includes('html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-start:.5px}'));
+assert(!read('style-upgrade.css').includes('cdn.jsdelivr.net/gh/innks/NanumSquareRound'));
+for(const f of ['NanumSquareRoundR.woff2','NanumSquareRoundB.woff2']){assert(read('style-upgrade.css').includes('./fonts/'+f));assert(read('index.html').includes('href="fonts/'+f+'" as="font"'));assert(read('sw.js').includes("'fonts/"+f+"'"));assert(require('fs').readFileSync('fonts/'+f).subarray(0,4).toString()==='wOF2')}
