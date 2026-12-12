@@ -139,6 +139,7 @@ function unitRanking(){
   return unitRankCache=sorted.map(([id,entry],i)=>{if(entry.count!==previous){previous=entry.count;rank=i+1}return {id,entry,rank};});
 }
 function playerRankingView(scope=region){
+  const custom=locationRoute().view==='players'?labPlayerView(scope):null;if(custom)return custom;
   const subset=scope==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;
   let previous=-1,rank=0;
   return subset.map((p,i)=>{if(p.count!==previous){previous=p.count;rank=i+1}return {...p,rank};});
@@ -201,8 +202,8 @@ function searchResults(kind,input){
     else if(Number.isFinite(score.similar))similar.push(item);
   };
   if(kind==='stage'){
-    const ranks=new Map(stageRanking().map(({g,rank})=>[stageKey(g.row),rank]));
-    for(const [id,{row:r}] of stages){
+    const ranks=new Map((locationRoute().view==='decks'?labStageRanking():stageRanking()).map(({g,rank})=>[stageKey(g.row),rank]));
+    for(const [id,{row:r}] of stages){if(locationRoute().view==='decks'&&!labCategoryMatch(r.category,labState().category))continue;
       add(id,stageLabel(r),[r.stage,r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)],mapLabel(r),ranks.get(id)??null);
     }
   } else if(kind==='unit') for(const {id:u,rank} of unitRanking()){
@@ -339,7 +340,7 @@ function stageRankRows(ranked,start=0,count=STAGE_RANK_BATCH){
   });
 }
 function rankPage(){
-  const ranked=stageRanking(),first=stageRankRows(ranked);
+  const ranked=labStageRanking(),first=stageRankRows(ranked);
   const more=ranked.length>first.length?'<div class="stage-rank-more"><button type="button" data-stage-rank-more>'+esc(tr('더 보기','もっと見る'))+'</button></div>':'';
   return heading(title('decks'))+queryBox('stage')+'<div class="stage-ranking-table" data-stage-rank-count="'+first.length+'">'+table(['#',stageText(),countText(),dateText()],first)+more+'</div>';
 }
@@ -352,7 +353,7 @@ function stopStageRankLoading(){
 }
 function appendStageRankRows(container,count=STAGE_RANK_BATCH){
   if(!container?.isConnected)return;
-  const ranked=stageRanking(),start=Number(container.dataset.stageRankCount)||0;
+  const ranked=labStageRanking(),start=Number(container.dataset.stageRankCount)||0;
   const next=stageRankRows(ranked,start,count);
   if(!next.length){container.querySelector('.stage-rank-more')?.remove();stopStageRankLoading();return}
   container.querySelector('tbody').insertAdjacentHTML('beforeend',next.join(''));
@@ -588,7 +589,7 @@ function updateNav(active){
 const pageMarkupCache=new Map();
 function clearRenderCache(){pageMarkupCache.clear();smartNameCache.clear()}
 function cachedPageMarkup(route,build){
-  const key=JSON.stringify([lang,route.view,route.key,route.star,route.view==='players'?region:'']);
+  const key=JSON.stringify([lang,route.view,route.key,route.star,['players','decks','units'].includes(route.view)?[route.view==='players'?region:'',labCategories(labState(route).category)]:'']);
   if(pageMarkupCache.has(key)){
     const html=pageMarkupCache.get(key);pageMarkupCache.delete(key);pageMarkupCache.set(key,html);return html;
   }
@@ -604,26 +605,27 @@ function updateLanguageToggle(language){
 }
 function render(){
   const route=locationRoute(),{view:v,key,star}=route;
-  const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:''})[v]??v;
+  const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:'',tools:''})[v]??v;
   const brand=tr('기캐플 공략 기록','無課金攻略記録');
   $('to-top').setAttribute('aria-label',tr('맨 위로','ページの先頭へ'));$('to-top').title=tr('맨 위로','ページの先頭へ');
   const locale=lang==='kr'?'ko':'ja';
   if(document.documentElement.lang!==locale)document.documentElement.lang=locale;
   if(document.title!==brand)document.title=brand;
   if($('brand').textContent!==brand)$('brand').textContent=brand;
-  const stamp=syncLabel();if($('sync').textContent!==stamp)$('sync').textContent=stamp;
+  if($('sync').textContent)$('sync').textContent='';
   updateLanguageToggle(pendingLanguage??lang);
   updateNav(active);
-  const pages={'':home,category:()=>categoryPage(key),map:()=>mapPage(key),stage:()=>stagePage(key,star),decks:rankPage,
+  const pages={'':home,category:()=>categoryPage(key),map:()=>mapPage(key),stage:()=>stagePage(key,star),decks:rankPage,tools:()=>labPage(key),
     units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key)};
   const content=document.createElement('div');content.className='page-content';
-  content.innerHTML=loaded?cachedPageMarkup(route,Object.hasOwn(pages,v)?pages[v]:home):loadError?tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。'):tr('기록을 불러오는 중…','読み込み中…');
+  content.innerHTML=loaded?(v==='tools'?labPage(key):cachedPageMarkup(route,Object.hasOwn(pages,v)?pages[v]:home)):loadError?'<div class="lab-panel">'+tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。')+' <button data-lab-action="retry">'+tr('다시 시도','再試行')+'</button></div>':tr('기록을 불러오는 중…','読み込み中…');
   stopStageRankLoading();
   $('app').replaceChildren(content);
   if(v==='decks')observeStageRanking(content.querySelector('.stage-ranking-table'));
   observePlayerAvatars(v==='players'||v==='player'?content:null);
   renderedRoute=route;
   applyTheme();
+  if(loaded)labEnhance(content,route);
 }
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){
@@ -647,8 +649,9 @@ function animatePage(reason='route'){
   clearPageMotion();
   if(reason==='language'){renderPreservingSearch();return;}
   const animate=!reducedMotion.matches&&typeof app.animate==='function'&&!!app.firstElementChild;
+  if(reason==='route'){labCapture(renderedRoute);labPrepare(locationRoute());}
   render();
-  if(reason==='route')window.scrollTo({top:0,left:0,behavior:'instant'});
+  if(reason==='route'){window.scrollTo({top:0,left:0,behavior:'instant'});labRestore(locationRoute());}
   if(!animate)return;
   const content=app.firstElementChild;
   // Animate only a bounded set of visible elements, even in long ranking tables.
@@ -696,7 +699,7 @@ function transitionPlayerFilter(next){
     if(serial!==filterSerial||locationRoute().view!=='players'||!body.isConnected)return;
     pendingRegion=null;filterAnimations=[];
     region=next;
-    body.innerHTML=playerRows().join('');
+    body.innerHTML=playerRows().join('')||'<tr><td colspan="3">'+esc(none())+'</td></tr>';
     observePlayerAvatars(body);
     const nextPositions=[...body.querySelectorAll('tr[data-player]')].map(r=>({r,before:positions.get(r.dataset.player),after:r.getBoundingClientRect().top}));
     for(const {r,before,after} of nextPositions){
@@ -713,7 +716,7 @@ function transitionPlayerFilter(next){
 let swipeStart=null;
 $('app').addEventListener('touchstart',event=>{
   const t=event.touches[0];
-  swipeStart=event.touches.length===1&&routeIndex(locationRoute().view)>=0&&t.clientX>22&&t.clientX<window.innerWidth-22&&!event.target.closest('.tablebox,.suggestions,input,button,a')?{x:t.clientX,y:t.clientY}:null;
+  swipeStart=event.touches.length===1&&routeIndex(locationRoute().view)>=0&&t.clientX>22&&t.clientX<window.innerWidth-22&&!event.target.closest('.tablebox,.suggestions,.lab-dual-track,input,button,a')?{x:t.clientX,y:t.clientY}:null;
 },{passive:true});
 $('app').addEventListener('touchcancel',()=>{swipeStart=null},{passive:true});
 $('app').addEventListener('touchend',event=>{
@@ -837,12 +840,13 @@ window.nogachaApplyJDBTranslations=(data,report,review,families)=>{
   jdb=next;jdbFamilies=nextFamilies;rebuildUnitIndex();clearRenderCache();renderPreservingSearch();
 };
 async function load(){
-  render();
+  loadError=false;render();
   const json=async path=>{for(const url of ['https://raw.githubusercontent.com/noobechan/nogacha/main/'+path+'?v='+Math.floor(Date.now()/60000),path]){try{const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(12000)});if(res.ok)return await res.json()}catch(_){}}throw Error('Unavailable '+path)};
   try{
     const manifestPromise=fetch('player-avatars.json',{cache:'no-cache',signal:AbortSignal.timeout(5000)}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>json('player-avatars.json'));
     const [data,labels,seed]=await Promise.all([json('data.json'),json('translations.json').catch(()=>({})),json('unit-families.json').catch(()=>({}))]);
-    curated=labels;jdbFamilies=seed;window.receiveSheetData(data);
+    if(!Array.isArray(data?.records)||!data.records.length)throw Error('Invalid data');
+    curated=labels;jdbFamilies=seed;labSnapshot(data);window.receiveSheetData(data);
     manifestPromise.then(data=>{
       avatarManifest=data?.players||{};avatarCache.clear();
       const view=locationRoute().view;
