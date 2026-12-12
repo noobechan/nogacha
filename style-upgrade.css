@@ -745,12 +745,12 @@ html[lang="ja"] .player-ranking-table .ko-player-metrics .ko-font-run{
  --ink:#20232a;--muted:#5d626c;--line:#cdd1d6;
  --accent:#363f50;--sage:#596773;--wash:#e6e8eb;
  --halo:#828b9b1a;--ambient:transparent;--edge:#ffffffb0;--shade:#18233d15;
- --panel-rim:#d4d8dd;--panel-glint:#ffffff;
- --surface-rim:inset 0 0 0 1px #34445b08,inset 0 0 10px #34445b0b;
- --surface-top:#f6f7f8;--surface-bottom:#f1f3f4;
- --hero-top:#f6f7f8;--hero-bottom:#f0f1f3;--hero-light:#c3c9d526;
+ --panel-rim:#c7c9cc;--panel-glint:#ffffff;
+ --surface-rim:inset 0 0 0 1px #33333312,inset 0 0 14px 2px #33333314;
+ --surface-top:#f7f8f9;--surface-bottom:#f5f6f7;
+ --hero-top:#f7f8f9;--hero-bottom:#f4f5f6;--hero-light:#c3c9d51a;
  --field:#f1f2f4;--field-rim:#d7d9de;
- --header-top:#f6f6f8;--header-bottom:#eff0f2;
+ --header-top:#f6f6f8;--header-bottom:#f3f4f5;
  --selected-bg:#29303b;--selected-top:#3b4554;--selected-bottom:#20252f;--selected-ink:#ffffff;
  --selected-border:#343d4a;--hover:#eaedf0;
  --crown-accent:#8e672c;--icon-bg:#eef0f2;--row-alt:#202d4503;
@@ -892,24 +892,36 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
  .stage-record-card .stage-unit-chips{max-width:660px}
 }
 
-/* v0.19.4: slightly more compact desktop profiles and balanced avatar spacing. */
-.player-detail-hero{gap:21px}
-.player-detail-hero .player-avatar{width:clamp(70px,11vw,100px)}
+/* v0.19.5: visibly compact desktop profiles and increased avatar separation. */
+.player-detail-hero{gap:27px}
+.player-detail-hero .player-avatar{width:clamp(64px,10vw,88px)}
 @media(max-width:800px){
- .player-detail-hero{gap:18px}
- .player-detail-hero .player-avatar{width:66px}
+ .player-detail-hero{gap:23px}
+ .player-detail-hero .player-avatar{width:60px}
 }
 @media(min-width:801px){
- .unit-detail-hero:not(.stage-detail-hero){padding:16px 13px 13px}
- .unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy h1{font-size:clamp(21px,2.7vw,32px)}
- .unit-detail-hero:not(.stage-detail-hero)>.unit-icon-frame{width:clamp(86px,13.5vw,132px)}
+ .unit-detail-hero:not(.stage-detail-hero){padding:12px 12px 10px}
+ .unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy h1{font-size:clamp(20px,2.4vw,28px);margin-bottom:5px}
+ .unit-detail-hero:not(.stage-detail-hero)>.unit-icon-frame{width:clamp(78px,12vw,116px)}
 }
 /* Light surfaces: reduce the bottom tint, keep a soft perimeter including
    the rounded corners, and preserve the existing button/selection colors. */
 :root[data-theme="light"] :is(.card,.stage-unit-chips .unit-chip){
+ border-color:var(--panel-rim);
  box-shadow:var(--surface-rim),var(--shadow);
 }
 @media(hover:hover){
  :root[data-theme="light"] .card:hover{box-shadow:var(--surface-shadow),0 8px 16px -8px var(--cast)}
 }
 :root[data-theme="light"] .card:active{box-shadow:inset 0 1px 3px var(--inner),0 1px 1px var(--contact)}
+
+/* Keep the light panel outline distinct from the white page, on every side. */
+:root[data-theme="light"] :is(.hero,.tablebox,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero){
+ border-color:var(--panel-rim);
+}
+:root[data-theme="light"] .directory .entry{
+ box-shadow:inset 0 1px 0 var(--edge),inset 0 0 8px #3333330a;
+}
+@media(hover:hover){
+ :root[data-theme="light"] .card:hover{border-color:var(--accent)}
+}
