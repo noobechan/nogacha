@@ -753,7 +753,7 @@ html[lang="ja"] .player-ranking-table .ko-player-metrics .ko-font-run{
  --header-top:#f6f6f8;--header-bottom:#f3f4f5;
  --selected-bg:#29303b;--selected-top:#3b4554;--selected-bottom:#20252f;--selected-ink:#ffffff;
  --selected-border:#343d4a;--hover:#eaedf0;
- --crown-accent:#8e672c;--icon-bg:#eef0f2;--row-alt:#202d4503;
+ --crown-accent:#b58b42;--icon-bg:#eef0f2;--row-alt:#202d4503;
  --contact:#252b351d;--cast:#252c3826;--inner:#292e3812;--shine:#ffffff;
  --shadow:inset 0 1px 0 var(--shine),0 1px 2px var(--contact),0 5px 12px -5px var(--cast);
  --surface-shadow:inset 0 1px 0 var(--panel-glint),var(--surface-rim),0 2px 3px var(--contact),0 9px 24px -9px var(--cast);
@@ -963,3 +963,38 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
 .unit-detail-hero.player-detail-hero{padding:18px 18px}
 .player-detail-hero>.player-avatar,.player-detail-hero>.unit-detail-copy{transform:none}
 .player-detail-hero>.unit-detail-copy{padding-top:0}
+
+/* v0.19.9: tighten only the unit-detail icon/text gap. */
+.unit-detail-hero:not(.stage-detail-hero):not(.player-detail-hero){gap:9px}
+/* Desktop panels: clip the surface at the inner border, use neutral perimeter
+   shadows with a smaller lateral spread, and keep the vertical surface depth. */
+@media(min-width:801px){
+ :root{
+  --panel-side:#353535;--panel-top-edge:#454545;
+  --shadow:inset 0 1px 0 var(--shine),0 2px 3px -2px #000000a6,0 6px 12px -8px #00000080;
+  --surface-shadow:inset 0 1px 0 var(--panel-glint),inset 0 -1px 0 #00000050,0 3px 5px -3px #000000a6,0 9px 20px -12px #00000080;
+ }
+ :root[data-theme="light"]{
+  --panel-side:#c9c9c9;--panel-top-edge:#c9c9c9;
+  --contact:#0000001d;--cast:#00000026;--shade:#00000015;--inner:#00000012;
+  --shadow:inset 0 1px 0 var(--shine),0 2px 3px -2px var(--contact),0 6px 12px -8px var(--cast);
+  --surface-shadow:inset 0 1px 0 var(--panel-glint),var(--surface-rim),0 3px 5px -3px var(--contact),0 9px 20px -12px var(--cast);
+ }
+ :root :is(.hero,.card,.tablebox,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero,.stage-unit-chips .unit-chip),
+ :root[data-theme="light"] :is(.hero,.card,.tablebox,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero,.stage-unit-chips .unit-chip){
+  background-clip:padding-box;
+  border-color:var(--panel-side);border-top-color:var(--panel-top-edge);
+ }
+ :root :is(.card,.tablebox,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero,.stage-unit-chips .unit-chip){
+  background-image:linear-gradient(180deg,var(--surface-top),var(--surface-bottom));
+ }
+ .hero{background-image:radial-gradient(ellipse at 93% 0%,var(--hero-light),transparent 64%),linear-gradient(180deg,var(--hero-top),var(--hero-bottom))}
+ .directory .entry{background-image:linear-gradient(180deg,var(--surface-top),var(--panel))}
+ @media(hover:hover){
+  :root .card:hover,:root[data-theme="light"] .card:hover{
+   border-color:var(--accent);background-image:linear-gradient(180deg,var(--surface-top),var(--hover));
+   box-shadow:var(--surface-shadow),0 8px 16px -12px var(--cast);
+  }
+  :root .stage-unit-chips a.unit-chip:hover{background-image:none;background-color:var(--hover)}
+ }
+}
