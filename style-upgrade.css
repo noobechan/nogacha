@@ -1152,7 +1152,8 @@ html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>
  text-indent:0;
 }
 
-/* v0.19.23: slightly tighten Japanese map/stage spacing on mobile only. */
+/* v0.19.24: fine-tune mobile map/stage spacing independently per locale. */
 @media(max-width:800px){
- html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:2.75px}
+ html[lang="ko"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:1.5px}
+ html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:2.5px}
 }
