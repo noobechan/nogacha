@@ -937,9 +937,9 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
    Keep light-theme panels neutral and the bottom gradient restrained. */
 @media(min-width:801px){
  :root[data-theme="light"]{
-  --surface-top:#f4f5f6;--surface-bottom:#f1f2f3;
-  --panel:#f2f3f4;--hero-top:#f4f5f6;--hero-bottom:#f0f2f3;
-  --header-top:#f3f4f5;--header-bottom:#eff1f2;
+  --surface-top:#f2f3f4;--surface-bottom:#eef0f1;
+  --panel:#f0f1f2;--hero-top:#f2f3f4;--hero-bottom:#eef0f1;
+  --header-top:#f1f2f3;--header-bottom:#edeff0;
   --surface-rim:inset 0 0 0 1px #33333312,inset 0 0 14px 2px #33333314;
  }
 }
@@ -975,7 +975,7 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
   --surface-shadow:inset 0 1px 0 var(--panel-glint),inset 0 -1px 0 #00000050,0 3px 5px -3px #000000a6,0 9px 20px -12px #00000080;
  }
  :root[data-theme="light"]{
-  --panel-side:#c9c9c9;--panel-top-edge:#c9c9c9;
+  --panel-side:#c3c3c3;--panel-top-edge:#c3c3c3;
   --contact:#0000001d;--cast:#00000026;--shade:#00000015;--inner:#00000012;
   --shadow:inset 0 1px 0 var(--shine),0 2px 3px -2px var(--contact),0 6px 12px -8px var(--cast);
   --surface-shadow:inset 0 1px 0 var(--panel-glint),var(--surface-rim),0 3px 5px -3px var(--contact),0 9px 20px -12px var(--cast);
@@ -1009,7 +1009,7 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
    A single opaque border and border-box background share the same rounded edge.
    Do not paint outside desktop panels or add a second inset perimeter.
    Keep the existing surface gradient, mobile appearance and table scrolling. */
-:root[data-theme="light"]{--light-ink-boost:.08px}
+:root[data-theme="light"]{--light-ink-boost:.18px}
 @media(min-width:801px){
  :root :is(.hero,.card,.tablebox,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero,.stage-unit-chips .unit-chip),
  :root[data-theme="light"] :is(.hero,.card,.tablebox,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero,.stage-unit-chips .unit-chip){
