@@ -276,3 +276,7 @@ main:has(.lab-home-tools){--lab-home-section-gap:27px;--lab-home-edge-gap:26px;p
 @media(max-width:800px){
  .unit-detail-hero+.lab-detail-tools{padding-block:16px}
 }
+
+/* Match home tool row spacing to the stage category grid; preserve column gaps. */
+.lab-home-grid{row-gap:12px}
+@media(max-width:800px){.lab-home-grid{row-gap:8px}}
