@@ -313,3 +313,8 @@ main:has(.lab-home-tools){--lab-home-section-gap:27px;--lab-home-edge-gap:26px;p
 /* Slightly increase title/subtitle spacing on Korean home cards only. */
 html[lang="ko"] .lab-home-card>.lab-tool-copy{gap:4px}
 @media(max-width:800px){html[lang="ko"] .lab-home-card>.lab-tool-copy{gap:3px}}
+
+/* Keep home card title and subtitle on the same leading axis; compensate glyph bearings. */
+.lab-home-card>.lab-tool-copy{justify-items:stretch;text-align:start}
+.lab-home-card>.lab-tool-copy>:is(strong,small){display:block;min-width:0;margin:0;text-align:start}
+.lab-home-card>.lab-tool-copy>small{padding-inline-start:1px}

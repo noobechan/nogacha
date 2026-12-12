@@ -221,3 +221,5 @@ assert(uirun("lang='jp';labPage('combo').includes('条件検索')&&!labPage('com
 assert(read('lab.css').includes('html[lang="ko"] .lab-home-card>.lab-tool-copy{gap:4px}')&&read('lab.css').includes('html[lang="ko"] .lab-home-card>.lab-tool-copy{gap:3px}'));
 assert(!read('app.js').includes('labRestore(')&&!read('lab.js').includes('function labCapture('));
 console.log('PASS: browser locale/theme defaults, route-local reset, Korean home wording and spacing');
+assert(read('lab.js').includes('덱 수 • 왕관 등으로 검색'));
+assert(read('lab.css').includes('.lab-home-card>.lab-tool-copy>small{padding-inline-start:1px}'));
