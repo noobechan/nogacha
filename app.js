@@ -91,7 +91,7 @@ function stageIcon(r){
 }
 const crownIcon='<svg class="crown-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 4 4-6 4 6 5-4-2 13H5z"/></svg>';
 const crownCount=r=>Number(r?.crown)||1;
-const crownLabel=n=>tr(n+'성',n+'冠');
+const crownLabel=n=>tr(n+'성','冠'+n);
 function hasCrowns(r){
   const group=stages.get(stageKey(r));
   return !!group&&[...group.crowns.keys()].some(n=>n>1);
@@ -105,11 +105,12 @@ function crownRange(values){
   for(let i=0;i<ns.length;){let end=i;while(end+1<ns.length&&ns[end+1]===ns[end]+1)end++;ranges.push(end===i?String(ns[i]):ns[i]+'~'+ns[end]);i=end+1;}
   return ranges.join(', ');
 }
+function crownRangeLabel(range){return tr('왕관 '+range,range.replace(/\d+/g,n=>'冠'+n));}
 function crownRangeBadge(values){
   const levels=[...new Set([...values].map(Number).filter(n=>Number.isInteger(n)&&n>0))];
   if(levels.length===1)return crownBadge(levels[0]);
   const range=crownRange(levels);if(!range)return '';
-  const label=tr('왕관 ','冠 ')+range;
+  const label=crownRangeLabel(range);
   return '<span class="record-crown crown-range" role="img" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+crownIcon+'<span>'+esc(range)+'</span></span>';
 }
 function stageLink(r,cls='link',showMap=false,record=null,crowns=null){
@@ -538,7 +539,7 @@ function playerRecordRows(posts){
   return [...groups.values()].map(g=>{
     const entries=[...g.entries.values()];
     const dateList=entries.map(({r})=>'<span class="player-record-line">'+esc(valueLabel(r.date))+'</span>').join('');
-    const linkList=entries.map(({r,crowns})=>'<span class="player-record-line"'+(hasCrowns(g.r)?' title="'+esc(tr('왕관 ','冠 ')+crownRange(crowns))+'"':'')+'>'+postLink(r.url)+'</span>').join('');
+    const linkList=entries.map(({r,crowns})=>'<span class="player-record-line"'+(hasCrowns(g.r)?' title="'+esc(crownRangeLabel(crownRange(crowns)))+'"':'')+'>'+postLink(r.url)+'</span>').join('');
     return '<tr class="player-stage-start"><td class="player-record-stage">'+stageMapLink(g.r,null,g.crowns)+'</td><td>'+esc(g.r.slots)+'</td><td><div class="player-record-lines">'+dateList+'</div></td><td><div class="player-record-lines">'+linkList+'</div></td></tr>';
   });
 }
