@@ -488,7 +488,7 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLU
 .stage-detail-hero{display:flex;flex-wrap:nowrap;align-items:center;gap:clamp(8px,1.3vw,13px);font-size:clamp(22px,3vw,36px)}
 .stage-detail-hero>.stage-detail-icon{width:1.30em;height:1.30em;aspect-ratio:1}
 .stage-detail-hero>.stage-detail-title{flex:1 1 0;min-width:0;padding-top:0}
-.stage-detail-hero>.stage-detail-title h1{font-size:calc(1em - 1px);margin:0;line-height:1.3;overflow-wrap:anywhere}
+.stage-detail-hero>.stage-detail-title h1{font-size:calc(1em - 2px);margin:0;line-height:1.3;overflow-wrap:anywhere}
 .stage-detail-hero>.star-selector{flex:0 0 auto;margin:0 0 0 auto;transform:translateY(-2px);max-width:none}
 .stage-detail-hero .star-choice{width:24px;height:29px}
 .crown-range{align-items:center;font-weight:700}
@@ -893,15 +893,15 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
 }
 
 /* v0.19.5: visibly compact desktop profiles and increased avatar separation. */
-.player-detail-hero{gap:24px}
+.player-detail-hero{gap:21px}
 .player-detail-hero .player-avatar{width:clamp(55px,8vw,72px)}
 @media(max-width:800px){
- .player-detail-hero{gap:20px}
+ .player-detail-hero{gap:17px}
  .player-detail-hero .player-avatar{width:51px}
 }
 @media(min-width:801px){
  .unit-detail-hero:not(.stage-detail-hero){padding:12px 12px 10px}
- .unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy h1{font-size:clamp(19px,2.2vw,25px);margin-bottom:5px}
+ .unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy h1{font-size:clamp(20px,2.3vw,26px);margin-bottom:5px}
  .unit-detail-hero:not(.stage-detail-hero)>.unit-icon-frame{width:clamp(78px,12vw,116px)}
 }
 /* Light surfaces: reduce the bottom tint, keep a soft perimeter including
@@ -927,20 +927,20 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
 }
 
 /* v0.19.6: further reduce only unit/player detail typography and player avatar. */
-.unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy p{font-size:14px}
+.unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy p{font-size:14.5px}
 @media(max-width:800px){
- .unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy h1{font-size:clamp(18px,4.7vw,24px)}
- .unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy p{font-size:13px}
+ .unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy h1{font-size:clamp(19px,4.9vw,25px)}
+ .unit-detail-hero:not(.stage-detail-hero) .unit-detail-copy p{font-size:13.5px}
 }
 
 /* v0.19.7: compensate for perceived surface density across screen widths.
    Keep light-theme panels neutral and the bottom gradient restrained. */
 @media(min-width:801px){
  :root[data-theme="light"]{
-  --surface-top:#f1f2f3;--surface-bottom:#eef0f1;
-  --panel:#eff1f2;--hero-top:#f1f2f3;--hero-bottom:#edeff0;
-  --header-top:#f0f1f2;--header-bottom:#eceeef;
-  --surface-rim:inset 0 0 0 1px #33333313,inset 0 0 14px 2px #33333316;
+  --surface-top:#f4f5f6;--surface-bottom:#f1f2f3;
+  --panel:#f2f3f4;--hero-top:#f4f5f6;--hero-bottom:#f0f2f3;
+  --header-top:#f3f4f5;--header-bottom:#eff1f2;
+  --surface-rim:inset 0 0 0 1px #33333312,inset 0 0 14px 2px #33333314;
  }
 }
 @media(max-width:800px){
@@ -948,11 +948,18 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
   --surface-top:#fafbfc;--surface-bottom:#f8f9fa;
   --panel:#f8f9fa;--hero-top:#fafbfc;--hero-bottom:#f7f8f9;
   --header-top:#f8f9fa;--header-bottom:#f6f7f8;
-  --panel-rim:#d3d5d8;--line:#d6d8db;
-  --surface-rim:inset 0 0 0 1px #33333309,inset 0 0 8px #3333330a;
+  --panel-rim:#cfd1d4;--line:#d3d5d8;
+  --surface-rim:inset 0 0 0 1px #3333330b,inset 0 0 9px #3333330d;
   --contact:#252b3515;--cast:#252c381b;
  }
  :root[data-theme="light"] .directory .entry{
   box-shadow:inset 0 1px 0 var(--edge),inset 0 0 5px #33333306;
  }
 }
+
+/* v0.19.8: increase the actual clearance between the avatar and panel edges.
+   Do not shrink the avatar or confuse its text gap with the panel padding.
+   Override the general detail-hero padding and remove the vertical offset. */
+.unit-detail-hero.player-detail-hero{padding:18px 18px}
+.player-detail-hero>.player-avatar,.player-detail-hero>.unit-detail-copy{transform:none}
+.player-detail-hero>.unit-detail-copy{padding-top:0}
