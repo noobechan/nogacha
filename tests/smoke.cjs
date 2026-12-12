@@ -225,3 +225,6 @@ assert(read('lab.js').includes('덱 수 · 왕관 등으로 검색'));
 assert(read('lab.css').includes('html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-start:.5px}'));
 assert(!read('style-upgrade.css').includes('cdn.jsdelivr.net/gh/innks/NanumSquareRound'));
 for(const f of ['NanumSquareRoundR.woff2','NanumSquareRoundB.woff2']){assert(read('style-upgrade.css').includes('./fonts/'+f));assert(read('index.html').includes('href="fonts/'+f+'" as="font"'));assert(read('sw.js').includes("'fonts/"+f+"'"));assert(require('fs').readFileSync('fonts/'+f).subarray(0,4).toString()==='wOF2')}
+// Japanese font files are served locally; large Japanese faces are cached on demand.
+assert(!read('index.html').includes('fonts.googleapis.com'));
+for(const family of ['zen-maru-gothic','m-plus-rounded-1c'])for(const weight of [400,500,700])for(const subset of ['japanese','latin']){const f=family+'-'+subset+'-'+weight+'-normal.woff2';assert(read('style-upgrade.css').includes('./fonts/'+f));assert(require('fs').readFileSync('fonts/'+f).subarray(0,4).toString()==='wOF2')}
