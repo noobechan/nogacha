@@ -279,12 +279,14 @@ main:has(.lab-home-tools){--lab-home-section-gap:27px;--lab-home-edge-gap:26px;p
 
 /* Match home tool row spacing to the stage category grid; preserve column gaps. */
 .lab-home-grid{row-gap:12px}
-/* Mobile: each home tool gap is independent; no shared grid gap or fractional offset. */
-@media(max-width:800px){
- .lab-home-grid{display:flex;flex-direction:column;align-items:stretch;gap:0}
- .lab-home-grid>.lab-home-card{flex:none;margin-block:0;border-bottom-width:1px}
- .lab-home-grid>.lab-home-card:nth-child(2){margin-block-start:8.3px}
- .lab-home-grid>.lab-home-card:nth-child(3){margin-block-start:9.5px}
+/* Mobile unequal gaps only at normal page size (50% and above).
+   Low page zoom returns to the original three-column grid and equal gaps. */
+@media(max-width:800px) and (pointer:coarse){
+ :root:not([data-home-compact]) .lab-home-grid{display:flex;flex-direction:column;align-items:stretch;gap:0}
+ :root:not([data-home-compact]) .lab-home-grid>.lab-home-card{flex:none;margin-block:0;border-bottom-width:1px}
+ :root:not([data-home-compact]) .lab-home-grid>.lab-home-card:nth-child(2){margin-block-start:8.3px}
+ :root:not([data-home-compact]) .lab-home-grid>.lab-home-card:nth-child(3){margin-block-start:9.5px}
+ :root[data-home-compact] .lab-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
 }
 
 /* Paint all three lower rims independently of zoomed native border snapping.

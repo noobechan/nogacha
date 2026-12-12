@@ -1,11 +1,32 @@
 <!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+/* Page zoom is not exposed directly on Safari; estimate it from the layout
+   viewport and the device screen width. Ignore pinch-zoom's visual viewport. */
+(function(){
+ const root=document.documentElement;
+ function updateHomeZoom(){
+  const coarse=window.matchMedia('(pointer:coarse)').matches;
+  const s=window.screen, w=root.clientWidth||window.innerWidth;
+  const orientation=s?.orientation?.type;
+  const landscape=orientation?orientation.startsWith('landscape'):typeof window.orientation==='number'?Math.abs(window.orientation)===90:window.matchMedia('(orientation:landscape)').matches;
+  const deviceWidth=s?(landscape?Math.max(s.width,s.height):Math.min(s.width,s.height)):0;
+  root.toggleAttribute('data-home-compact',!!(coarse&&deviceWidth>0&&w>2*deviceWidth+1));
+ }
+ updateHomeZoom();
+ window.addEventListener('resize',updateHomeZoom,{passive:true});
+ window.addEventListener('orientationchange',updateHomeZoom,{passive:true});
+ window.addEventListener('pageshow',updateHomeZoom);
+ document.addEventListener('DOMContentLoaded',updateHomeZoom,{once:true});
+ window.visualViewport?.addEventListener('resize',updateHomeZoom,{passive:true});
+})();
+</script>
 <meta name="description" content="냥코대전쟁 기캐플 공략 기록과 스테이지·유닛·플레이어 순위">
 <title>기캐플 공략 기록</title>
 <meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta property="og:title" content="기캐플 공략 기록"><meta property="og:description" content="스테이지·유닛·플레이어별 공략 검색"><meta property="og:type" content="website"><meta property="og:url" content="https://noobechan.github.io/nogacha/"><meta property="og:image" content="https://noobechan.github.io/nogacha/icon-1024.png?v=4"><meta name="twitter:card" content="summary"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=4"><link rel="icon" type="image/svg+xml" sizes="any" href="icon.svg?v=4"><link rel="apple-touch-icon" href="icon-192.png?v=4"><link rel="manifest" href="manifest.webmanifest?v=4">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style-upgrade.css?v=0.19.24"><link rel="stylesheet" href="lab.css?v=31">
+<link rel="stylesheet" href="style-upgrade.css?v=0.19.24"><link rel="stylesheet" href="lab.css?v=32">
 </head><body><div class="wrap">
 <header class="top"><a id="brand" class="brand" href="#/">기캐플 공략 기록</a>
 <div class="controls"><div id="language-toggle" class="seg-toggle language" role="group" aria-label="Language" data-active="first"><button id="kr" lang="ko" aria-label="한국어" aria-pressed="true">KR</button><button id="jp" lang="ja" aria-label="日本語" aria-pressed="false">JP</button></div>
