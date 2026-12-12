@@ -217,7 +217,7 @@ assert(uirun("resolveSiteTheme(null,true)==='dark'&&resolveSiteTheme(null,false)
 assert(uirun("resolveSiteTheme('light',true)==='light'&&resolveSiteTheme('dark',false)==='dark'"));
 assert(uirun("(()=>{const r={view:'player',key:'sample',star:''};Object.assign(labState(r),{category:['開眼'],sort:'old',max:[1,2],open:true,limit:80});region='kr';labResetPageState();return Object.keys(labState(r)).length===0&&region==='all'})()"));
 assert(uirun("lang='kr';labPage('combo').includes('조건 검색')&&!labPage('combo').includes('공략 조건 검색')"));
-assert(uirun("lang='jp';labPage('combo').includes('攻略条件検索')"));
+assert(uirun("lang='jp';labPage('combo').includes('条件検索')&&!labPage('combo').includes('攻略条件検索')"));
 assert(read('lab.css').includes('html[lang="ko"] .lab-home-card>.lab-tool-copy{gap:4px}')&&read('lab.css').includes('html[lang="ko"] .lab-home-card>.lab-tool-copy{gap:3px}'));
 assert(!read('app.js').includes('labRestore(')&&!read('lab.js').includes('function labCapture('));
 console.log('PASS: browser locale/theme defaults, route-local reset, Korean home wording and spacing');
