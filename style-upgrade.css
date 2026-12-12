@@ -963,3 +963,53 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
 .unit-detail-hero.player-detail-hero{padding:18px 18px}
 .player-detail-hero>.player-avatar,.player-detail-hero>.unit-detail-copy{transform:none}
 .player-detail-hero>.unit-detail-copy{padding-top:0}
+
+/* v0.19.9: tighten unit-only profile spacing and clean desktop panel edges.
+   Keep the surface fill and mobile light-theme balance from v0.19.8. */
+.unit-detail-hero:not(.stage-detail-hero):not(.player-detail-hero){gap:9px}
+@media(min-width:801px){
+ :root{
+  --desktop-panel-side:#343434;
+  --desktop-panel-top:#444444;
+  --desktop-panel-contact:#000000b3;
+  --desktop-panel-cast:#00000070;
+ }
+ :root[data-theme="light"]{
+  --desktop-panel-side:#c9c9c9;
+  --desktop-panel-top:#c9c9c9;
+  --desktop-panel-contact:#0000001d;
+  --desktop-panel-cast:#00000026;
+  --contact:var(--desktop-panel-contact);
+  --cast:var(--desktop-panel-cast);
+ }
+ :is(.hero,.card,.tablebox,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero,.stage-unit-chips .unit-chip){
+  background-clip:padding-box;
+  border-inline-color:var(--desktop-panel-side);
+  border-top-color:var(--desktop-panel-top);
+  border-bottom-color:var(--desktop-panel-side);
+ }
+ /* Use neutral, downward shadows rather than diffuse lateral color spill. */
+ :root{
+  --shadow:inset 0 1px 0 var(--shine),0 2px 3px -1px var(--desktop-panel-contact),0 6px 9px -6px var(--desktop-panel-cast);
+  --surface-shadow:inset 0 1px 0 var(--panel-glint),inset 0 -1px 0 #00000050,0 2px 3px -1px var(--desktop-panel-contact),0 9px 13px -9px var(--desktop-panel-cast);
+ }
+ :root[data-theme="light"]{
+  --surface-shadow:inset 0 1px 0 var(--panel-glint),var(--surface-rim),0 2px 3px -1px var(--desktop-panel-contact),0 9px 13px -9px var(--desktop-panel-cast);
+ }
+ /* Match existing light-theme specificity so no tinted border overrides remain. */
+ :root[data-theme="light"] :is(.hero,.card,.tablebox,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero,.stage-unit-chips .unit-chip){
+  border-color:var(--desktop-panel-side);
+ }
+ .hero{
+  background:linear-gradient(150deg,var(--hero-top),var(--hero-bottom));
+  background-clip:padding-box;
+  box-shadow:var(--surface-shadow);
+ }
+ @media(hover:hover){
+  .card:hover,:root[data-theme="light"] .card:hover{
+   border-color:var(--desktop-panel-top);
+   background-clip:padding-box;
+   box-shadow:var(--surface-shadow),0 7px 10px -8px var(--desktop-panel-cast);
+  }
+ }
+}
