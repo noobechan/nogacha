@@ -147,7 +147,7 @@ assert(uirun("back('units','',title('units')).includes('‹ 前へ')&&back('unit
 assert(uirun("lang='kr';back('units','',title('units')).includes('‹ 이전')"));
 assert(uirun("Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('class=\"detail-back-nav\"'))"));
 assert(read('style-upgrade.css').includes('grid-template-columns:repeat(5,minmax(0,1fr))'));
-assert(read('index.html').includes('wght@400;500;700'));
+for(const family of ['Zen Maru Gothic','M PLUS Rounded 1c'])for(const weight of [400,500,700])assert(read('style-upgrade.css').includes('@font-face{font-family:"'+family+'";font-style:normal;font-weight:'+weight+';'));
 console.log('PASS: five-column lineup, localized stage override, UTC+9 timestamps and previous-page controls');
 
 assert(uirun("lang='kr';back('units','',title('units')).includes('class=\"back\"')&&!back('units','',title('units')).includes('<button')"));
@@ -227,4 +227,4 @@ assert(!read('style-upgrade.css').includes('cdn.jsdelivr.net/gh/innks/NanumSquar
 for(const f of ['NanumSquareRoundR.woff2','NanumSquareRoundB.woff2']){assert(read('style-upgrade.css').includes('./fonts/'+f));assert(read('index.html').includes('href="fonts/'+f+'" as="font"'));assert(read('sw.js').includes("'fonts/"+f+"'"));assert(require('fs').readFileSync('fonts/'+f).subarray(0,4).toString()==='wOF2')}
 // Japanese font files are served locally; large Japanese faces are cached on demand.
 assert(!read('index.html').includes('fonts.googleapis.com'));
-for(const family of ['zen-maru-gothic','m-plus-rounded-1c'])for(const weight of [400,500,700])for(const subset of ['japanese','latin']){const f=family+'-'+subset+'-'+weight+'-normal.woff2';assert(read('style-upgrade.css').includes('./fonts/'+f));assert(require('fs').readFileSync('fonts/'+f).subarray(0,4).toString()==='wOF2')}
+for(const family of ['zen-maru-gothic','m-plus-rounded-1c'])for(const weight of [400,500,700])for(const subset of ['japanese','latin','latin-ext']){const f=family+'-'+subset+'-'+weight+'-normal.woff2';assert(read('style-upgrade.css').includes('./fonts/'+f));assert(require('fs').readFileSync('fonts/'+f).subarray(0,4).toString()==='wOF2')}
