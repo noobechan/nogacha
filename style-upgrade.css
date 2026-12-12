@@ -713,7 +713,8 @@ html[lang="ja"] .player-ranking-table .ko-player-metrics .ko-font-run{
 .search-group .search-result-stage{padding-block:10px}
 
 /* v0.18.36: add a subtle gap between map and stage labels only in ranking and player records. */
-:is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:2px}
+:is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:1px}
+html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:2px}
 
 
 /* Nogacha Monochrome / Sculpted surfaces
@@ -732,7 +733,7 @@ html[lang="ja"] .player-ranking-table .ko-player-metrics .ko-font-run{
  --header-top:#24272c;--header-bottom:#1a1c20;
  --selected-bg:#e2e6ee;--selected-top:#fafbfe;--selected-bottom:#c9cfd9;--selected-ink:#14171c;
  --selected-border:#e8ebf2;--hover:#242830;
- --crown-accent:#d9bc83;--icon-bg:#23262c;--row-alt:#ffffff03;
+ --crown-accent:#ffffff;--icon-bg:#23262c;--row-alt:#ffffff03;
  --contact:#000000b3;--cast:#00000070;--inner:#00000060;--shine:#ffffff12;
  --shadow:inset 0 1px 0 var(--shine),0 1px 2px var(--contact),0 5px 12px -5px var(--cast);
  --surface-shadow:inset 0 1px 0 var(--panel-glint),inset 0 -1px 0 #00000050,0 2px 3px var(--contact),0 9px 24px -9px var(--cast);
@@ -753,7 +754,7 @@ html[lang="ja"] .player-ranking-table .ko-player-metrics .ko-font-run{
  --header-top:#f6f6f8;--header-bottom:#f3f4f5;
  --selected-bg:#29303b;--selected-top:#3b4554;--selected-bottom:#20252f;--selected-ink:#ffffff;
  --selected-border:#343d4a;--hover:#eaedf0;
- --crown-accent:#ad823c;--icon-bg:#eef0f2;--row-alt:#202d4503;
+ --crown-accent:#000000;--icon-bg:#eef0f2;--row-alt:#202d4503;
  --contact:#252b351d;--cast:#252c3826;--inner:#292e3812;--shine:#ffffff;
  --shadow:inset 0 1px 0 var(--shine),0 1px 2px var(--contact),0 5px 12px -5px var(--cast);
  --surface-shadow:inset 0 1px 0 var(--panel-glint),var(--surface-rim),0 2px 3px var(--contact),0 9px 24px -9px var(--cast);
@@ -830,7 +831,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline-color:var(--acc
 .record-crown .crown-icon,.star-selector .star-choice.filled .crown-icon{
  fill:var(--crown-accent);stroke:var(--crown-accent);
 }
-.star-selector .star-choice:not(.filled) .crown-icon{fill:none;stroke:var(--muted)}
+.star-selector .star-choice:not(.filled) .crown-icon{fill:none;stroke:var(--crown-accent)}
 .record-crown,.record-crown.crown-range,.record-crown.crown-range>span{
  color:var(--crown-accent);transition:none;
 }
@@ -999,8 +1000,8 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
  }
 }
 
-/* v0.19.10: retain the original crown range numeral color independently of the icon. */
-:root[data-theme="light"] .record-crown.crown-range>span{color:#8e672c}
+/* Crown range numerals share the same monochrome theme color as the icon. */
+:root[data-theme="light"] .record-crown.crown-range>span{color:var(--crown-accent)}
 
 /* v0.19.11: nudge only the player name, without moving the avatar or stats. */
 .player-detail-hero>.unit-detail-copy>h1{position:relative;top:.75px}
