@@ -590,7 +590,7 @@ html[lang="ja"] .player-detail-table .stage-map-title{font-family:var(--jp-unifi
 html[lang="ja"] .controls .language button{font-family:var(--jp-unified-font)}
 /* Numeric range labels use the identical Korean family and metrics in both locales. */
 .record-crown.crown-range>span,
-html[lang="ja"] .record-crown.crown-range>span{font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;font-size:.73em;font-weight:700;line-height:1;-webkit-text-stroke:.28px currentColor;transform:translateY(.75px);font-synthesis:none}
+html[lang="ja"] .record-crown.crown-range>span{font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;font-size:.73em;font-weight:700;line-height:1;-webkit-text-stroke:.38px currentColor;transform:translateY(.75px);font-synthesis:none}
 .record-crown.crown-range{gap:2.35px}
 .search-group .search-result-player{--search-picture-size:34px}
 .player-detail-table .player-record-stage{vertical-align:middle}
@@ -714,7 +714,7 @@ html[lang="ja"] .player-ranking-table .ko-player-metrics .ko-font-run{
 
 /* v0.18.36: add a subtle gap between map and stage labels only in ranking and player records. */
 :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:2px}
-html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:3.5px}
+html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:3.25px}
 
 
 /* Nogacha Monochrome / Sculpted surfaces
