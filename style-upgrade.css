@@ -713,8 +713,8 @@ html[lang="ja"] .player-ranking-table .ko-player-metrics .ko-font-run{
 .search-group .search-result-stage{padding-block:10px}
 
 /* v0.18.36: add a subtle gap between map and stage labels only in ranking and player records. */
-:is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:1px}
-html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:2px}
+:is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:2px}
+html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:3px}
 
 
 /* Nogacha Monochrome / Sculpted surfaces
@@ -827,7 +827,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline-color:var(--acc
 }
 @media(prefers-reduced-motion:reduce){.card:hover,.card:active,.back:active,#to-top:active,.stage-rank-more button:active{transform:none}}
 
-/* Crowns keep their gold tones and change instantly with the theme. */
+/* Monochrome crowns and range labels use a shared color. */
 .record-crown .crown-icon,.star-selector .star-choice.filled .crown-icon{
  fill:currentColor;stroke:currentColor;
 }
@@ -1104,4 +1104,20 @@ html[lang="ko"][data-theme="light"] .unit-detail-hero .unit-detail-copy{
    existing .22s ease text color transition rather than animating twice. */
 :is(.stage-ranking-table,.player-detail-table) .stage-map-title>.record-crown{
  top:-1px;margin-inline-start:2.5px;
+}
+
+/* v0.19.18: preserve Japanese crown height and lower only Korean crowns. */
+html[lang="ko"] :is(.stage-ranking-table,.player-detail-table) .stage-map-title>.record-crown{
+ top:-.5px;
+}
+/* Follow the actual inherited text color on every animation frame. Map the
+   existing text red-channel endpoints (32 and 243) to pure black and white.
+   This avoids a second, independent timing curve on the SVG or its number.
+   Older engines retain the existing monochrome color-transition fallback. */
+@supports(color:rgb(from currentColor calc((r - 32) * 255 / 211) calc((r - 32) * 255 / 211) calc((r - 32) * 255 / 211))){
+ .record-crown,.record-crown.crown-range,.star-selector .star-choice{
+  color:rgb(from currentColor calc((r - 32) * 255 / 211) calc((r - 32) * 255 / 211) calc((r - 32) * 255 / 211));
+ }
+ .record-crown,.record-crown.crown-range{transition:none}
+ .star-selector .star-choice{transition:transform .15s}
 }
