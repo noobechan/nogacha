@@ -1031,3 +1031,55 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
  }
  :root .card:active,:root[data-theme="light"] .card:active{box-shadow:inset 0 1px 3px var(--inner)}
 }
+
+/* v0.19.14: luminous light surfaces, with neutral highlights and directional
+   interior relief. No external desktop glow or overlapping side shadows. */
+:root[data-theme="light"]{
+ --light-sheen:linear-gradient(180deg,#ffffffed 0px,#ffffff75 5px,#ffffff2b 15px,transparent 32px);
+ --light-reflection:radial-gradient(ellipse at 50% 0%,#ffffff9c 0%,#ffffff38 34%,transparent 72%);
+ --light-relief:inset 0 1px 0 #ffffff,inset 0 4px 8px -6px #ffffff,inset 0 -3px 6px -4px #4a4a4a38;
+ --light-header-sheen:linear-gradient(180deg,#ffffffbd 0px,#ffffff30 9px,transparent 22px);
+ --light-header-relief:inset 0 1px 0 #ffffff,inset 0 -1px 0 #55555518;
+ --light-panel-shadow:var(--light-relief);
+}
+@media(max-width:800px){
+ :root[data-theme="light"]{
+  --light-sheen:linear-gradient(180deg,#ffffffeb 0px,#ffffff70 4px,#ffffff25 11px,transparent 24px);
+  --light-reflection:radial-gradient(ellipse at 50% 0%,#ffffff82 0%,#ffffff28 38%,transparent 74%);
+  --light-relief:inset 0 1px 0 #ffffff,inset 0 3px 6px -5px #ffffff,inset 0 -3px 5px -4px #4a4a4a35;
+  --light-panel-shadow:var(--light-relief),0 1px 2px var(--contact),0 6px 14px -7px var(--cast);
+ }
+}
+:root[data-theme="light"] :is(.hero,.card,.tablebox,.directory,.suggestions:not(:empty),.stage-record-card,.unit-detail-hero,.stage-unit-chips .unit-chip){
+ background-image:var(--light-sheen),var(--light-reflection),linear-gradient(180deg,var(--surface-top),var(--surface-bottom));
+ background-clip:border-box;
+ box-shadow:var(--light-panel-shadow);
+}
+:root[data-theme="light"] .hero{
+ background-image:var(--light-sheen),var(--light-reflection),linear-gradient(180deg,var(--hero-top),var(--hero-bottom));
+}
+:root[data-theme="light"] :is(.tablebox th,.search-group-title){
+ background-image:var(--light-header-sheen),linear-gradient(180deg,var(--header-top),var(--header-bottom));
+ box-shadow:var(--light-header-relief);
+}
+:root[data-theme="light"] .directory .entry{
+ background-image:linear-gradient(180deg,#ffffff80 0px,transparent 13px),linear-gradient(180deg,var(--surface-top),var(--panel));
+ box-shadow:inset 0 1px 0 #ffffffc4;
+}
+:root[data-theme="light"] :is(.back,#to-top,.stage-rank-more button,.stage-slot){
+ background-image:var(--light-header-sheen),linear-gradient(180deg,var(--surface-top),var(--surface-bottom));
+ box-shadow:var(--light-relief);
+}
+@media(hover:hover){
+ :root[data-theme="light"] .card:hover{
+  background-image:var(--light-sheen),var(--light-reflection),linear-gradient(180deg,var(--surface-top),var(--hover));
+  box-shadow:var(--light-panel-shadow);
+ }
+ :root[data-theme="light"] .directory .entry:hover,
+ :root[data-theme="light"] .stage-unit-chips a.unit-chip:hover{
+  background-image:var(--light-header-sheen),linear-gradient(180deg,var(--surface-top),var(--hover));
+ }
+}
+:root[data-theme="light"] .card:active{
+ box-shadow:inset 0 1px 3px var(--inner);
+}
