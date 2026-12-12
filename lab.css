@@ -286,3 +286,24 @@ main:has(.lab-home-tools){--lab-home-section-gap:27px;--lab-home-edge-gap:26px;p
  .lab-home-grid>.lab-home-card{margin-block:0;border-bottom-width:1px}
  .lab-home-grid>.lab-home-card:nth-child(3){margin-block-start:.85px}
 }
+
+/* Paint all three lower rims independently of zoomed native border snapping.
+   Reserve the original 1px border in layout and preserve the two row gaps. */
+@media(max-width:800px){
+ :root .lab-home-grid>.lab-home-card{
+  position:relative;
+  border-bottom-color:transparent;
+  --lab-home-bottom-rim:var(--line);
+ }
+ .lab-home-grid>.lab-home-card::before{
+  content:"";position:absolute;inset:0 -1px -1px;
+  border-radius:inherit;pointer-events:none;
+  box-shadow:inset 0 -1.2px 0 var(--lab-home-bottom-rim);
+ }
+ @media(hover:hover){
+  :root .lab-home-grid>.lab-home-card:hover{
+   border-bottom-color:transparent;
+   --lab-home-bottom-rim:var(--accent);
+  }
+ }
+}
