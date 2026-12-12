@@ -279,10 +279,11 @@ main:has(.lab-home-tools){--lab-home-section-gap:27px;--lab-home-edge-gap:26px;p
 
 /* Match home tool row spacing to the stage category grid; preserve column gaps. */
 .lab-home-grid{row-gap:12px}
-/* Equal mobile home tool spacing, without card-specific offsets. */
+/* Mobile home tool gaps: 9.2px first, 9.5px second, without stretching cards. */
 @media(max-width:800px){
- .lab-home-grid{row-gap:9.5px}
+ .lab-home-grid{row-gap:9.2px}
  .lab-home-grid>.lab-home-card{margin-block:0;border-bottom-width:1px}
+ .lab-home-grid>.lab-home-card:nth-child(3){margin-block-start:.3px}
 }
 
 /* Paint all three lower rims independently of zoomed native border snapping.
