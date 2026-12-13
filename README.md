@@ -2,8 +2,6 @@
 
 비공식 냥코대전쟁 기캐플 공략 기록 검색·순위 사이트.
 
-にゃんこ大戦争の非公式無課金攻略記録サイト。
-
 - Site: https://noobechan.github.io/nogacha/
 - Production branch: main
 - Maintainer: 싱싱한뉴비
