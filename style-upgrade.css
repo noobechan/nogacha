@@ -1204,3 +1204,7 @@ body[data-site-loading] .wrap{visibility:hidden;pointer-events:none}
 #boot-count{font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
 #boot-retry{margin-top:10px;padding:9px 18px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}
 @media(prefers-reduced-motion:reduce){#site-boot,#boot-progress::-webkit-progress-value{transition:none}}
+
+/* Slightly strengthen the language labels in dark mode only. */
+html[data-theme="dark"] .controls .language button{-webkit-text-stroke:.14px currentColor}
+html[lang="ja"][data-theme="dark"] .controls .language button{-webkit-text-stroke:.22px currentColor}
