@@ -132,6 +132,34 @@ assert(uirun("unitPage().includes('unit-rarity')&&!unitDetail('狂乱ゴム').in
 assert(uirun("lang='jp';unitRarity('狂乱ゴム')==='激レア'"));
 console.log('PASS: canonical unit aggregation, legacy links, unique record counts, aliases and rarity labels');
 
+// Search-only community aliases: all supplied spellings, both locales, ambiguous aliases, and unchanged row markup.
+const requestedAliases=[[19,"샌즈"],[63,"운동회"],[63,"납치"],[99,"대광거신"],[179,"뷰티"],[209,"꼬히칸"],[260,"탐머"],[301,"큐베"],[303,"급당"],[303,"타코야끼"],[319,"살냥이"],[340,"불끈"],[340,"빨머"],[340,"빨머유키"],[404,"2호기"],[404,"초호기"],[418,"광여미"],[437,"초신"],[452,"미냥이"],[452,"현냥이"],[452,"고냥이"],[462,"메필버"],[462,"필버"],[507,"슈냥이"],[507,"메냥이"],[507,"아냥이"],[527,"만쥬"],[531,"쿠마"],[531,"네코쿠마"],[531,"냥코쿠마"],[531,"블쿠"],[531,"블랙쿠마"],[531,"좀쿠마"],[553,"치킨"],[621,"악구가"],[623,"무소유"],[623,"수도승"],[623,"밴드"],[623,"브라스"],[658,"딸배"],[658,"비각"],[659,"타잔"],[675,"테니스"],[689,"10년"],[720,"쿠마"],[720,"악쿠마"],[728,"소라크테스"],[728,"소크라테스"],[771,"닥터노바"],[776,"견습"],[776,"무사"],[776,"견습무사"],[776,"졸병"],[776,"무사냥이"],[780,"닷지"],[780,"닷지볼"],[780,"닷지볼러"],[780,"볼링"],[801,"뉴톤"],[801,"뉴턴"],[819,"목수"],[833,"냥코레인저"],[833,"냥코레인져"],[834,"냥코레인저"],[834,"냥코레인져"],[836,"냥코레인저"],[836,"냥코레인져"],[851,"신문"],[854,"다뷘"],[854,"다윈"]];
+for(const [id,alias] of requestedAliases){
+ assert(uirun("UNIT_SEARCH_ALIASES["+id+"].includes("+JSON.stringify(alias)+")"),'missing alias '+alias);
+ for(const locale of ['kr','jp']){
+  assert(uirun("lang="+JSON.stringify(locale)+";(()=>{const id="+id+",q="+JSON.stringify(alias)+";const present=unitRanking().some(x=>unitIdentity(x.id)==='id:'+id);return !present||searchResults('unit',q).direct.some(x=>unitIdentity(x.id)==='id:'+id&&x.score===0)})()"),'alias search '+locale+' '+alias+' '+id);
+ }
+}
+for(const [q,ids] of [['쿠마',[531,720]],['큐베',[293,301]],['불끈',[3,340]],['냥코레인저',[833,834,836]],['냥코레인져',[833,834,836]]]){
+ assert(uirun("(()=>{const found=searchResults('unit',"+JSON.stringify(q)+").direct.filter(x=>x.score===0).map(x=>unitIdentity(x.id));return "+JSON.stringify(ids)+".every(id=>!unitRanking().some(x=>unitIdentity(x.id)==='id:'+id)||found.includes('id:'+id))})()"));
+}
+assert(uirun("lang='kr';searchResults('unit','覚醒ムート').direct.some(x=>x.id==='ムート'&&x.score===0)"));
+assert(uirun("lang='jp';searchResults('unit','각무').direct.some(x=>x.id==='ムート'&&x.score===0)"));
+assert(uirun(`(()=>{
+ const oldDollar=window.document;
+ const box={innerHTML:''};
+ const oldGet=document.getElementById;document.getElementById=()=>box;
+ try{
+  for(const [locale,title] of [['kr','검색 결과'],['jp','検索結果']]){
+   lang=locale;search({value:'광고무',dataset:{query:'unit'}});
+   if((box.innerHTML.match(/class="search-group-title"/g)||[]).length!==1||!box.innerHTML.includes(title)||box.innerHTML.includes('similar-results')||!box.innerHTML.includes('search-result-unit')||!box.innerHTML.includes('unit-icon-frame')||!box.innerHTML.includes('search-name')||!box.innerHTML.includes('search-meta'))return false;
+  }
+  return true;
+ }finally{document.getElementById=oldGet}
+})()`));
+console.log('PASS: bilingual community aliases, shared aliases, and merged search display');
+
+
 assert(uirun("lang='kr';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('진화 형태는 고려하지 않습니다.')&&!stagePage(k,g.best?.crown).includes('사용 유닛'))"));
 assert(uirun("lang='jp';Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('進化形態は考慮しません。')&&!stagePage(k,g.best?.crown).includes('使用キャラ'))"));
 assert(uirun("['塔','降臨','強襲','超獣','コラボ'].every(c=>catLabel(c)===c+'ステージ')&&catLabel('開眼')==='開眼と狂乱'"));

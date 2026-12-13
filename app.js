@@ -229,7 +229,7 @@ function searchResults(kind,input){
     }
     return [...groups.values()].flatMap(group=>group.sort((a,b)=>Number(b.korean)-Number(a.korean)||order(a,b)));
   };
-  return {direct:grouped(direct).slice(0,40),similar:grouped(similar).slice(0,8)};
+  return {direct:(kind==='unit'?direct.sort(order):grouped(direct)).slice(0,40),similar:(kind==='unit'?similar.sort(order):grouped(similar)).slice(0,8)};
 }
 function playerSearchPlatforms(p){
   const known=new Set();
@@ -276,7 +276,7 @@ function search(input){
     const meta=searchResultMeta(kind,item);
     return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+wrapName(item.label)+'</span>'+(meta?'<small class="search-meta">'+hanText(meta)+'</small>':'')+'</a>';
   }).join('')+'</div>':'';
-  box.innerHTML=group(tr('검색 결과','検索結果'),direct,'direct-results')+group(tr('유사 검색어','類似検索結果'),similar,'similar-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
+  box.innerHTML=group(tr('검색 결과','検索結果'),[...direct,...similar],'direct-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
   if(kind==='player')observePlayerAvatars(box,true);
 }
 const catAssets = {
