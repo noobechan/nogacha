@@ -530,7 +530,7 @@ function observeStageRanking(container){
   },{rootMargin:'0px 0px 450px 0px'});
   stageRankObserver=observer;observer.observe(more);
 }
-function unitRankCell(rank,previous){return rank===null?(previous===null?'':'<span class="unit-unranked-mark">-</span>'):rankCell(rank,previous)}
+function unitRankCell(rank,previous){return rank===null?(previous===null?'':'<span class="unit-unranked-mark">N/A</span>'):rankCell(rank,previous)}
 function unitPage(){
   const ranked=unitRanking();
   return heading(title('units'))+queryBox('unit')+'<div class="unit-ranking-table">'+table(['#',unitText(),tr('사용 횟수','使用回数')],ranked.map(({id,entry,rank},i)=>

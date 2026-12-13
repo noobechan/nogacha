@@ -295,7 +295,7 @@ assert(uirun("unitDetail('catalog:99').includes('unit-detail-hero')&&unitIcon('c
 assert(uirun("(()=>{const box={innerHTML:'',querySelectorAll:()=>[]},prev=document.getElementById;document.getElementById=()=>box;try{lang='kr';search({value:'zzzzzzzzzz',dataset:{query:'stage'}});return !box.innerHTML.includes('search-group-note')&&box.innerHTML.includes('검색 결과 없음')}finally{document.getElementById=prev}})()"));
 console.log('PASS: complete catalog ID coverage, zero-record units and localized search header');
 
-assert(uirun("unitRankCell(null,1).includes('unit-unranked-mark')&&unitRankCell(null,null)===''&&searchResultMeta('unit',{id:'catalog:99',rank:null}).includes('#N/A')"));
+assert(uirun("unitRankCell(null,1).includes('>N/A</span>')&&unitRankCell(null,null)===''&&searchResultMeta('unit',{id:'catalog:99',rank:null}).includes('#N/A')"));
 assert(uirun("unitIdentity('キュウべぇ')==='id:301'&&unitIdentity('タンクキュウべぇ')==='id:301'&&unitRanking().every(x=>unitIdentity(x.id)!=='id:293')"));
 assert(uirun("[28,29,45,62,140,498,499,500].every(id=>!unitCatalog()['catalog:'+id])"));
 console.log('PASS: corrected Tank Kyubey, exclusions, one unranked marker, and empty state transitions');
