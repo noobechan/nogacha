@@ -86,10 +86,12 @@ function bootStatus(label,done=0,total=1,error=false){
  $('boot-status').textContent=label;
  $('boot-progress').max=Math.max(1,total);$('boot-progress').value=done;
  $('boot-count').textContent=error?'':done+' / '+total;
- $('boot-retry').hidden=!error;
+ $('boot-retry').textContent=tr('다시 시도','再試行');$('boot-retry').hidden=!error;
  screen.setAttribute('aria-busy',String(!error));
 }
 function bootBegin(){
+ for(const url of bootAssetUrls.values())if(url.startsWith('blob:'))URL.revokeObjectURL(url);
+ bootAssetUrls.clear();bootAssetImages.clear();bootAssetsReady=false;
  document.body.setAttribute('data-site-loading','');
  const wrap=document.querySelector('.wrap');if(wrap)wrap.inert=true;
  const screen=$('site-boot');if(screen){screen.hidden=false;screen.classList.remove('is-finished')}
@@ -571,7 +573,7 @@ async function resolvePlayerAvatar(p,skipDirect=false){
 }
 function playerAvatar(p){
  const url=bootAssetsReady&&bootAssetSrc(bootAvatarUrl(p.key));
- return '<span class="player-avatar'+(url?' has-avatar':'')+'" data-avatar-player="'+esc(p.key)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>'+(url?'<img src="'+esc(url)+'" alt="" width="96" height="96" decoding="async" referrerpolicy="no-referrer" onerror="this.remove();">':'')+'</span>';
+ return '<span class="player-avatar'+(url?' has-avatar':'')+'" data-avatar-player="'+esc(p.key)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>'+(url?'<img src="'+esc(url)+'" alt="" width="96" height="96" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove(&quot;has-avatar&quot;);this.remove();">':'')+'</span>';
 }
 function sizedAvatar(url,el){
   // Avoid downloading 900px YouTube thumbnails for 30px ranking icons.

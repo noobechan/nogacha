@@ -326,3 +326,24 @@ assert(uirun("(()=>{bootAssetsReady=true;bootAssetUrls.set('sample','blob:sample
 assert(read('app.js').includes('await Promise.all([bootPreloadAssets(),bootPreloadFonts()])')&&read('app.js').includes('if(bootAssetsReady)return;'));
 assert(read('app.js').indexOf('await Promise.all([bootPreloadAssets(),bootPreloadFonts()])')<read('app.js').lastIndexOf('loaded=true;render();bootFinish()'));
 console.log('PASS: atomic startup snapshot, bounded asset preloading and no route-time network lookups');
+
+// Exercise the actual startup coordinator with a blocked asset load and two simultaneous entry requests.
+(async()=>{
+ const sources=Object.fromEntries(['data.json','translations.json','unit-families.json','jdb-translations.json','player-avatars.json'].map(name=>[name,JSON.parse(read(name))]));
+ ui.bootFixtureSources=sources;
+ let releaseAssets,assetStarted;
+ const assetsPending=new Promise(resolve=>{releaseAssets=resolve});
+ const assetsStarted=new Promise(resolve=>{assetStarted=resolve});
+ ui.bootTest={reads:[],renders:[],finished:0,begin:0,assets:()=>{assetStarted();return assetsPending}};
+ uirun("loaded=false;startupPromise=null;bootBegin=()=>bootTest.begin++;bootStatus=()=>{};bootFinish=()=>bootTest.finished++;render=()=>bootTest.renders.push(loaded);bootJson=async(path,validate)=>{bootTest.reads.push(path);const v=bootFixtureSources[path];if(!validate(v))throw Error(path);return v};bootPreloadAssets=()=>bootTest.assets();bootPreloadFonts=async()=>{}");
+ const source=read('app.js');const start=source.lastIndexOf('function load(){');
+ vm.runInContext(source.slice(start,source.lastIndexOf('\nload();')),ui);
+ const one=uirun('load()'),two=uirun('load()');assert.equal(one,two);
+ await assetsStarted;
+ assert.deepEqual(ui.bootTest.renders,[false]);assert.equal(uirun('loaded'),false);
+ assert.equal(ui.bootTest.reads.length,5);assert.equal(new Set(ui.bootTest.reads).size,5);
+ releaseAssets();await one;
+ assert.equal(uirun('loaded'),true);assert.deepEqual(ui.bootTest.renders,[false,true]);assert.equal(ui.bootTest.finished,1);
+ await uirun('load()');assert.equal(ui.bootTest.reads.length,5);assert.equal(ui.bootTest.begin,1);
+ console.log('PASS: all startup JSON once, loading gate until assets settle, no repeated startup after entry');
+})().catch(err=>{console.error(err);process.exitCode=1});
