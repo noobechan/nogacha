@@ -576,7 +576,7 @@ function saveHistoryPage(){
   if(!loaded||!pageReady||!activePageEntry||activePageKey!==labKey(renderedRoute)||pendingPageSnapshot)return;
   const app=$('app'),filters={...labState(renderedRoute)};
   const panel=app.querySelector('.lab-detail-tools details');
-  if(panel)filters.open=panel.open;
+  if(panel)filters.open=labPanelExpanded(panel);
   const snapshot={
     route:activePageKey,filters,region:pendingRegion??region,
     queries:Array.from(app.querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value})),
@@ -707,6 +707,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let pageAnimations=[],filterSerial=0,pendingRegion=null,filterAnimations=[];
 const ease='cubic-bezier(.22,.75,.25,1)';
 function clearPageMotion(){
+  labCancelListMotion();
   pageAnimations.forEach(animation=>animation.cancel());pageAnimations=[];
 }
 function animatePage(reason='route'){
@@ -746,6 +747,7 @@ function transitionPage(reason='route'){animatePage(reason);}
 function transitionPlayerFilter(next){
   if(!['all','kr'].includes(next)||next===(pendingRegion??region))return;
   const serial=++filterSerial;
+  labCancelListMotion();
   filterAnimations.forEach(a=>a.cancel());filterAnimations=[];pendingRegion=null;
   const app=$('app'),body=app.querySelector('.player-ranking-table tbody'),toggle=app.querySelector('.player-tabs');
   if(toggle){toggle.dataset.active=next==='kr'?'second':'first';toggle.querySelectorAll('button[data-region]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.region===next)));}
@@ -866,7 +868,7 @@ $('app').addEventListener('click',e=>{
   }
   const button=e.target.closest('button');
   if(button?.hasAttribute('data-stage-rank-more')){
-    const container=button.closest('.stage-ranking-table');appendStageRankRows(container);
+    const container=button.closest('.stage-ranking-table'),before=labListSnapshot();appendStageRankRows(container);labListAnimate(before);
     if(container?.querySelector('.stage-rank-more'))observeStageRanking(container);
     return;
   }
@@ -927,7 +929,7 @@ for(const event of ['input','change','click','pointerup','keyup'])document.addEv
 window.addEventListener('scroll',()=>queueHistoryPageSave(100),{passive:true});
 $('app').addEventListener('toggle',e=>{
   if(e.target.isConnected&&e.target.matches('.lab-detail-tools details')){
-    labState(renderedRoute).open=e.target.open;queueHistoryPageSave();
+    labState(renderedRoute).open=labPanelExpanded(e.target);queueHistoryPageSave();
   }
 },true);
 window.receiveSheetData=data=>{

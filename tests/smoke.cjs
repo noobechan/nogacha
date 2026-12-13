@@ -276,3 +276,12 @@ for(const f of ['NanumSquareRoundR.woff2','NanumSquareRoundB.woff2']){assert(rea
 // Japanese font files are served locally; large Japanese faces are cached on demand.
 assert(!read('index.html').includes('fonts.googleapis.com'));
 for(const family of ['zen-maru-gothic','m-plus-rounded-1c'])for(const weight of [400,500,700])for(const subset of ['japanese','latin','latin-ext']){const f=family+'-'+subset+'-'+weight+'-normal.woff2';assert(read('style-upgrade.css').includes('./fonts/'+f));assert(require('fs').readFileSync('fonts/'+f).subarray(0,4).toString()==='wOF2')}
+
+// Filter motion is bounded, preserves row identity, and supports reduced motion.
+assert(uirun("labMotionFrames(null,{top:10,scale:1,text:'new'})[0].opacity===0"));
+assert(uirun("labMotionFrames({top:10,text:'same'},{top:10,scale:1,text:'same'})===null"));
+assert(uirun("labMotionFrames({top:50,text:'a'},{top:20,scale:1,text:'a'})[0].transform==='translateY(30px)'"));
+assert(uirun("labPanelExpanded({open:true,dataset:{labExpanded:'false'}})===false&&labPanelExpanded({open:false,dataset:{labExpanded:'true'}})===true"));
+assert(read('lab.js').includes('labResults(true)')&&read('lab.js').includes('labDetail(r,true)')&&read('lab.js').includes('labListAnimate(before)'));
+assert(read('lab.css').includes('details[data-lab-expanded]>.lab-body')&&read('style-upgrade.css').includes('padding-block:5px 3px'));
+console.log('PASS: optical back-button centering and bounded filter/panel animations');

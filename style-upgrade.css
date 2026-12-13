@@ -1176,3 +1176,6 @@ html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>
  html[lang="ko"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:1.5px}
  html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:2.5px}
 }
+
+/* Optical baseline correction: keep the back buttons' existing overall height. */
+.detail-back-nav>a.back{justify-content:center;align-items:center;padding-block:5px 3px}

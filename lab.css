@@ -320,3 +320,9 @@ html[lang="ko"] .lab-home-card>.lab-tool-copy{gap:4px}
 html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy{justify-items:stretch;text-align:start}
 html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>:is(strong,small){display:block;min-width:0;margin:0;text-align:start}
 html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-start:.5px}
+
+/* Expand/collapse in document flow without changing the resting panel geometry. */
+.lab-detail-tools details.lab-panel>summary:after{transition:transform .24s cubic-bezier(.22,.75,.25,1)}
+.lab-detail-tools details[data-lab-expanded]>.lab-body{overflow:hidden}
+.lab-detail-tools details[data-lab-expanded="false"]>summary:after{transform:rotate(-45deg)}
+@media(prefers-reduced-motion:reduce){.lab-detail-tools details.lab-panel>summary:after{transition:none}}
