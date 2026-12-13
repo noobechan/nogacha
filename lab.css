@@ -332,7 +332,8 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-s
 
 /* Creator link on its own centered row; existing four footer controls are unchanged. */
 .footer .lab-footer-creator{display:flex;justify-content:center;align-items:center;margin:0 0 4px}
-.footer .lab-footer-creator>a{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--muted);font:inherit;font-size:11px;line-height:1.25;text-decoration:none;min-height:24px;padding:2px 7px;box-sizing:border-box}
+.footer .lab-footer-creator>a{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--muted);font:400 11px/1.25 KRMixedJapanese,SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;font-synthesis:weight style;font-size-adjust:none;letter-spacing:normal;-webkit-text-stroke:calc(.25px + var(--light-ink-boost, 0px)) currentColor;text-decoration:none;min-height:24px;padding:2px 7px;box-sizing:border-box;word-break:keep-all}
+.footer .lab-footer-creator>a>span{font:inherit;font-synthesis:inherit;font-size-adjust:inherit;letter-spacing:inherit;-webkit-text-stroke:inherit;line-height:inherit}
 .footer .lab-footer-creator>a:hover,.footer .lab-footer-creator>a:focus-visible{color:var(--ink);text-decoration:underline}
 .footer .lab-creator-youtube{width:14px;height:14px;flex:none}
 /* Keep all four controls on a common baseline, including narrow JP layouts. */
