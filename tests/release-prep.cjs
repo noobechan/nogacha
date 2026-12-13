@@ -69,3 +69,23 @@ console.log('PASS: identical footer label wrappers and shared metrics in both lo
 assert(lab.includes("if(a==='install'){e.preventDefault();"));
 assert(lab.includes("if(!e.repeat)e.target.click()"));
 console.log('PASS: all four footer items use anchor layout, install preserves keyboard activation');
+
+/* Exercise the actual progress frame coalescer, including final/error flush. */
+{
+ const stateSource=app.slice(app.indexOf('let bootProgressPending='),app.indexOf('function bootBegin()'));
+ let queued=new Map(),sequence=0;
+ const node=()=>({textContent:'',style:{},hidden:true,max:5,value:0,attrs:{},getAttribute(k){return this.attrs[k]},setAttribute(k,v){this.attrs[k]=v}});
+ const nodes=Object.fromEntries(['site-boot','boot-title','boot-status','boot-progress','boot-progress-fill','boot-count','boot-retry'].map(k=>[k,node()]));
+ const api=new Function('$','tr','requestAnimationFrame','cancelAnimationFrame',stateSource+';return {bootStatus}')(k=>nodes[k],(kr,jp)=>kr,fn=>{const id=++sequence;queued.set(id,fn);return id},id=>queued.delete(id));
+ api.bootStatus('phase',0,100);api.bootStatus('phase',20,100);api.bootStatus('phase',30,100);
+ assert.equal(queued.size,1);assert.equal(nodes['boot-progress'].value,0);
+ const frame=[...queued.values()][0];queued.clear();frame();
+ assert.equal(nodes['boot-progress'].value,30);assert.equal(nodes['boot-progress-fill'].style.transform,'scaleX(0.3)');assert.equal(nodes['boot-count'].textContent,'30%');
+ api.bootStatus('phase',50,100);api.bootStatus('phase',100,100);assert.equal(queued.size,0);assert.equal(nodes['boot-count'].textContent,'100%');
+ api.bootStatus('failed',0,1,true);assert.equal(nodes['boot-retry'].hidden,false);assert.equal(nodes['site-boot'].attrs['aria-busy'],'false');
+ api.bootStatus('retry',0,5);assert.equal(nodes['boot-retry'].hidden,true);
+ assert(read('index.html').includes('id="boot-progress-fill"'));assert(read('style-upgrade.css').includes('transition:transform .18s ease'));
+}
+assert(!lab.match(/function labResetPageState\(\)\{[^}]*clearRenderCache/));
+assert(lab.includes('labRankedSource===ranked&&labRankedKey===key'));
+console.log('PASS: coalesced real progress, completion/error/retry, compositor bar and bounded ranking reuse');

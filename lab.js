@@ -27,15 +27,16 @@ function labMotionKey(el){
 }
 function labVisibleList(){
  const root=$('app'),out=[];if(!root)return out;
- const viewport=window.innerHeight,buffer=120,keys=new Map();
+ const compact=window.matchMedia?.('(max-width:800px) and (pointer:coarse)').matches,viewport=window.innerHeight,buffer=compact?72:120,limit=compact?16:24,keys=new Map();
  for(const el of root.querySelectorAll(labListSelector)){
   if(el.hidden)continue;
   const rect=el.getBoundingClientRect();
   if(!rect.height||rect.bottom < -buffer)continue;
   if(rect.top>viewport+buffer)break;
   const key=labMotionKey(el),n=keys.get(key)||0;keys.set(key,n+1);
-  out.push({el,key:key+'|'+n,top:rect.top,scale:el.offsetHeight?rect.height/el.offsetHeight:1,text:el.textContent});
-  if(out.length>=24)break;
+  const height=el.offsetHeight;
+  out.push({el,key:key+'|'+n,top:rect.top,scale:height?rect.height/height:1,text:el.textContent});
+  if(out.length>=limit)break;
  }
  return out;
 }
@@ -141,8 +142,8 @@ const labNav=(k,l)=>'<a class="lab-action" href="'+esc(href('tools',k))+'">'+esc
 const labPanel=(t,b,o=false)=>'<details class="lab-panel"'+(o?' open':'')+'><summary>'+esc(t)+'</summary><div class="lab-body">'+b+'</div></details>';
 function labState(r=locationRoute()){const k=labKey(r);if(!labFilters.has(k))labFilters.set(k,{});return labFilters.get(k)}
 // Start a clean visit; only a history traversal reapplies that visit's snapshot.
-function labResetPageState(){labInlineClose();labCancelListMotion();labDrag=null;labFilters.clear();labChoices.clear();region='all';clearRenderCache()}
-function labTrack(r){if(!['stage','unit','player','category','map'].includes(r.view))return;const label=$('app').querySelector('h1')?.textContent;if(!label)return;const link=href(r.view,r.key,r.star);labWrite('recent',[{link,label,view:r.view,key:r.key,star:r.star},...labRead('recent',[]).filter(x=>x.link!==link)].slice(0,20))}
+function labResetPageState(){labInlineClose();labCancelListMotion();labDrag=null;labFilters.clear();labChoices.clear();region='all'}
+function labTrack(r){if(!['stage','unit','player','category','map'].includes(r.view))return;const label=$('app').querySelector('h1')?.textContent;if(!label)return;const link=href(r.view,r.key,r.star),recent=labRead('recent',[]);if(recent[0]?.link===link&&recent[0]?.label===label)return;labWrite('recent',[{link,label,view:r.view,key:r.key,star:r.star},...recent.filter(x=>x.link!==link)].slice(0,20))}
 function labHistoryItem(x){let v=x.view,k=x.key,star=x.star;try{if(!v){[v,k,star]=x.link.slice(2).split('/').map(decodeURIComponent)}}catch(_){}let label=x.label,meta=[],pic='';
  if(v==='stage'){const g=stages.get(k);if(g){const r=g.row;label=stageLabel(r);meta=[catLabel(r.category),mapLabel(r)];if(g.crowns.size>1||Number(star)>1)meta.push(crownLabel(Number(star)||[...g.crowns.keys()].sort((a,b)=>a-b)[0]));pic=stageIcon(r)}}
  if(v==='map'){const g=stages.get(maps.get(k)?.[0]);if(g){label=mapLabel(g.row);meta=[catLabel(g.row.category),tr('맵','マップ')];pic=stageIcon(g.row)}}
@@ -153,7 +154,8 @@ function labHistoryItem(x){let v=x.view,k=x.key,star=x.star;try{if(!v){[v,k,star
 }
 function labHistory(){const rows=labRead('recent',[]);return '<div class="lab-history-top"><span>'+esc(tr('최근 20개 페이지','最近20ページ'))+'</span>'+labBtn('clear',tr('기록 지우기','履歴を消去'))+'</div>'+(rows.length?'<div class="lab-history-list">'+rows.map(labHistoryItem).join('')+'</div>':'<div class="lab-panel lab-standard lab-history-empty"><span class="lab-tool-icon">'+labIcon('history')+'</span><strong>'+esc(tr('최근 열람한 기록이 없습니다.','閲覧履歴はありません。'))+'</strong><small>'+esc(tr('스테이지, 유닛 또는 플레이어를 열면 여기에 표시됩니다.','ステージ・キャラ・プレイヤーを開くとここに表示されます。'))+'</small>'+labNav('combo',tr('공략 찾아보기','攻略を探す'))+'</div>')}
 function labPlayerView(scope){const cats=labCategories(labState({view:'players',key:'',star:''}).category),subset=scope==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;if(!cats.length)return null;let last=-1,rank=0;return subset.map(p=>({...p,count:p.posts.filter(r=>labCategoryMatch(r.category,cats)).length})).filter(p=>p.count>0).sort((a,b)=>b.count-a.count||Number(KOREAN_PLAYERS.has(b.key))-Number(KOREAN_PLAYERS.has(a.key))||a.name.localeCompare(b.name)).map((p,i)=>{if(p.count!==last){last=p.count;rank=i+1}return {...p,rank}})}
-function labStageRanking(){const cats=labCategories(labState({view:'decks',key:'',star:''}).category),ranked=stageRanking();if(!cats.length)return ranked;let prev=null,rank=0;return ranked.filter(({g})=>labCategoryMatch(g.row.category,cats)).map(({g},i)=>{if(g.best.slots!==prev){prev=g.best.slots;rank=i+1}return {g,rank}})}
+let labRankedSource=null,labRankedKey='',labRankedCache=[];
+function labStageRanking(){const cats=labCategories(labState({view:'decks',key:'',star:''}).category),ranked=stageRanking();if(!cats.length)return ranked;const key=JSON.stringify([...cats].sort());if(labRankedSource===ranked&&labRankedKey===key)return labRankedCache;let prev=null,rank=0;labRankedSource=ranked;labRankedKey=key;return labRankedCache=ranked.filter(({g})=>cats.includes(g.row.category)).map(({g},i)=>{if(g.best.slots!==prev){prev=g.best.slots;rank=i+1}return {g,rank}})}
 
 let labChanged=new Set(),labHasPrevious=false;
 function labRecordId(r){return String(r.id||JSON.stringify([r.category,r.map,r.stage,r.crown,r.player,r.url]))}
@@ -172,7 +174,7 @@ function labDetail(r=locationRoute(),animate=false){const before=animate?labList
  if(r.view==='unit'){const b=a.querySelector('.unit-detail-table tbody');if(!b)return;for(const row of [...b.rows]){let k='';try{k=decodeURIComponent(row.querySelector('a[href^="#/stage/"]')?.getAttribute('href').split('/')[2]||'')}catch(_){}if(!k){row.remove();continue}row.hidden=!labCategoryMatch(stages.get(k)?.row.category,f.category);if(!row.hidden)n++}if(!n)b.insertAdjacentHTML('beforeend','<tr class="lab-empty"><td colspan="2">'+esc(none())+'</td></tr>')}
  const o=a.querySelector('[data-lab-count]');if(o)o.textContent=tr('표시 기록: ','表示件数: ')+n;labListAnimate(before)}
 function labRank(){const r=locationRoute(),f=labState(r),cat=labCategories(f.category);let ranked,b;
- if(r.view==='players'){b=$('app').querySelector('.player-ranking-table tbody');if(!b)return;b.innerHTML=playerRows().join('')||'<tr><td colspan="3">'+esc(none())+'</td></tr>';observePlayerAvatars(b)}
+ if(r.view==='players'){b=$('app').querySelector('.player-ranking-table tbody');if(!b)return;/* playerPage already renders the selected region/category. */observePlayerAvatars(b)}
  if(r.view==='units'&&cat.length){b=$('app').querySelector('.unit-ranking-table tbody');const m=new Map();for(const x of records)if(validRecord(x)&&labCategoryMatch(x.category,cat))for(const u of recordUnitKeys(x.units).filter(isUnit))m.set(u,(m.get(u)||0)+1);ranked=[...units.keys()].map(u=>[u,m.get(u)||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));let last=-1,rank=0;if(b)b.innerHTML=ranked.map(([u,n],i)=>{const same=n===last;if(!same){rank=i+1;last=n}return row(n===0?unitRankCell(null,i&&ranked[i-1][1]===0?null:undefined):(same?'':rank),unitLink(u,'unit-ranking-link'),n)}).join('')||'<tr><td colspan="3">'+esc(none())+'</td></tr>'}
 }
 
@@ -198,7 +200,7 @@ function labEnhance(c,r){labInlineClose();const v=r.view,f=labState(r);labFitSta
  if(['unit','player'].includes(v)&&c.querySelector('.unit-detail-hero')){c.querySelector('.unit-detail-hero').insertAdjacentHTML('afterend','<div class="lab-detail-tools">'+labControls(r)+'</div>');labDetail(r)}
  if(['players','units','decks'].includes(v)){const target=c.querySelector(v==='players'?'.player-ranking-table':v==='units'?'.unit-ranking-table':'.stage-ranking-table');target?.insertAdjacentHTML('beforebegin','<div class="lab-rank-filter'+(v==='players'?' lab-player-rank-filter':'')+'">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+'</div>');if(v==='players'){const tabs=c.querySelector('.player-tabs'),filter=c.querySelector('.lab-player-rank-filter');if(tabs&&filter)filter.append(tabs)}labRank()}
  labTrack(r);if(v==='tools'&&['combo','recent'].includes(r.key))labResults();if(v==='tools'&&r.key==='history')observePlayerAvatars(c);
- const footer=$('sync')?.parentElement;if(footer){footer.querySelector('.lab-footer')?.remove();footer.querySelector('.lab-footer-creator')?.remove();footer.insertAdjacentHTML('beforeend','<div class="lab-footer">'+labFooterControls()+'</div><div class="lab-footer-creator"><a href="https://www.youtube.com/channel/UC5ZOxYUst4kOWmI-EcBtrWQ" target="_blank" rel="noopener noreferrer"><svg class="lab-creator-youtube" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="4" fill="#ff0033"/><path d="M10 8.5 16 12 10 15.5Z" fill="#fff"/></svg><span>싱싱한뉴비</span></a></div>')}
+ const footer=$('sync')?.parentElement;if(footer&&(footer.dataset.footerLocale!==lang||!footer.querySelector('.lab-footer')||!footer.querySelector('.lab-footer-creator'))){footer.dataset.footerLocale=lang;footer.querySelector('.lab-footer')?.remove();footer.querySelector('.lab-footer-creator')?.remove();footer.insertAdjacentHTML('beforeend','<div class="lab-footer">'+labFooterControls()+'</div><div class="lab-footer-creator"><a href="https://www.youtube.com/channel/UC5ZOxYUst4kOWmI-EcBtrWQ" target="_blank" rel="noopener noreferrer"><svg class="lab-creator-youtube" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="4" fill="#ff0033"/><path d="M10 8.5 16 12 10 15.5Z" fill="#fff"/></svg><span>싱싱한뉴비</span></a></div>')}
 }
 
 function labPage(k){const f=labState(),h=t=>back('','',title(''))+heading(t);

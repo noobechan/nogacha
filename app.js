@@ -81,14 +81,39 @@ function bootAssetList(){
  }
  return [...urls];
 }
+// One progress paint per frame; phase changes and error/completion remain immediate.
+let bootProgressPending=null,bootProgressFrame=0,bootProgressLabel='';
+function paintBootStatus(){
+ bootProgressFrame=0;
+ const state=bootProgressPending;bootProgressPending=null;if(!state)return;
+ const {label,done,total,error}=state,screen=$('site-boot');if(!screen)return;
+ const setText=(id,value)=>{const el=$(id);if(el&&el.textContent!==value)el.textContent=value};
+ setText('boot-title',tr('접속 준비 중','接続準備中'));
+ setText('boot-status',label);
+ const progress=$('boot-progress'),max=Math.max(1,total),value=Math.max(0,Math.min(done,max));
+ if(progress.max!==max)progress.max=max;if(progress.value!==value)progress.value=value;
+ const fill=$('boot-progress-fill'),ratio=value/max,transform='scaleX('+ratio+')';
+ if(fill&&fill.style.transform!==transform)fill.style.transform=transform;
+ setText('boot-count',error?'':Math.floor(Math.min(1,Math.max(0,done/Math.max(1,total)))*100)+'%');
+ setText('boot-retry',tr('다시 시도','再試行'));
+ if($('boot-retry').hidden===error)$('boot-retry').hidden=!error;
+ if(screen.getAttribute('aria-busy')!==String(!error))screen.setAttribute('aria-busy',String(!error));
+ bootProgressLabel=label;
+}
 function bootStatus(label,done=0,total=1,error=false){
- const screen=$('site-boot');if(!screen)return;
- $('boot-title').textContent=tr('접속 준비 중','接続準備中');
- $('boot-status').textContent=label;
- $('boot-progress').max=Math.max(1,total);$('boot-progress').value=done;
- $('boot-count').textContent=error?'':Math.floor(Math.min(1,Math.max(0,done/Math.max(1,total)))*100)+'%';
- $('boot-retry').textContent=tr('다시 시도','再試行');$('boot-retry').hidden=!error;
- screen.setAttribute('aria-busy',String(!error));
+ bootProgressPending={label,done,total,error};
+ if(label!==bootProgressLabel||error||done>=total||typeof requestAnimationFrame!=='function'){
+  if(bootProgressFrame)cancelAnimationFrame(bootProgressFrame);paintBootStatus();
+ }else if(!bootProgressFrame)bootProgressFrame=requestAnimationFrame(paintBootStatus);
+}
+function bootYieldPaint(){
+ if(typeof requestAnimationFrame!=='function'||document.hidden)return Promise.resolve();
+ return new Promise(resolve=>{
+  let first=0,second=0,timer=0,settled=false;
+  const finish=()=>{if(settled)return;settled=true;clearTimeout(timer);if(first)cancelAnimationFrame(first);if(second)cancelAnimationFrame(second);resolve()};
+  timer=setTimeout(finish,100);
+  first=requestAnimationFrame(()=>{first=0;second=requestAnimationFrame(finish)});
+ });
 }
 function bootBegin(){
  for(const url of bootAssetUrls.values())if(url.startsWith('blob:'))URL.revokeObjectURL(url);
@@ -356,8 +381,9 @@ function searchResults(kind,input){
     else if(Number.isFinite(score.similar))similar.push(item);
   };
   if(kind==='stage'){
-    const ranks=new Map((locationRoute().view==='decks'?labStageRanking():stageRanking()).map(({g,rank})=>[stageKey(g.row),rank]));
-    for(const [id,{row:r}] of stages){if(locationRoute().view==='decks'&&!labCategoryMatch(r.category,labState().category))continue;
+    const filtered=locationRoute().view==='decks',selected=filtered?labCategories(labState().category):[];
+    const ranks=new Map((filtered?labStageRanking():stageRanking()).map(({g,rank})=>[stageKey(g.row),rank]));
+    for(const [id,{row:r}] of stages){if(selected.length&&!selected.includes(r.category))continue;
       add(id,stageLabel(r),[r.stage,r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)],mapLabel(r),ranks.get(id)??null);
     }
   } else if(kind==='unit') for(const {id:u,rank} of unitRanking()){
@@ -789,14 +815,15 @@ function moveNavIndicator(){
     clearTimeout(navSettleTimer);nav.classList.remove('nav-ready','nav-moving');previousNavView=null;return;
   }
   const view=active.dataset.view;
+  const width=active.offsetWidth,height=active.offsetHeight,left=active.offsetLeft,top=active.offsetTop;
   const changed=previousNavView!==null&&previousNavView!==view&&nav.classList.contains('nav-ready');
   if(changed&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     clearTimeout(navSettleTimer);nav.classList.add('nav-moving');
     navSettleTimer=setTimeout(()=>nav.classList.remove('nav-moving'),320);
   }
   previousNavView=view;
-  indicator.style.width=active.offsetWidth+'px';indicator.style.height=active.offsetHeight+'px';
-  indicator.style.transform='translate('+active.offsetLeft+'px,'+active.offsetTop+'px)';
+  indicator.style.width=width+'px';indicator.style.height=height+'px';
+  indicator.style.transform='translate('+left+'px,'+top+'px)';
   indicator.style.opacity='1';nav.classList.add('nav-ready');
 }
 function updateNav(active){
@@ -858,11 +885,12 @@ function render(){
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){
   const theme=resolveSiteTheme(manualTheme,systemTheme.matches);
-  document.documentElement.dataset.theme=theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#000000':'#ffffff');
-  $('theme-toggle').dataset.active=theme==='dark'?'second':'first';
+  const root=document.documentElement,themeMeta=document.querySelector('meta[name="theme-color"]'),themeColor=theme==='dark'?'#000000':'#ffffff',toggle=$('theme-toggle'),segment=theme==='dark'?'second':'first';
+  if(root.dataset.theme!==theme)root.dataset.theme=theme;
+  if(themeMeta?.getAttribute('content')!==themeColor)themeMeta?.setAttribute('content',themeColor);
+  if(toggle.dataset.active!==segment)toggle.dataset.active=segment;
   for(const [id,label] of [['light',tr('라이트 모드','ライトモード')],['dark',tr('다크 모드','ダークモード')]]){
-    $(id).setAttribute('aria-pressed',theme===id);$(id).setAttribute('aria-label',label);$(id).title=label;
+    const button=$(id),pressed=String(theme===id);if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);if(button.title!==label)button.title=label;
   }
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -883,19 +911,22 @@ function animatePage(reason='route'){
   if(reason==='route'&&!restoring)window.scrollTo({top:0,left:0,behavior:'instant'});
   if(!animate)return;
   const content=app.firstElementChild;
-  // Animate only a bounded set of visible elements, even in long ranking tables.
-  const targets=[];
+  // Animate visible elements only; avoid excessive simultaneous layers on touch devices.
+  const compact=matchMedia('(max-width:800px) and (pointer:coarse)').matches;
+  const targets=[],limit=compact?12:14,viewport=window.innerHeight;
   for(const section of content.children){
+    if(targets.length>=limit)break;
     const rect=section.getBoundingClientRect();
-    if(!rect.height||rect.bottom<=0||rect.top>=innerHeight)continue;
+    if(!rect.height||rect.bottom<=0||rect.top>=viewport)continue;
     const rows=section.matches('.directory')?section.children:
       section.querySelector('tbody')?.rows||section.querySelector('.grid')?.children;
     if(rows){
       const head=section.querySelector('thead');
-      if(head)targets.push(head);
+      if(head&&head.getBoundingClientRect().bottom>0)targets.push(head);
       for(const item of rows){
-        if(targets.length>=14||item.getBoundingClientRect().top>=innerHeight)break;
-        targets.push(item);
+        if(targets.length>=limit)break;
+        const rect=item.getBoundingClientRect();if(rect.top>=viewport)break;
+        if(rect.height&&rect.bottom>0)targets.push(item);
       }
     }else targets.push(section);
   }
@@ -956,8 +987,9 @@ $('app').addEventListener('touchend',event=>{
   if(i>=0&&next>=0&&next<mainPages.length)navigateSiteHash(href(mainPages[next]));
 },{passive:true});
 const topButton=$('to-top');
-function updateTopButton(){topButton.hidden=window.scrollY<window.innerHeight;}
-window.addEventListener('scroll',updateTopButton,{passive:true});
+function updateTopButton(){const hidden=window.scrollY<window.innerHeight;if(topButton.hidden!==hidden)topButton.hidden=hidden;}
+let topButtonFrame=0;
+window.addEventListener('scroll',()=>{if(!topButtonFrame)topButtonFrame=requestAnimationFrame(()=>{topButtonFrame=0;updateTopButton()})},{passive:true});
 window.addEventListener('resize',updateTopButton);
 topButton.onclick=()=>{
   const app=$('app');app.focus({preventScroll:true});
@@ -978,7 +1010,7 @@ $('app').addEventListener('keydown',e=>{
   if(e.key==='ArrowUp'&&index===0){field.focus();return}
   links[e.key==='ArrowDown'?Math.min(index+1,links.length-1):index<0?links.length-1:index-1].focus();
 });
-window.addEventListener('resize',moveNavIndicator);
+window.addEventListener('resize',()=>{cancelAnimationFrame(navFrame);navFrame=requestAnimationFrame(moveNavIndicator)},{passive:true});
 window.addEventListener('pageshow',event=>{
   // A BFCache return already has its live DOM and settings; do not rebuild it.
   if(event.persisted){labInlineClose();syncHistoryRoute();updateTopButton();}
@@ -1164,12 +1196,14 @@ function load(){
     get('jdb-translations.json',v=>object(v?.translations?.maps)&&object(v?.unitFamilies)),
     get('player-avatars.json',v=>object(v?.players),true)
    ]);
+   await bootYieldPaint();
    curated=labels;jdb=overlay.translations;jdbFamilies=bootMergeFamilies(seed,overlay.unitFamilies);
    window.NogachaJDBResult={...overlay,unitFamilies:jdbFamilies};
    avatarManifest=avatars.players||{};
    labSnapshot(data);rebuild(data.records);updated=data.updated||'';
    await Promise.all([bootPreloadAssets(),bootPreloadFonts()]);
    bootStatus(tr('화면을 준비하는 중…','画面を準備中…'),1,1);
+   await bootYieldPaint();
    clearRenderCache();unitRanking();stageRanking();
    loaded=true;render();bootFinish();
   }catch(err){
