@@ -27,7 +27,7 @@ function labMotionKey(el){
 }
 function labVisibleList(){
  const root=$('app'),out=[];if(!root)return out;
- const compact=window.matchMedia?.('(max-width:800px) and (pointer:coarse)').matches,viewport=window.innerHeight,buffer=compact?72:120,limit=compact?16:24,keys=new Map();
+ const compact=window.matchMedia?.('(max-width:800px) and (pointer:coarse)').matches,viewport=window.innerHeight,buffer=compact?48:120,limit=compact?10:24,keys=new Map();
  for(const el of root.querySelectorAll(labListSelector)){
   if(el.hidden)continue;
   const rect=el.getBoundingClientRect();
@@ -173,10 +173,21 @@ function labDetail(r=locationRoute(),animate=false){const before=animate?labList
  if(r.view==='player'){const p=players.find(x=>x.key===r.key),b=a.querySelector('.player-detail-table tbody');if(!p||!b)return;const rs=labSort(p.posts.filter(x=>labMatches(x,f)),f.sort||'recent');n=rs.length;b.innerHTML=playerRecordRows(rs).join('')||'<tr><td colspan="4">'+esc(none())+'</td></tr>'}
  if(r.view==='unit'){const b=a.querySelector('.unit-detail-table tbody');if(!b)return;for(const row of [...b.rows]){let k='';try{k=decodeURIComponent(row.querySelector('a[href^="#/stage/"]')?.getAttribute('href').split('/')[2]||'')}catch(_){}if(!k){row.remove();continue}row.hidden=!labCategoryMatch(stages.get(k)?.row.category,f.category);if(!row.hidden)n++}if(!n)b.insertAdjacentHTML('beforeend','<tr class="lab-empty"><td colspan="2">'+esc(none())+'</td></tr>')}
  const o=a.querySelector('[data-lab-count]');if(o)o.textContent=tr('표시 기록: ','表示件数: ')+n;labListAnimate(before)}
-function labRank(){const r=locationRoute(),f=labState(r),cat=labCategories(f.category);let ranked,b;
- if(r.view==='players'){b=$('app').querySelector('.player-ranking-table tbody');if(!b)return;/* playerPage already renders the selected region/category. */observePlayerAvatars(b)}
- if(r.view==='units'&&cat.length){b=$('app').querySelector('.unit-ranking-table tbody');const m=new Map();for(const x of records)if(validRecord(x)&&labCategoryMatch(x.category,cat))for(const u of recordUnitKeys(x.units).filter(isUnit))m.set(u,(m.get(u)||0)+1);ranked=[...units.keys()].map(u=>[u,m.get(u)||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));let last=-1,rank=0;if(b)b.innerHTML=ranked.map(([u,n],i)=>{const same=n===last;if(!same){rank=i+1;last=n}return row(n===0?unitRankCell(null,i&&ranked[i-1][1]===0?null:undefined):(same?'':rank),unitLink(u,'unit-ranking-link'),n)}).join('')||'<tr><td colspan="3">'+esc(none())+'</td></tr>'}
+// Filter ranking before building markup instead of replacing a second full table.
+let labUnitRankSource=null,labUnitRankKey='',labUnitRankCache=[];
+function labUnitRanking(){
+ const cat=labCategories(labState({view:'units',key:'',star:''}).category),all=unitRanking();
+ if(!cat.length)return all;
+ const key=JSON.stringify([...cat].sort());
+ if(labUnitRankSource===all&&labUnitRankKey===key)return labUnitRankCache;
+ const m=new Map();
+ for(const x of records)if(validRecord(x)&&cat.includes(x.category))for(const u of recordUnitKeys(x.units).filter(isUnit))m.set(u,(m.get(u)||0)+1);
+ let last=-1,rank=0;
+ const ranked=[...units.keys()].map(u=>[u,m.get(u)||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+ labUnitRankSource=all;labUnitRankKey=key;
+ return labUnitRankCache=ranked.map(([id,count],i)=>{if(count!==last){rank=i+1;last=count}return {id,entry:{count},rank:count?rank:null}});
 }
+function labRank(){/* Ranking markup is built once, with its filters, in the page builder. */}
 
 let labStageTitleObserver=null;
 function labFitStageTitle(c){

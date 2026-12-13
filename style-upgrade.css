@@ -1261,3 +1261,9 @@ html[lang="ko"] .han-glyph{
 @media(max-width:800px) and (pointer:coarse){
  .tablebox,.hero,body,.top,.directory{transition-property:background-color,color,border-color,transform}
 }
+
+/* Preserve final colors and shadows while reducing repaint work on touch devices. */
+@media(max-width:800px) and (pointer:coarse){
+ .tablebox a,.directory a,.stage-record-card a,.unit-ranking-table .unit-icon,.player-avatar img{transition-property:color,transform,opacity}
+ .tap-pulse{box-shadow:none}
+}

@@ -1,5 +1,5 @@
-const CACHE='nogacha-v78';
-const CORE=["./","index.html","icon-book.png?v=9","manifest.webmanifest?v=9","fonts/NanumSquareRoundR.woff2","fonts/NanumSquareRoundB.woff2","style-upgrade.css?v=0.19.45","lab.css?v=49","config.js","manual-review.js?v=0.11","unit-catalog.js?v=2","site-upgrade.js?v=0.18.42","lab.js?v=38","app.js?v=0.20.18"];
+const CACHE='nogacha-v79';
+const CORE=["./","index.html","icon-book.png?v=9","manifest.webmanifest?v=9","fonts/NanumSquareRoundR.woff2","fonts/NanumSquareRoundB.woff2","style-upgrade.css?v=0.19.46","lab.css?v=49","config.js","manual-review.js?v=0.11","unit-catalog.js?v=2","site-upgrade.js?v=0.18.42","lab.js?v=39","app.js?v=0.20.19"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('nogacha-v')&&k!==CACHE).map(k=>caches.delete(k))))));
 self.addEventListener('fetch',e=>{

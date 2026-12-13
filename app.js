@@ -168,7 +168,7 @@ function bootDirectImage(url,signal){
   const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);signal.removeEventListener('abort',abort);img.onload=img.onerror=null;if(ok){bootAssetImages.set(url,img);bootAssetUrls.set(url,url)}else img.removeAttribute('src');resolve(ok)};
   const abort=()=>finish(false),timer=setTimeout(abort,3500);
   signal.addEventListener('abort',abort,{once:true});
-  img.referrerPolicy='no-referrer';img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=url;
+  img.decoding='async';img.referrerPolicy='no-referrer';img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=url;
  });
 }
 async function bootLoadAsset(url,signal){
@@ -203,7 +203,14 @@ async function bootLoadPlayer(p,signal){
  return false;
 }
 async function bootPreloadAssets(){
- const urls=bootAssetList(),ctrl=new AbortController();let next=0,done=0,avatarDone=0;
+ const urls=bootAssetList(),ctrl=new AbortController();let done=0,avatarDone=0;
+ const compact=mobileRenderBudget();let lastYield=performance.now(),yieldPending=null;
+ const yieldIfBusy=()=>{
+  if(!compact)return null;
+  if(yieldPending)return yieldPending;
+  if(performance.now()-lastYield<8)return null;
+  yieldPending=new Promise(resolve=>setTimeout(()=>{lastYield=performance.now();yieldPending=null;resolve()},0));return yieldPending;
+ };
  const total=urls.length+players.length;
  const progress=()=>bootStatus(tr('유닛 이미지와 프로필을 준비하는 중…','キャラ画像とプロフィールを準備中…'),done+avatarDone,total);
  const timer=setTimeout(()=>ctrl.abort(),25000);
@@ -211,7 +218,7 @@ async function bootPreloadAssets(){
  // Manifest-backed profiles and missing profiles have separate worker pools:
  // a slow account lookup must not hold up the 161 already verified profiles.
  const pool=async(items,concurrency,signal,work)=>{let at=0;await Promise.all(Array.from({length:Math.min(concurrency,items.length)},async()=>{
-  while(at<items.length&&!signal.aborted){const item=items[at++];await work(item);}
+  while(at<items.length&&!signal.aborted){const item=items[at++];await work(item);const pause=yieldIfBusy();if(pause)await pause;}
  }))};
  const known=players.filter(p=>bootAvatarUrl(p.key)),missing=players.filter(p=>!bootAvatarUrl(p.key));
  const profile=async p=>{try{await bootLoadPlayer(p,avatarCtrl.signal)}catch(_){}finally{avatarDone++;progress()}};
@@ -329,21 +336,22 @@ const queryLabel=k=>({stage:tr('스테이지 검색','ステージ検索'),unit:
 const queryBox=k=>`<label class="query"><span>${esc(queryLabel(k))}</span><input type="search" data-query="${k}" aria-label="${esc(queryLabel(k))}" placeholder="${esc(queryLabel(k))}" autocomplete="off"></label><div class="suggestions" id="results-${k}"></div>`;
 // Search ignores spacing, punctuation, case, width and hiragana/katakana differences.
 const normalize=s=>String(s??'').normalize('NFKC').toLowerCase().trim();
-const searchKey=s=>normalize(s).replace(/[\s\p{P}\p{S}]/gu,'').replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
+const searchKeyCache=new Map();
+const searchKey=s=>{const raw=String(s??'');if(searchKeyCache.has(raw))return searchKeyCache.get(raw);const key=normalize(raw).replace(/[\s\p{P}\p{S}]/gu,'').replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));if(searchKeyCache.size>=8192)searchKeyCache.clear();searchKeyCache.set(raw,key);return key};
 // Damerau-Levenshtein-style substring distance: insertion, deletion, substitution and adjacent swaps.
 // A free prefix/suffix permits a typo within a longer name.
 function substringDistance(query,target){
   const a=Array.from(query),b=Array.from(target);
   if(!a.length||!b.length)return a.length||b.length;
-  let older=null,prev=new Array(b.length+1).fill(0);
+  let older=new Array(b.length+1),prev=new Array(b.length+1).fill(0),next=new Array(b.length+1);
   for(let i=1;i<=a.length;i++){
-    const next=[i];
+    next[0]=i;
     for(let j=1;j<=b.length;j++){
       let cost=Math.min(prev[j]+1,next[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
       if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])cost=Math.min(cost,older[j-2]+1);
       next[j]=cost;
     }
-    older=prev;prev=next;
+    const spare=older;older=prev;prev=next;next=spare;
   }
   return Math.min(...prev);
 }
@@ -513,6 +521,8 @@ function stagePage(key,requested){
     cards+'<p class="stage-evolution-note">'+esc(tr('진화 형태는 고려하지 않습니다.','進化形態は考慮しません。'))+'</p>';
 }
 const STAGE_RANK_BATCH=40;
+const mobileRenderBudget=()=>typeof matchMedia==='function'&&matchMedia('(max-width:800px) and (pointer:coarse)').matches;
+const progressiveRankSelector='.stage-ranking-table,.unit-ranking-table[data-stage-rank-count]';
 function stageRankRows(ranked,start=0,count=STAGE_RANK_BATCH){
   return ranked.slice(start,start+count).map(({g,rank},offset)=>{
     const i=start+offset;
@@ -533,8 +543,8 @@ function stopStageRankLoading(){
 }
 function appendStageRankRows(container,count=STAGE_RANK_BATCH){
   if(!container?.isConnected)return;
-  const ranked=labStageRanking(),start=Number(container.dataset.stageRankCount)||0;
-  const next=stageRankRows(ranked,start,count);
+  const unitList=container.classList?.contains('unit-ranking-table'),ranked=unitList?labUnitRanking():labStageRanking(),start=Number(container.dataset.stageRankCount)||0;
+  const next=unitList?unitRankRows(ranked,start,count):stageRankRows(ranked,start,count);
   if(!next.length){container.querySelector('.stage-rank-more')?.remove();stopStageRankLoading();return}
   container.querySelector('tbody').insertAdjacentHTML('beforeend',next.join(''));
   const end=start+next.length;container.dataset.stageRankCount=String(end);
@@ -557,10 +567,16 @@ function observeStageRanking(container){
   stageRankObserver=observer;observer.observe(more);
 }
 function unitRankCell(rank,previous){return rank===null?(previous===null?'':'<span class="unit-unranked-mark">N/A</span>'):rankCell(rank,previous)}
+function unitRankRows(ranked,start=0,count=ranked.length){
+  return ranked.slice(start,start+count).map(({id,entry,rank},offset)=>{
+    const i=start+offset;
+    return row(unitRankCell(rank,i?ranked[i-1].rank:undefined),unitLink(id,'unit-ranking-link'),entry.count);
+  });
+}
 function unitPage(){
-  const ranked=unitRanking();
-  return heading(title('units'))+queryBox('unit')+'<div class="unit-ranking-table">'+table(['#',unitText(),tr('사용 횟수','使用回数')],ranked.map(({id,entry,rank},i)=>
-    row(unitRankCell(rank,i?ranked[i-1].rank:undefined),unitLink(id,'unit-ranking-link'),entry.count)))+'</div>';
+  const ranked=labUnitRanking(),progressive=mobileRenderBudget(),first=unitRankRows(ranked,0,progressive?STAGE_RANK_BATCH:ranked.length);
+  const more=first.length<ranked.length?'<div class="stage-rank-more"><button type="button" data-stage-rank-more>'+esc(tr('더 보기','もっと見る'))+'</button></div>':'';
+  return heading(title('units'))+queryBox('unit')+'<div class="unit-ranking-table"'+(progressive?' data-stage-rank-count="'+first.length+'"':'')+'>'+table(['#',unitText(),tr('사용 횟수','使用回数')],first)+more+'</div>';
 }
 function unitDetail(u){
   u=canonicalUnit(u);
@@ -639,9 +655,9 @@ async function resolvePlayerAvatar(p,skipDirect=false,signal){
   if(accounts.size===1){const [account,count]=[...accounts][0];if(count>=2)urls.unshift(avatarUrl('youtube',account));}
   return [...new Set(urls)];
 }
-function playerAvatar(p){
+function playerAvatar(p,eager=false){
  const url=bootAssetsReady&&bootPlayerImages.get(p.key);
- return '<span class="player-avatar'+(url?' has-avatar':'')+'" data-avatar-player="'+esc(p.key)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>'+(url?'<img src="'+esc(url)+'" alt="" width="96" height="96" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove(&quot;has-avatar&quot;);this.remove();">':'')+'</span>';
+ return '<span class="player-avatar'+(url?' has-avatar':'')+'" data-avatar-player="'+esc(p.key)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>'+(url?'<img src="'+esc(url)+'" alt="" width="96" height="96" '+(eager?'loading="eager"':'loading="lazy"')+' decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove(&quot;has-avatar&quot;);this.remove();">':'')+'</span>';
 }
 function sizedAvatar(url,el){
   // Avoid downloading 900px YouTube thumbnails for 30px ranking icons.
@@ -731,7 +747,7 @@ function playerRecordRows(posts){
 function playerDetail(key){
   const p=players.find(x=>x.key===key);if(!p)return none();
   const posts=[...p.posts].sort((a,b)=>(Number.isFinite(dateValue(b))?dateValue(b):0)-(Number.isFinite(dateValue(a))?dateValue(a):0));
-  return back('players','',title('players'))+'<div class="unit-detail-hero player-detail-hero">'+playerAvatar(p)+'<div class="unit-detail-copy">'+heading(valueLabel(p.name),true)+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p></div></div>`+
+  return back('players','',title('players'))+'<div class="unit-detail-hero player-detail-hero">'+playerAvatar(p,true)+'<div class="unit-detail-copy">'+heading(valueLabel(p.name),true)+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p></div></div>`+
     '<div class="player-detail-table">'+table([stageText(),countText(),dateText(),tr('링크','リンク')],playerRecordRows(posts))+'<p class="avatar-attribution"><a href="https://unavatar.io" target="_blank" rel="noopener">Avatars provided by Unavatar</a></p></div>';
 }
 const mainPages=['','decks','units','players'];
@@ -765,10 +781,11 @@ function saveHistoryPage(){
   const snapshot={
     route:activePageKey,filters,region:pendingRegion??region,
     queries:Array.from(app.querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value})),
-    rankCount:Number(app.querySelector('.stage-ranking-table')?.dataset.stageRankCount)||0,
+    rankCount:Number(app.querySelector(progressiveRankSelector)?.dataset.stageRankCount)||0,
     scroll:window.scrollY
   };
   const copy=JSON.stringify(snapshot);
+  if(historyPageCache.has(activePageEntry)&&JSON.stringify(historyPageCache.get(activePageEntry))===copy)return;
   historyPageCache.set(activePageEntry,JSON.parse(copy));
   try{sessionStorage.setItem(historyPageKey(activePageEntry),copy)}catch(_){}
 }
@@ -799,7 +816,7 @@ function restoreHistoryPage(route){
   pendingPageSnapshot=null;
   pageReady=true;
   if(!s)return;
-  const app=$('app'),rankTable=app.querySelector('.stage-ranking-table');
+  const app=$('app'),rankTable=app.querySelector(progressiveRankSelector);
   const count=Number(rankTable?.dataset.stageRankCount)||0;
   if(rankTable&&s.rankCount>count)appendStageRankRows(rankTable,s.rankCount-count);
   for(const q of s.queries||[]){
@@ -875,7 +892,7 @@ function render(){
   }
   stopStageRankLoading();
   $('app').replaceChildren(content);
-  if(v==='decks')observeStageRanking(content.querySelector('.stage-ranking-table'));
+  if(v==='decks'||v==='units'||v==='catalog')observeStageRanking(content.querySelector(progressiveRankSelector));
   observePlayerAvatars(v==='players'||v==='player'?content:null);
   renderedRoute=route;
   applyTheme();
@@ -912,13 +929,13 @@ function animatePage(reason='route'){
   if(!animate)return;
   const content=app.firstElementChild;
   // Animate visible elements only; avoid excessive simultaneous layers on touch devices.
-  const compact=matchMedia('(max-width:800px) and (pointer:coarse)').matches;
-  const targets=[],limit=compact?12:14,viewport=window.innerHeight;
+  const compact=mobileRenderBudget();
+  const targets=[],limit=compact?8:14,viewport=window.innerHeight;
   for(const section of content.children){
     if(targets.length>=limit)break;
     const rect=section.getBoundingClientRect();
     if(!rect.height||rect.bottom<=0||rect.top>=viewport)continue;
-    const rows=section.matches('.directory')?section.children:
+    const rows=section.matches('.directory,.stage-record-cards,.lab-history-list,#lab-results')?section.children:
       section.querySelector('tbody')?.rows||section.querySelector('.grid')?.children;
     if(rows){
       const head=section.querySelector('thead');
@@ -1062,7 +1079,7 @@ $('app').addEventListener('click',e=>{
   }
   const button=e.target.closest('button');
   if(button?.hasAttribute('data-stage-rank-more')){
-    const container=button.closest('.stage-ranking-table'),before=labListSnapshot();appendStageRankRows(container);labListAnimate(before);
+    const container=button.closest(progressiveRankSelector),before=labListSnapshot();appendStageRankRows(container);labListAnimate(before);
     if(container?.querySelector('.stage-rank-more'))observeStageRanking(container);
     return;
   }
@@ -1138,10 +1155,10 @@ function renderPreservingSearch(){
   if(labKey(locationRoute())!==labKey(renderedRoute)){syncHistoryRoute();return;}
   const app=$('app');
   const queries=Array.from(app.querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value,focused:input===document.activeElement,start:input.selectionStart,end:input.selectionEnd}));
-  const priorCount=Number(app.querySelector('.stage-ranking-table')?.dataset.stageRankCount)||0,priorScroll=window.scrollY;
+  const priorCount=Number(app.querySelector(progressiveRankSelector)?.dataset.stageRankCount)||0,priorScroll=window.scrollY;
   render();
   // A background translation refresh must not collapse a list already scrolled through.
-  const rankTable=app.querySelector('.stage-ranking-table');
+  const rankTable=app.querySelector(progressiveRankSelector);
   const count=Number(rankTable?.dataset.stageRankCount)||0;
   if(rankTable&&priorCount>count){
     appendStageRankRows(rankTable,priorCount-count);
