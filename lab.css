@@ -287,7 +287,7 @@ main:has(.lab-home-tools){--lab-home-section-gap:27px;--lab-home-edge-gap:26px;p
  :root:not([data-home-compact]) .lab-home-grid{display:flex;flex-direction:column;align-items:stretch;gap:0}
  :root:not([data-home-compact]) .lab-home-grid>.lab-home-card{flex:none;margin-block:0;border-bottom-width:1px}
  :root:not([data-home-compact]) .lab-home-grid>.lab-home-card:nth-child(2){margin-block-start:8.3px}
- :root:not([data-home-compact]) .lab-home-grid>.lab-home-card:nth-child(3){margin-block-start:9.5px}
+ :root:not([data-home-compact]) .lab-home-grid>.lab-home-card:nth-child(3){margin-block-start:9.2px}
  :root[data-home-compact] .lab-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
 }
 
