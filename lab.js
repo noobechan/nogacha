@@ -53,7 +53,7 @@ const labBtn=(a,l)=>'<button type="button" data-lab-action="'+a+'">'+(['share','
 const labNav=(k,l)=>'<a class="lab-action" href="'+esc(href('tools',k))+'">'+esc(l)+'</a>';
 const labPanel=(t,b,o=false)=>'<details class="lab-panel"'+(o?' open':'')+'><summary>'+esc(t)+'</summary><div class="lab-body">'+b+'</div></details>';
 function labState(r=locationRoute()){const k=labKey(r);if(!labFilters.has(k))labFilters.set(k,{});return labFilters.get(k)}
-// Route-local interaction state never survives leaving a page.
+// Clear transient controls; the history entry restores saved filters on Back/Forward.
 function labResetPageState(){labInlineClose();labDrag=null;labFilters.clear();labChoices.clear();region='all';clearRenderCache()}
 function labTrack(r){if(!['stage','unit','player','category','map'].includes(r.view))return;const label=$('app').querySelector('h1')?.textContent;if(!label)return;const link=href(r.view,r.key,r.star);labWrite('recent',[{link,label,view:r.view,key:r.key,star:r.star},...labRead('recent',[]).filter(x=>x.link!==link)].slice(0,20))}
 function labHistoryItem(x){let v=x.view,k=x.key,star=x.star;try{if(!v){[v,k,star]=x.link.slice(2).split('/').map(decodeURIComponent)}}catch(_){}let label=x.label,meta=[],pic='';

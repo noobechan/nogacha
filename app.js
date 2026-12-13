@@ -562,6 +562,53 @@ function transitionKind(from,to,reason='route'){
   return 'rise';
 }
 let renderedRoute={view:'',key:'',star:''};
+// Each browser history entry owns its own settings, not just its URL.
+const historyPageCache=new Map();
+let pendingPageSnapshot=null,historyPageEntry='';
+const historyPageKey=id=>'nogacha:page-state:'+id;
+function newHistoryPageEntry(){return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
+function readHistoryPage(id){
+  if(historyPageCache.has(id))return historyPageCache.get(id);
+  try{return JSON.parse(sessionStorage.getItem(historyPageKey(id))||'null')}catch(_){return null}
+}
+function saveHistoryPage(){
+  if(!loaded||!historyPageEntry||pendingPageSnapshot)return;
+  const app=$('app'),filters={...labState(renderedRoute)};
+  const panel=app.querySelector('.lab-detail-tools details');
+  if(panel)filters.open=panel.open;
+  const snapshot={
+    route:labKey(renderedRoute),filters,
+    region:pendingRegion??region,
+    queries:Array.from(app.querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value})),
+    rankCount:Number(app.querySelector('.stage-ranking-table')?.dataset.stageRankCount)||0,
+    scroll:window.scrollY
+  };
+  const copy=JSON.stringify(snapshot);
+  historyPageCache.set(historyPageEntry,JSON.parse(copy));
+  try{sessionStorage.setItem(historyPageKey(historyPageEntry),copy)}catch(_){}
+}
+function prepareHistoryPage(id,route){
+  labResetPageState();
+  historyPageEntry=id;
+  const snapshot=readHistoryPage(id);
+  pendingPageSnapshot=snapshot?.route===labKey(route)?snapshot:null;
+  if(!pendingPageSnapshot)return;
+  labFilters.set(labKey(route),{...pendingPageSnapshot.filters});
+  region=pendingPageSnapshot.region==='kr'?'kr':'all';
+}
+function restoreHistoryPage(route){
+  const s=pendingPageSnapshot;
+  if(!loaded||!s||s.route!==labKey(route))return;
+  pendingPageSnapshot=null;
+  const app=$('app'),rankTable=app.querySelector('.stage-ranking-table');
+  const count=Number(rankTable?.dataset.stageRankCount)||0;
+  if(rankTable&&s.rankCount>count)appendStageRankRows(rankTable,s.rankCount-count);
+  for(const q of s.queries||[]){
+    const input=Array.from(app.querySelectorAll('input[data-query]')).find(el=>el.dataset.query===q.kind);
+    if(input){input.value=q.value;if(q.value)search(input);}
+  }
+  window.scrollTo({top:Number(s.scroll)||0,left:0,behavior:'instant'});
+}
 let navFrame=0,navSettleTimer=0,previousNavView=null;
 function moveNavIndicator(){
   const nav=$('nav'),active=nav.querySelector('[aria-current="page"]'),indicator=nav.querySelector('.nav-indicator');
@@ -608,7 +655,6 @@ function updateLanguageToggle(language){
 }
 function render(){
   const route=locationRoute(),{view:v,key,star}=route;
-  if(labKey(route)!==labKey(renderedRoute))labResetPageState();
   const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:'',tools:''})[v]??v;
   const brand=tr('기캐플 공략 기록','無課金攻略記録');
   $('to-top').setAttribute('aria-label',tr('맨 위로','ページの先頭へ'));$('to-top').title=tr('맨 위로','ページの先頭へ');
@@ -630,6 +676,7 @@ function render(){
   renderedRoute=route;
   applyTheme();
   if(loaded)labEnhance(content,route);
+  restoreHistoryPage(route);
 }
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){
@@ -653,8 +700,9 @@ function animatePage(reason='route'){
   clearPageMotion();
   if(reason==='language'){renderPreservingSearch();return;}
   const animate=!reducedMotion.matches&&typeof app.animate==='function'&&!!app.firstElementChild;
+  const restoring=!!pendingPageSnapshot;
   render();
-  if(reason==='route')window.scrollTo({top:0,left:0,behavior:'instant'});
+  if(reason==='route'&&!restoring)window.scrollTo({top:0,left:0,behavior:'instant'});
   if(!animate)return;
   const content=app.firstElementChild;
   // Animate only a bounded set of visible elements, even in long ranking tables.
@@ -753,7 +801,8 @@ $('app').addEventListener('keydown',e=>{
 });
 window.addEventListener('resize',moveNavIndicator);
 window.addEventListener('pageshow',event=>{
-  if(event.persisted){labResetPageState();transitionPage('route');}
+  // A BFCache return already has its live DOM and settings; do not rebuild it.
+  if(event.persisted){labInlineClose();updateTopButton();}
   clearTimeout(navSettleTimer);$('nav').classList.remove('nav-moving');moveNavIndicator();
 });
 if(document.fonts?.ready)document.fonts.ready.then(moveNavIndicator);
@@ -798,8 +847,10 @@ $('app').addEventListener('click',e=>{
     if(routeDepth>0){history.back();}
     else{
       // Direct detail link: fall back to the parent without leaving the site.
-      history.replaceState({...history.state,nogachaDepth:0},'',previous.getAttribute('href'));
-      routeDepth=0;transitionPage('route');
+      saveHistoryPage();
+      const target=previous.getAttribute('href'),entry=newHistoryPageEntry();
+      history.replaceState({...history.state,nogachaDepth:0,nogachaEntry:entry,nogachaRoute:target},'',target);
+      routeDepth=0;prepareHistoryPage(entry,locationRoute());transitionPage('route');
     }
     return;
   }
@@ -813,18 +864,31 @@ $('app').addEventListener('click',e=>{
 });
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 let routeDepth=Number.isInteger(history.state?.nogachaDepth)?history.state.nogachaDepth:0;
-history.replaceState({...history.state,nogachaDepth:routeDepth},'',location.href);
+const initialEntry=history.state?.nogachaRoute===location.hash&&history.state?.nogachaEntry||newHistoryPageEntry();
+history.replaceState({...history.state,nogachaDepth:routeDepth,nogachaEntry:initialEntry,nogachaRoute:location.hash},'',location.href);
+prepareHistoryPage(initialEntry,locationRoute());
 window.addEventListener('hashchange',()=>{
-  // Fresh hash navigation adds an entry; browser back/forward restores its saved depth.
-  const depth=history.state?.nogachaDepth;
-  if(Number.isInteger(depth))routeDepth=depth;
-  else{routeDepth++;history.replaceState({...history.state,nogachaDepth:routeDepth},'',location.href);}
+  const state=history.state,known=state?.nogachaRoute===location.hash&&state?.nogachaEntry;
+  if(known===historyPageEntry&&labKey(locationRoute())===labKey(renderedRoute))return;
+  saveHistoryPage();
+  // Fresh navigation starts with defaults; Back and Forward restore the exact visit.
+  const entry=known||newHistoryPageEntry();
+  if(Number.isInteger(state?.nogachaDepth)&&(known||!state?.nogachaEntry))routeDepth=state.nogachaDepth;
+  else routeDepth++;
+  history.replaceState({...state,nogachaDepth:routeDepth,nogachaEntry:entry,nogachaRoute:location.hash},'',location.href);
+  prepareHistoryPage(entry,locationRoute());
   transitionPage('route');
 });
+window.addEventListener('pagehide',saveHistoryPage);
+$('app').addEventListener('toggle',e=>{
+  if(e.target.isConnected&&e.target.matches('.lab-detail-tools details'))labState(renderedRoute).open=e.target.open;
+},true);
 window.receiveSheetData=data=>{
   if(!Array.isArray(data?.records))return;
-  clearPageMotion();++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
-  rebuild(data.records);clearRenderCache();updated=data.updated||'';loaded=true;render();
+  const wasLoaded=loaded;
+  clearPageMotion();++filterSerial;if(pendingRegion)region=pendingRegion;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
+  rebuild(data.records);clearRenderCache();updated=data.updated||'';loaded=true;
+  if(wasLoaded&&!pendingPageSnapshot)renderPreservingSearch();else render();
 };
 function renderPreservingSearch(){
   if(labKey(locationRoute())!==labKey(renderedRoute)){render();window.scrollTo({top:0,left:0,behavior:'instant'});return;}
@@ -837,9 +901,9 @@ function renderPreservingSearch(){
   const count=Number(rankTable?.dataset.stageRankCount)||0;
   if(rankTable&&priorCount>count){
     appendStageRankRows(rankTable,priorCount-count);
-    window.scrollTo({top:priorScroll,left:0,behavior:'instant'});
   }
   for(const q of queries){const input=$('app').querySelector('input[data-query="'+q.kind+'"]');if(!input)continue;input.value=q.value;if(q.value)search(input);if(q.focused){input.focus({preventScroll:true});try{input.setSelectionRange(q.start,q.end)}catch(_){}}}
+  window.scrollTo({top:priorScroll,left:0,behavior:'instant'});
 }
 window.nogachaApplyJDBTranslations=(data,report,review,families)=>{
   const next=data||{},nextFamilies=families||jdbFamilies;
