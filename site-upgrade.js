@@ -317,47 +317,61 @@ function unitRarity(u){
 }
 function unitDisplayLabel(u){return unitLabel(u);}
 function recordUnitKeys(values){return [...new Set(values.map(u=>isUnit(u)?canonicalUnit(u):u))]}
-function rebuildUnitIndex(){
+function* rebuildUnitIndexSteps(){
   units=new Map();unitRepresentatives=new Map();unitGroups=new Map();
-  const active=new Map();
-  for(const r of records)if(validRecord(r))for(const u of r.units.filter(isUnit)){
-    const identity=unitIdentity(u);if(!active.has(identity))active.set(identity,new Set());active.get(identity).add(u);
+  const active=new Map();let processed=0;
+  // Identical source unit names occur thousands of times. Resolve each identity once per rebuild.
+  const identities=new Map(),identityOf=u=>{if(!identities.has(u))identities.set(u,unitIdentity(u));return identities.get(u)};
+  for(const r of records){
+    if(validRecord(r))for(const u of r.units.filter(isUnit)){
+      const identity=identityOf(u);if(!active.has(identity))active.set(identity,new Set());active.get(identity).add(u);
+    }
+    if(++processed%64===0)yield;
   }
   for(const [identity,keys] of active){
     const list=[...keys];
     const priority=u=>Number(Boolean(manual.translations.units?.[u]))*2+Number(Boolean(jdbFamilies[u]?.final?.ja&&translated('units',u,'ja')===jdbFamilies[u].final.ja));
     list.sort((a,b)=>priority(b)-priority(a)||a.localeCompare(b,'ja'));
     unitRepresentatives.set(identity,list[0]);unitGroups.set(identity,list);
+    if(++processed%64===0)yield;
   }
   // Register all eligible families independently of sheet usage. Stable catalog URLs resolve to recorded representatives later.
   for(const u of Object.keys(unitCatalog())){
     const identity=unitIdentity(u);
     if(!unitRepresentatives.has(identity)){unitRepresentatives.set(identity,u);unitGroups.set(identity,[u]);}
     else{const group=unitGroups.get(identity);if(!group.includes(u))group.push(u);}
+    if(++processed%64===0)yield;
   }
   // Keep every previously known sheet alias searchable even when absent in current records.
   for(const u of Object.keys(jdbFamilies)){
-    const group=unitGroups.get(unitIdentity(u));if(group&&!group.includes(u))group.push(u);
+    const group=unitGroups.get(identityOf(u));if(group&&!group.includes(u))group.push(u);
+    if(++processed%64===0)yield;
   }
-  for(const r of records)if(validRecord(r)){
-    for(const u of new Set(r.units.filter(isUnit).map(canonicalUnit))){
+  const canonicalOf=u=>{const corrected=correctedUnitKey(u);return unitRepresentatives.get(identityOf(corrected))||corrected};
+  for(const r of records){if(validRecord(r)){
+    for(const u of new Set(r.units.filter(isUnit).map(canonicalOf))){
       if(!units.has(u))units.set(u,{count:0,stages:new Set(),stageCrowns:new Map()});
       const entry=units.get(u),key=stageKey(r);entry.count++;entry.stages.add(key);
       if(!entry.stageCrowns.has(key))entry.stageCrowns.set(key,new Set());
       entry.stageCrowns.get(key).add(Number(r.crown)||1);
     }
-  }
-  for(const u of Object.keys(unitCatalog())){const key=canonicalUnit(u);if(!units.has(key))units.set(key,{count:0,stages:new Set(),stageCrowns:new Map()});}
+  }if(++processed%64===0)yield;}
+  for(const u of Object.keys(unitCatalog())){const key=canonicalOf(u);if(!units.has(key))units.set(key,{count:0,stages:new Set(),stageCrowns:new Map()});if(++processed%64===0)yield;}
 }
+function rebuildUnitIndex(){for(const _ of rebuildUnitIndexSteps()){} }
 function dateValue(r) {
   const parts = /^(\d{2}|\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(r.date || '');
   return parts ? Date.UTC(parts[1].length===2 ? 2000+Number(parts[1]) : Number(parts[1]),parts[2]-1,parts[3]) : Infinity;
 }
-function rebuild(rows) {
-  records = rows.filter(r=>r?.category && r.stage && Array.isArray(r.units)).map(r=>({...r,
-    units:r.units.flatMap(u=>String(u).split(/[,，]/).map(x=>correctedUnitKey(x.trim())).filter(Boolean))}));
+function* rebuildSteps(rows) {
+  records=[];let processed=0;
+  for(const r of rows){
+    if(r?.category&&r.stage&&Array.isArray(r.units))records.push({...r,units:r.units.flatMap(u=>String(u).split(/[,，]/).map(x=>correctedUnitKey(x.trim())).filter(Boolean))});
+    if(++processed%64===0)yield;
+  }
   stages=new Map(); maps=new Map(); units=new Map();
   for(const r of records) {
+    if(++processed%64===0)yield;
     const id=stageKey(r), map=mapKey(r), crown=Number(r.crown)||1;
     if(!stages.has(id)) {
       stages.set(id,{row:r,crowns:new Map(),best:null});
@@ -370,8 +384,14 @@ function rebuild(rows) {
     group.crowns.get(crown).push(r);
     if(!group.best || r.slots>group.best.slots || (r.slots===group.best.slots && dateValue(r)<dateValue(group.best))) group.best=r;
   }
-  rebuildUnitIndex();
+  yield* rebuildUnitIndexSteps();
+  yield;
   players=playerRanking().result;
+}
+function rebuild(rows){for(const _ of rebuildSteps(rows)){} }
+async function rebuildCooperatively(rows,yieldPaint){
+  let start=performance.now();
+  for(const _ of rebuildSteps(rows)){if(performance.now()-start>=5){await yieldPaint();start=performance.now()}}
 }
 let stageRankSource=null,stageRankCache=[];
 function stageRanking() {

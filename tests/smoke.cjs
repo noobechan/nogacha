@@ -324,7 +324,7 @@ assert(uirun("(()=>{const f={id:99,icons:{ja:'uni099_s00.png'}};return bootIconF
 assert(uirun("(()=>{const f=bootMergeFamilies({a:{id:1,rarity:0,final:{ja:'x'},icons:{ja:'uni001_f00.png'}}},{a:{id:1,final:{ja:'x'}}});return f.a.rarity===0&&f.a.icons.ja==='uni001_f00.png'})()"));
 assert(uirun("(()=>{bootAssetsReady=true;bootAssetUrls.set('sample','blob:sample');try{return bootAssetSrc('sample')==='blob:sample'&&bootAssetSrc('missing')===''&&bootCategorySrc('missing').startsWith('data:image/')}finally{bootAssetsReady=false;bootAssetUrls.clear()}})()"));
 assert(read('app.js').includes('await Promise.all([bootPreloadAssets(),bootPreloadFonts()])')&&read('app.js').includes('if(!loaded||bootAssetsReady)return;'));
-assert(read('app.js').indexOf('await Promise.all([bootPreloadAssets(),bootPreloadFonts()])')<read('app.js').lastIndexOf('loaded=true;render();bootFinish()'));
+assert(read('app.js').indexOf('await Promise.all([bootPreloadAssets(),bootPreloadFonts()])')<read('app.js').lastIndexOf('loaded=true;render();'));
 console.log('PASS: atomic startup snapshot, bounded asset preloading and no route-time network lookups');
 
 // Profile fallback is completed during startup, not when a player page opens.
@@ -349,8 +349,8 @@ assert(read('app.js').includes('pool(known,12,avatarCtrl.signal,profile)')&&read
  let releaseAssets,assetStarted;
  const assetsPending=new Promise(resolve=>{releaseAssets=resolve});
  const assetsStarted=new Promise(resolve=>{assetStarted=resolve});
- ui.bootTest={reads:[],renders:[],finished:0,begin:0,assets:()=>{assetStarted();return assetsPending}};
- uirun("loaded=false;startupPromise=null;bootBegin=()=>bootTest.begin++;bootStatus=()=>{};bootFinish=()=>bootTest.finished++;render=()=>bootTest.renders.push(loaded);bootJson=async(path,validate)=>{bootTest.reads.push(path);const v=bootFixtureSources[path];if(!validate(v))throw Error(path);return v};bootPreloadAssets=()=>bootTest.assets();bootPreloadFonts=async()=>{}");
+ ui.bootTest={reads:[],renders:[],progress:[],finished:0,begin:0,assets:()=>{assetStarted();return assetsPending}};
+ uirun("loaded=false;startupPromise=null;bootBegin=()=>{bootTest.begin++;bootResetOverall()};bootStatus=(label,done,total,error)=>bootTest.progress.push({label,done,total,error});bootFinish=()=>bootTest.finished++;render=()=>bootTest.renders.push(loaded);bootJson=async(path,validate)=>{bootTest.reads.push(path);const v=bootFixtureSources[path];if(!validate(v))throw Error(path);return v};bootPreloadAssets=()=>bootTest.assets();bootPreloadFonts=async()=>{}");
  const source=read('app.js');const start=source.lastIndexOf('function load(){');
  vm.runInContext(source.slice(start,source.lastIndexOf('\nload();')),ui);
  const one=uirun('load()'),two=uirun('load()');assert.equal(one,two);
@@ -359,6 +359,8 @@ assert(read('app.js').includes('pool(known,12,avatarCtrl.signal,profile)')&&read
  assert.equal(ui.bootTest.reads.length,5);assert.equal(new Set(ui.bootTest.reads).size,5);
  releaseAssets();await one;
  assert.equal(uirun('loaded'),true);assert.deepEqual(ui.bootTest.renders,[false,true]);assert.equal(ui.bootTest.finished,1);
+ assert(ui.bootTest.progress.every((v,i,all)=>v.total===100&&(i===0||v.done>=all[i-1].done)));
+ assert.equal(ui.bootTest.progress.at(-1).done,100);assert(ui.bootTest.progress.slice(0,-1).every(v=>v.done<100));
  await uirun('load()');assert.equal(ui.bootTest.reads.length,5);assert.equal(ui.bootTest.begin,1);
  console.log('PASS: all startup JSON once, loading gate until assets settle, no repeated startup after entry');
 })().catch(err=>{console.error(err);process.exitCode=1});

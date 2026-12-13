@@ -83,6 +83,11 @@ function bootAssetList(){
 }
 // One progress paint per frame; phase changes and error/completion remain immediate.
 let bootProgressPending=null,bootProgressFrame=0,bootProgressLabel='';
+let bootOverall=0,bootMediaAssets=0,bootMediaFonts=0;
+function bootResetOverall(){bootOverall=0;bootMediaAssets=0;bootMediaFonts=0;bootProgressLabel='';if(bootProgressFrame)cancelAnimationFrame(bootProgressFrame);bootProgressFrame=0;bootProgressPending=null}
+function bootOverallProgress(label,value){bootOverall=Math.max(bootOverall,Math.min(100,Math.floor(value)));bootStatus(label,bootOverall,100)}
+function bootStageProgress(label,start,end,done,total){bootOverallProgress(label,start+(end-start)*Math.min(1,Math.max(0,done/Math.max(1,total))))}
+function bootMediaProgress(kind,done,total){const ratio=Math.min(1,Math.max(0,done/Math.max(1,total)));if(kind==='assets')bootMediaAssets=Math.max(bootMediaAssets,ratio);else bootMediaFonts=Math.max(bootMediaFonts,ratio);bootOverallProgress(tr('유닛 이미지와 프로필을 준비하는 중…','キャラ画像とプロフィールを準備中…'),25+65*bootMediaAssets+5*bootMediaFonts)}
 function paintBootStatus(){
  bootProgressFrame=0;
  const state=bootProgressPending;bootProgressPending=null;if(!state)return;
@@ -101,6 +106,7 @@ function paintBootStatus(){
  bootProgressLabel=label;
 }
 function bootStatus(label,done=0,total=1,error=false){
+ if(!error&&!bootProgressFrame&&label===bootProgressLabel){const progress=$('boot-progress');if(progress&&progress.max===total&&progress.value===done)return}
  bootProgressPending={label,done,total,error};
  if(label!==bootProgressLabel||error||done>=total||typeof requestAnimationFrame!=='function'){
   if(bootProgressFrame)cancelAnimationFrame(bootProgressFrame);paintBootStatus();
@@ -121,7 +127,7 @@ function bootBegin(){
  document.body.setAttribute('data-site-loading','');
  const wrap=document.querySelector('.wrap');if(wrap)wrap.inert=true;
  const screen=$('site-boot');if(screen){screen.hidden=false;screen.classList.remove('is-finished')}
- bootStatus(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),0,5);
+ bootResetOverall();bootOverallProgress(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),0);
 }
 function bootFinish(){
  document.body.removeAttribute('data-site-loading');
@@ -208,11 +214,11 @@ async function bootPreloadAssets(){
  const yieldIfBusy=()=>{
   if(!compact)return null;
   if(yieldPending)return yieldPending;
-  if(performance.now()-lastYield<8)return null;
-  yieldPending=new Promise(resolve=>setTimeout(()=>{lastYield=performance.now();yieldPending=null;resolve()},0));return yieldPending;
+  if(performance.now()-lastYield<5)return null;
+  yieldPending=bootYieldPaint().then(()=>{lastYield=performance.now();yieldPending=null});return yieldPending;
  };
  const total=urls.length+players.length;
- const progress=()=>bootStatus(tr('유닛 이미지와 프로필을 준비하는 중…','キャラ画像とプロフィールを準備中…'),done+avatarDone,total);
+ const progress=()=>bootMediaProgress('assets',done+avatarDone,total);
  const timer=setTimeout(()=>ctrl.abort(),25000);
  const avatarCtrl=new AbortController(),avatarTimer=setTimeout(()=>avatarCtrl.abort(),30000);
  // Manifest-backed profiles and missing profiles have separate worker pools:
@@ -229,7 +235,7 @@ async function bootPreloadAssets(){
    pool(known,12,avatarCtrl.signal,profile),
    pool(missing,6,avatarCtrl.signal,profile)
   ]);
- }finally{clearTimeout(timer);clearTimeout(avatarTimer);bootAssetsReady=true}
+ }finally{clearTimeout(timer);clearTimeout(avatarTimer);bootAssetsReady=true;bootMediaProgress('assets',1,1)}
  window.NogachaStartupAssets={requested:total,ready:urls.filter(url=>bootAssetUrls.has(url)).length+bootPlayerImages.size,profiles:{total:players.length,manifest:known.length,ready:bootPlayerImages.size,unavailable:players.length-bootPlayerImages.size}};
 }
 async function bootPreloadFonts(){
@@ -930,7 +936,7 @@ function animatePage(reason='route'){
   const content=app.firstElementChild;
   // Animate visible elements only; avoid excessive simultaneous layers on touch devices.
   const compact=mobileRenderBudget();
-  const targets=[],limit=compact?8:14,viewport=window.innerHeight;
+  const targets=[],limit=compact?4:14,viewport=window.innerHeight;
   for(const section of content.children){
     if(targets.length>=limit)break;
     const rect=section.getBoundingClientRect();
@@ -947,10 +953,11 @@ function animatePage(reason='route'){
       }
     }else targets.push(section);
   }
-  pageAnimations=targets.map((el,i)=>el.animate([
-    {transform:'translateY('+ (reason==='route'?12:4) +'px)',opacity:.78},
-    {transform:'translateY(0)',opacity:1}
-  ],{duration:reason==='route'?280:160,delay:Math.min(i,5)*12,easing:ease,fill:'backwards'}));
+  pageAnimations=targets.map((el,i)=>{
+    const y=reason==='route'?(compact?8:12):4,opaque=compact&&el.matches('tr,thead');
+    const frames=opaque?[{transform:'translateY('+y+'px)'},{transform:'translateY(0)'}]:[{transform:'translateY('+y+'px)',opacity:compact?.9:.78},{transform:'translateY(0)',opacity:1}];
+    return el.animate(frames,{duration:reason==='route'?(compact?200:280):160,delay:compact?Math.min(i,3)*6:Math.min(i,5)*12,easing:ease,fill:'backwards'});
+  });
 
 }
 function transitionPage(reason='route'){animatePage(reason);}
@@ -966,9 +973,10 @@ function transitionPlayerFilter(next){
   pendingRegion=next;
   const oldRows=[...body.querySelectorAll('tr')];
   // Read positions together before starting any animation; only animate rows near the viewport.
-  const viewport=window.innerHeight,buffer=160;
-  const positions=new Map(oldRows.map(r=>[r.dataset.player,r.getBoundingClientRect().top]));
+  const compact=mobileRenderBudget(),viewport=window.innerHeight,buffer=compact?64:160;
   const nearViewport=top=>top>=-buffer&&top<=viewport+buffer;
+  const readPositions=rows=>{const result=[];for(const r of rows){const top=r.getBoundingClientRect().top;if(compact&&top>viewport+buffer)break;if(!compact||nearViewport(top))result.push({r,top});if(compact&&result.length>=8)break}return result};
+  const positions=new Map(readPositions(oldRows).map(({r,top})=>[r.dataset.player,top]));
   const targetKeys=new Set(playerRankingView(next).map(p=>p.key));
   const leaving=oldRows.filter(r=>!targetKeys.has(r.dataset.player)&&nearViewport(positions.get(r.dataset.player)));
   const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:130,easing:ease,fill:'forwards'}));
@@ -979,12 +987,13 @@ function transitionPlayerFilter(next){
     region=next;
     body.innerHTML=playerRows().join('')||'<tr><td colspan="3">'+esc(none())+'</td></tr>';
     observePlayerAvatars(body);
-    const nextPositions=[...body.querySelectorAll('tr')].map(r=>({r,before:positions.get(r.dataset.player),after:r.getBoundingClientRect().top}));
+    const nextPositions=readPositions(body.querySelectorAll('tr')).map(({r,top})=>({r,before:positions.get(r.dataset.player),after:top}));
     for(const {r,before,after} of nextPositions){
       if(!nearViewport(after)&&!(before!==undefined&&nearViewport(before)))continue;
       const delta=before===undefined?10:Math.max(-800,Math.min(800,before-after));
       if(delta===0&&before!==undefined)continue;
-      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?0:1},{transform:'translateY(0)',opacity:1}],{duration:320,easing:ease}));
+      const frames=[{transform:'translateY('+delta+'px)',opacity:before===undefined?(compact?.9:0):1},{transform:'translateY(0)',opacity:1}];
+      filterAnimations.push(compact?r.animate(frames,{duration:200,easing:ease}):r.animate(frames,{duration:320,easing:ease}));
     }
     const input=app.querySelector('input[data-query="player"]');if(input?.value)search(input);
   };
@@ -1039,6 +1048,8 @@ if(document.fonts?.ready)document.fonts.ready.then(moveNavIndicator);
 document.addEventListener('click',event=>{
   const control=event.target.closest('a,button,input[type="search"]');
   if(!control||reducedMotion.matches||control.closest('#nav,.controls,.star-selector'))return;
+  // Mobile already has native pressed feedback; avoid a second floating layer during navigation.
+  if(mobileRenderBudget())return;
   const rect=control.getBoundingClientRect(), pulse=document.createElement('i');
   pulse.className='tap-pulse';pulse.setAttribute('aria-hidden','true');
   pulse.style.left=(event.detail?event.clientX:rect.left+rect.width/2)+'px';
@@ -1204,7 +1215,7 @@ function load(){
  startupPromise=(async()=>{
   try{
    let done=0;
-   const get=(path,validate,optional=false)=>bootJson(path,validate).catch(err=>{if(optional)return {};throw err}).then(v=>{done++;bootStatus(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),done,5);return v});
+   const get=(path,validate,optional=false)=>bootJson(path,validate).catch(err=>{if(optional)return {};throw err}).then(v=>{done++;bootStageProgress(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),0,15,done,5);return v});
    const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
    const [data,labels,seed,overlay,avatars]=await Promise.all([
     get('data.json',validSheetSnapshot),
@@ -1213,19 +1224,27 @@ function load(){
     get('jdb-translations.json',v=>object(v?.translations?.maps)&&object(v?.unitFamilies)),
     get('player-avatars.json',v=>object(v?.players),true)
    ]);
+   bootOverallProgress(tr('공략 데이터를 정리하는 중…','攻略データを整理中…'),15);
    await bootYieldPaint();
    curated=labels;jdb=overlay.translations;jdbFamilies=bootMergeFamilies(seed,overlay.unitFamilies);
    window.NogachaJDBResult={...overlay,unitFamilies:jdbFamilies};
    avatarManifest=avatars.players||{};
-   labSnapshot(data);rebuild(data.records);updated=data.updated||'';
-   await Promise.all([bootPreloadAssets(),bootPreloadFonts()]);
-   bootStatus(tr('화면을 준비하는 중…','画面を準備中…'),1,1);
+   labSnapshot(data);
+   if(mobileRenderBudget())await rebuildCooperatively(data.records,bootYieldPaint);else rebuild(data.records);
+   updated=data.updated||'';
+   bootMediaProgress('assets',0,1);
+   await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(()=>bootMediaProgress('fonts',1,1))]);
+   bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),95);
    await bootYieldPaint();
    clearRenderCache();unitRanking();stageRanking();
-   loaded=true;render();bootFinish();
+   bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),98);
+   await bootYieldPaint();
+   loaded=true;render();
+   bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),100);
+   await bootYieldPaint();bootFinish();
   }catch(err){
    console.warn('[nogacha] startup failed',err);loaded=false;loadError=true;render();
-   bootStatus(tr('데이터를 불러오지 못했습니다. 다시 시도해 주세요.','データを読み込めませんでした。再試行してください。'),0,1,true);
+   bootStatus(tr('데이터를 불러오지 못했습니다. 다시 시도해 주세요.','データを読み込めませんでした。再試行してください。'),bootOverall,100,true);
   }
  })().finally(()=>{startupPromise=null});
  return startupPromise;

@@ -1267,3 +1267,13 @@ html[lang="ko"] .han-glyph{
  .tablebox a,.directory a,.stage-record-card a,.unit-ranking-table .unit-icon,.player-avatar img{transition-property:color,transform,opacity}
  .tap-pulse{box-shadow:none}
 }
+
+/* Mobile animation budget: preserve final appearance, use short transform motion and avoid repeated paint. */
+@media(max-width:800px) and (pointer:coarse){
+ #boot-progress-fill{transition:transform .14s linear}
+ .site-nav .nav-indicator{transition:transform .22s cubic-bezier(.22,.75,.25,1),opacity .15s}
+ .site-nav a,.controls .seg-toggle::before,.player-tabs.seg-toggle::before{transition-property:transform,opacity}
+ #language-toggle>button::before,#language-toggle>button::after{transition-duration:0s}
+ .tablebox a,.directory a,.stage-record-card a{transition-property:transform,opacity}
+ .tablebox,.hero,body,.top,.directory{transition-property:color,transform}
+}
