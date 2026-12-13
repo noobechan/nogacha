@@ -345,3 +345,6 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-s
 @media(max-width:800px) and (pointer:coarse){
  .footer .lab-footer-creator>a{gap:7px}
 }
+
+/* Optical baseline correction for the install button only. */
+.footer .lab-footer>button[data-lab-action="install"]{position:relative;top:-.5px}
