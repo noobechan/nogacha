@@ -323,8 +323,8 @@ assert(read('index.html').includes('id="site-boot"')&&read('index.html').include
 assert(uirun("(()=>{const f={id:99,icons:{ja:'uni099_s00.png'}};return bootIconFile(f,'kr')==='uni099_s00.png'&&bootIconFile({id:99,icons:{ja:'uni100_s00.png'}},'ja')===''})()"));
 assert(uirun("(()=>{const f=bootMergeFamilies({a:{id:1,rarity:0,final:{ja:'x'},icons:{ja:'uni001_f00.png'}}},{a:{id:1,final:{ja:'x'}}});return f.a.rarity===0&&f.a.icons.ja==='uni001_f00.png'})()"));
 assert(uirun("(()=>{bootAssetsReady=true;bootAssetUrls.set('sample','blob:sample');try{return bootAssetSrc('sample')==='blob:sample'&&bootAssetSrc('missing')===''&&bootCategorySrc('missing').startsWith('data:image/')}finally{bootAssetsReady=false;bootAssetUrls.clear()}})()"));
-assert(read('app.js').includes('await Promise.all([bootPreloadAssets(),bootPreloadFonts()])')&&read('app.js').includes('if(!loaded||bootAssetsReady)return;'));
-assert(read('app.js').indexOf('await Promise.all([bootPreloadAssets(),bootPreloadFonts()])')<read('app.js').lastIndexOf('loaded=true;render();'));
+assert(read('app.js').includes('await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(')&&read('app.js').includes('if(!loaded||bootAssetsReady)return;'));
+assert(read('app.js').indexOf('await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(')>=0&&read('app.js').indexOf('await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(')<read('app.js').lastIndexOf('loaded=true;render();'));
 console.log('PASS: atomic startup snapshot, bounded asset preloading and no route-time network lookups');
 
 // Profile fallback is completed during startup, not when a player page opens.
