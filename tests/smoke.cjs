@@ -363,7 +363,13 @@ assert(read('app.js').includes('pool(known,12,avatarCtrl.signal,profile)')&&read
  console.log('PASS: all startup JSON once, loading gate until assets settle, no repeated startup after entry');
 })().catch(err=>{console.error(err);process.exitCode=1});
 
-assert(read('index.html').includes('icon-book.png?v=6')&&read('index.html').includes('>0%</small>'));assert(read('app.js').includes("Math.floor(Math.min(1,Math.max(0,done/Math.max(1,total)))*100)+'%'"));
+// All icon references must agree, without pinning the test to a cache revision.
+const iconHtml=read('index.html');
+const iconVersions=[...iconHtml.matchAll(/icon-book\.png\?v=(\d+)/g)].map(m=>m[1]);
+const iconManifest=JSON.parse(read('manifest.webmanifest'));
+assert(iconVersions.length>=4&&new Set(iconVersions).size===1);
+assert(iconManifest.icons.some(icon=>icon.src==='icon-book.png?v='+iconVersions[0]));
+assert(iconHtml.includes('>0%</small>'));assert(read('app.js').includes("Math.floor(Math.min(1,Math.max(0,done/Math.max(1,total)))*100)+'%'"));
 
 assert(read('style-upgrade.css').includes('html[data-theme="dark"] .controls .language button{-webkit-text-stroke:.14px currentColor}'));
 assert(read('style-upgrade.css').includes('html[lang="ja"][data-theme="dark"] .controls .language button{-webkit-text-stroke:.22px currentColor}'));
