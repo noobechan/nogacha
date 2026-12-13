@@ -191,7 +191,7 @@ function labFitStageTitle(c){
 function labFooterControls(){
  const label=s=>'<span class="lab-footer-label">'+esc(s)+'</span>';
  const link=(url,s,external=false)=>'<a class="lab-footer-control" href="'+esc(url)+'"'+(external?' target="_blank" rel="noopener noreferrer"':'')+'>'+label(s)+'</a>';
- return link(href('tools','report'),tr('오류·누락 제보','誤り・不足報告'))+link(href('tools','status'),tr('사이트 상태','サイト状態'))+link('https://github.com/noobechan/nogacha/tree/main/fonts',tr('라이선스','ライセンス'),true)+'<button class="lab-footer-control" type="button" data-lab-action="install">'+label(tr('홈 화면 추가','ホーム画面に追加'))+'</button>';
+ return link(href('tools','report'),tr('오류·누락 제보','誤り・不足報告'))+link(href('tools','status'),tr('사이트 상태','サイト状態'))+link('https://github.com/noobechan/nogacha/tree/main/fonts',tr('라이선스','ライセンス'),true)+'<a class="lab-footer-control" href="#footer-install" role="button" data-lab-action="install">'+label(tr('홈 화면 추가','ホーム画面に追加'))+'</a>';
 }
 function labEnhance(c,r){labInlineClose();const v=r.view,f=labState(r);labFitStageTitle(c);
  if(v==='')c.insertAdjacentHTML('beforeend','<section class="lab-home-tools"><div class="lab-home-grid">'+[['combo','search',tr('조건 검색','条件検索'),tr('덱 수 · 왕관 등으로 검색','枠数・冠などで検索')],['recent','clock',tr('최근 공략','最近の攻略'),tr('새로 등록된 기록 확인','新着記録を確認')],['history','history',tr('최근 열람','閲覧履歴'),tr('이전에 본 페이지로 이동','前に見たページへ')]].map(([key,icon,t,sub])=>'<a class="card lab-home-card" href="'+esc(href('tools',key))+'">'+labIcon(icon).replace('<svg ','<svg class="category-icon lab-home-icon" ')+'<span class="lab-tool-copy"><strong>'+esc(t)+'</strong><small>'+esc(sub)+'</small></span></a>').join('')+'</div></section>');
@@ -228,8 +228,10 @@ document.addEventListener('input',e=>{const el=e.target.closest('textarea[data-l
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-lab-action]');if(!b)return;const a=b.dataset.labAction,r=locationRoute(),f=labState(r);
  if(a==='retry'){refreshData();return}if(a==='reset'){labFilters.delete(labKey(r));labRefreshSelection();return}if(a==='search'){f.limit=40;labResults(true);document.getElementById('lab-results')?.scrollIntoView({behavior:reducedMotion.matches?'instant':'smooth',block:'start'});return}if(a==='more'){f.limit=(f.limit||40)+40;labResults(true);return}if(a==='clear'){labWrite('recent',[]);render();return}
  if(a==='submit'||a==='copy'){if(!String(f.message||'').trim()){labToast(tr('제보 내용을 입력하세요.','報告内容を入力してください。'));return}const title='[Nogacha] '+(f.type||'translation'),body='Page: '+(f.url||'')+'\n\n'+f.message;if(a==='copy'){labToast(await labCopy(title+'\n'+body)?tr('복사 완료','コピーしました'):tr('복사 실패','コピー失敗'));return}window.open('https://github.com/noobechan/nogacha/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body),'_blank','noopener');return}
- if(a==='install'){if(labInstall){labInstall.prompt();await labInstall.userChoice;labInstall=null}else labToast(tr('Safari: 공유 → 홈 화면에 추가 / Chrome: 메뉴 → 앱 설치','Safari: 共有 → ホーム画面に追加 / Chrome: メニュー → インストール'))}
+ if(a==='install'){e.preventDefault();if(labInstall){labInstall.prompt();await labInstall.userChoice;labInstall=null}else labToast(tr('Safari: 공유 → 홈 화면에 추가 / Chrome: 메뉴 → 앱 설치','Safari: 共有 → ホーム画面に追加 / Chrome: メニュー → インストール'))}
 });
+// The footer install control has button semantics but the same anchor layout as its siblings.
+document.addEventListener('keydown',e=>{if(e.key===' '&&e.target.matches?.('a.lab-footer-control[data-lab-action="install"]')){e.preventDefault();if(!e.repeat)e.target.click()}});
 if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
 // Fixed overlays follow their anchor without expanding page content.

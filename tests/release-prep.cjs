@@ -56,7 +56,8 @@ for(const locale of ['kr','jp']){
  const html=new Function('esc','href','tr',footerFn+';return labFooterControls()')(s=>s,(v,k)=>'#/'+v+'/'+k,(kr,jp)=>locale==='kr'?kr:jp);
  assert.equal((html.match(/class="lab-footer-control"/g)||[]).length,4);
  assert.equal((html.match(/class="lab-footer-label"/g)||[]).length,4);
- assert(html.includes('type="button" data-lab-action="install"'));
+ assert.equal((html.match(/<a class="lab-footer-control"/g)||[]).length,4);
+ assert(html.includes('href="#footer-install" role="button" data-lab-action="install"'));
  assert(html.includes(locale==='kr'?'홈 화면 추가':'ホーム画面に追加'));
 }
 const footerCss=read('lab.css');
@@ -64,3 +65,7 @@ assert(footerCss.includes('.footer .lab-footer>.lab-footer-control{'));
 assert(footerCss.includes('.footer .lab-footer>.lab-footer-control>.lab-footer-label{'));
 assert(!footerCss.includes('button[data-lab-action="install"]{position:relative;top:'));
 console.log('PASS: identical footer label wrappers and shared metrics in both locales');
+
+assert(lab.includes("if(a==='install'){e.preventDefault();"));
+assert(lab.includes("if(!e.repeat)e.target.click()"));
+console.log('PASS: all four footer items use anchor layout, install preserves keyboard activation');
