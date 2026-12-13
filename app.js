@@ -562,44 +562,55 @@ function transitionKind(from,to,reason='route'){
   return 'rise';
 }
 let renderedRoute={view:'',key:'',star:''};
-// Each browser history entry owns its own settings, not just its URL.
+// Save by canonical route, independently of browser history.state (which may be lost).
 const historyPageCache=new Map();
-let pendingPageSnapshot=null,historyPageEntry='';
-const historyPageKey=id=>'nogacha:page-state:'+id;
-function newHistoryPageEntry(){return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
-function readHistoryPage(id){
-  if(historyPageCache.has(id))return historyPageCache.get(id);
-  try{return JSON.parse(sessionStorage.getItem(historyPageKey(id))||'null')}catch(_){return null}
+let pendingPageSnapshot=null,activePageKey=null,pageSaveTimer=0,pageReady=false;
+const historyPageKey=key=>'nogacha:route-state:v2:'+key;
+function readHistoryPage(key){
+  if(historyPageCache.has(key))return historyPageCache.get(key);
+  try{return JSON.parse(sessionStorage.getItem(historyPageKey(key))||'null')}catch(_){return null}
 }
 function saveHistoryPage(){
-  if(!loaded||!historyPageEntry||pendingPageSnapshot)return;
+  if(!loaded||!pageReady||activePageKey!==labKey(renderedRoute)||pendingPageSnapshot)return;
   const app=$('app'),filters={...labState(renderedRoute)};
   const panel=app.querySelector('.lab-detail-tools details');
   if(panel)filters.open=panel.open;
   const snapshot={
-    route:labKey(renderedRoute),filters,
-    region:pendingRegion??region,
+    route:activePageKey,filters,region:pendingRegion??region,
     queries:Array.from(app.querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value})),
     rankCount:Number(app.querySelector('.stage-ranking-table')?.dataset.stageRankCount)||0,
     scroll:window.scrollY
   };
   const copy=JSON.stringify(snapshot);
-  historyPageCache.set(historyPageEntry,JSON.parse(copy));
-  try{sessionStorage.setItem(historyPageKey(historyPageEntry),copy)}catch(_){}
+  historyPageCache.set(activePageKey,JSON.parse(copy));
+  try{sessionStorage.setItem(historyPageKey(activePageKey),copy)}catch(_){}
 }
-function prepareHistoryPage(id,route){
+function queueHistoryPageSave(delay=0){
+  clearTimeout(pageSaveTimer);
+  const key=activePageKey;
+  pageSaveTimer=setTimeout(()=>{if(activePageKey===key&&labKey(locationRoute())===key)saveHistoryPage()},delay);
+}
+function prepareHistoryPage(route){
+  const key=labKey(route);
+  if(activePageKey===key)return;
+  clearTimeout(pageSaveTimer);
+  saveHistoryPage();
   labResetPageState();
-  historyPageEntry=id;
-  const snapshot=readHistoryPage(id);
-  pendingPageSnapshot=snapshot?.route===labKey(route)?snapshot:null;
-  if(!pendingPageSnapshot)return;
-  labFilters.set(labKey(route),{...pendingPageSnapshot.filters});
-  region=pendingPageSnapshot.region==='kr'?'kr':'all';
+  pageReady=false;
+  activePageKey=key;
+  const snapshot=readHistoryPage(key);
+  pendingPageSnapshot=snapshot?.route===key?snapshot:null;
+  if(pendingPageSnapshot){
+    labFilters.set(key,{...pendingPageSnapshot.filters});
+    region=pendingPageSnapshot.region==='kr'?'kr':'all';
+  }
 }
 function restoreHistoryPage(route){
+  if(!loaded||activePageKey!==labKey(route))return;
   const s=pendingPageSnapshot;
-  if(!loaded||!s||s.route!==labKey(route))return;
   pendingPageSnapshot=null;
+  pageReady=true;
+  if(!s)return;
   const app=$('app'),rankTable=app.querySelector('.stage-ranking-table');
   const count=Number(rankTable?.dataset.stageRankCount)||0;
   if(rankTable&&s.rankCount>count)appendStageRankRows(rankTable,s.rankCount-count);
@@ -655,6 +666,7 @@ function updateLanguageToggle(language){
 }
 function render(){
   const route=locationRoute(),{view:v,key,star}=route;
+  prepareHistoryPage(route);
   const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:'',tools:''})[v]??v;
   const brand=tr('기캐플 공략 기록','無課金攻略記録');
   $('to-top').setAttribute('aria-label',tr('맨 위로','ページの先頭へ'));$('to-top').title=tr('맨 위로','ページの先頭へ');
@@ -774,7 +786,7 @@ $('app').addEventListener('touchend',event=>{
   if(!swipeStart)return;const t=event.changedTouches[0],dx=t.clientX-swipeStart.x,dy=t.clientY-swipeStart.y;swipeStart=null;
   if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.6)return;
   const i=routeIndex(locationRoute().view),next=i+(dx<0?1:-1);
-  if(i>=0&&next>=0&&next<mainPages.length)location.hash=href(mainPages[next]);
+  if(i>=0&&next>=0&&next<mainPages.length)navigateSiteHash(href(mainPages[next]));
 },{passive:true});
 const topButton=$('to-top');
 function updateTopButton(){topButton.hidden=window.scrollY<window.innerHeight;}
@@ -802,7 +814,7 @@ $('app').addEventListener('keydown',e=>{
 window.addEventListener('resize',moveNavIndicator);
 window.addEventListener('pageshow',event=>{
   // A BFCache return already has its live DOM and settings; do not rebuild it.
-  if(event.persisted){labInlineClose();updateTopButton();}
+  if(event.persisted){labInlineClose();syncHistoryRoute();updateTopButton();}
   clearTimeout(navSettleTimer);$('nav').classList.remove('nav-moving');moveNavIndicator();
 });
 if(document.fonts?.ready)document.fonts.ready.then(moveNavIndicator);
@@ -844,14 +856,9 @@ $('app').addEventListener('click',e=>{
   if(previous){
     if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
     e.preventDefault();
+    saveHistoryPage();
     if(routeDepth>0){history.back();}
-    else{
-      // Direct detail link: fall back to the parent without leaving the site.
-      saveHistoryPage();
-      const target=previous.getAttribute('href'),entry=newHistoryPageEntry();
-      history.replaceState({...history.state,nogachaDepth:0,nogachaEntry:entry,nogachaRoute:target},'',target);
-      routeDepth=0;prepareHistoryPage(entry,locationRoute());transitionPage('route');
-    }
+    else navigateSiteHash(previous.getAttribute('href'),true);
     return;
   }
   const button=e.target.closest('button');
@@ -864,24 +871,47 @@ $('app').addEventListener('click',e=>{
 });
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 let routeDepth=Number.isInteger(history.state?.nogachaDepth)?history.state.nogachaDepth:0;
-const initialEntry=history.state?.nogachaRoute===location.hash&&history.state?.nogachaEntry||newHistoryPageEntry();
-history.replaceState({...history.state,nogachaDepth:routeDepth,nogachaEntry:initialEntry,nogachaRoute:location.hash},'',location.href);
-prepareHistoryPage(initialEntry,locationRoute());
-window.addEventListener('hashchange',()=>{
-  const state=history.state,known=state?.nogachaRoute===location.hash&&state?.nogachaEntry;
-  if(known===historyPageEntry&&labKey(locationRoute())===labKey(renderedRoute))return;
-  saveHistoryPage();
-  // Fresh navigation starts with defaults; Back and Forward restore the exact visit.
-  const entry=known||newHistoryPageEntry();
-  if(Number.isInteger(state?.nogachaDepth)&&(known||!state?.nogachaEntry))routeDepth=state.nogachaDepth;
-  else routeDepth++;
-  history.replaceState({...state,nogachaDepth:routeDepth,nogachaEntry:entry,nogachaRoute:location.hash},'',location.href);
-  prepareHistoryPage(entry,locationRoute());
+function setSiteHistory(mode,target,depth){
+  const state={...history.state,nogachaDepth:depth,nogachaRoute:target};
+  history[mode](state,'',target||location.href);
+}
+setSiteHistory('replaceState',location.hash,routeDepth);
+prepareHistoryPage(locationRoute());
+function syncHistoryRoute(){
+  const route=locationRoute();
+  if(activePageKey===labKey(route))return;
+  const state=history.state;
+  if(state?.nogachaRoute===location.hash&&Number.isInteger(state.nogachaDepth))routeDepth=state.nogachaDepth;
+  else{routeDepth++;setSiteHistory('replaceState',location.hash,routeDepth);}
+  prepareHistoryPage(route);
   transitionPage('route');
+}
+function navigateSiteHash(target,replace=false){
+  if(!target||target===location.hash)return;
+  saveHistoryPage();
+  if(replace){routeDepth=0;setSiteHistory('replaceState',target,routeDepth);}
+  else{routeDepth++;setSiteHistory('pushState',target,routeDepth);}
+  prepareHistoryPage(locationRoute());
+  transitionPage('route');
+}
+// Handle both native history events; the active route guard deduplicates them.
+window.addEventListener('popstate',syncHistoryRoute);
+window.addEventListener('hashchange',syncHistoryRoute);
+// Explicitly create stateful history entries for every normal internal link.
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href^="#/"]');
+  if(!a||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||a.hasAttribute('download')||(a.target&&a.target!=='_self'))return;
+  e.preventDefault();navigateSiteHash(a.getAttribute('href'));
 });
 window.addEventListener('pagehide',saveHistoryPage);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveHistoryPage()});
+// Persist interactions before departure, not solely after a history event.
+for(const event of ['input','change','click','pointerup','keyup'])document.addEventListener(event,()=>queueHistoryPageSave());
+window.addEventListener('scroll',()=>queueHistoryPageSave(100),{passive:true});
 $('app').addEventListener('toggle',e=>{
-  if(e.target.isConnected&&e.target.matches('.lab-detail-tools details'))labState(renderedRoute).open=e.target.open;
+  if(e.target.isConnected&&e.target.matches('.lab-detail-tools details')){
+    labState(renderedRoute).open=e.target.open;queueHistoryPageSave();
+  }
 },true);
 window.receiveSheetData=data=>{
   if(!Array.isArray(data?.records))return;
@@ -891,7 +921,7 @@ window.receiveSheetData=data=>{
   if(wasLoaded&&!pendingPageSnapshot)renderPreservingSearch();else render();
 };
 function renderPreservingSearch(){
-  if(labKey(locationRoute())!==labKey(renderedRoute)){render();window.scrollTo({top:0,left:0,behavior:'instant'});return;}
+  if(labKey(locationRoute())!==labKey(renderedRoute)){syncHistoryRoute();return;}
   const app=$('app');
   const queries=Array.from(app.querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value,focused:input===document.activeElement,start:input.selectionStart,end:input.selectionEnd}));
   const priorCount=Number(app.querySelector('.stage-ranking-table')?.dataset.stageRankCount)||0,priorScroll=window.scrollY;
@@ -908,7 +938,7 @@ function renderPreservingSearch(){
 window.nogachaApplyJDBTranslations=(data,report,review,families)=>{
   const next=data||{},nextFamilies=families||jdbFamilies;
   if(JSON.stringify(jdb)===JSON.stringify(next)&&JSON.stringify(jdbFamilies)===JSON.stringify(nextFamilies))return;
-  clearPageMotion();++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
+  clearPageMotion();++filterSerial;if(pendingRegion)region=pendingRegion;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   jdb=next;jdbFamilies=nextFamilies;rebuildUnitIndex();clearRenderCache();renderPreservingSearch();
 };
 async function load(){
