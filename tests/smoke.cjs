@@ -27,7 +27,7 @@ run("rebuild([1,2,3,4].map(crown=>({...records[0],crown,slots:crown})))");
 assert(run('stages.size===1 && [...stages.values()][0].crowns.size===4'));
 
 // v0.11: render page functions without browser event wiring.
-const ui={window:{addEventListener(){}},document:{addEventListener(){}},navigator:{},localStorage:{getItem:()=>null},console};vm.createContext(ui);
+const ui={window:{addEventListener(){}},document:{addEventListener(){}},navigator:{},localStorage:{getItem:()=>null},clearTimeout(){},console};vm.createContext(ui);
 const app=read('app.js').split('const systemTheme=')[0];
 vm.runInContext(read('manual-review.js')+'\n'+read('site-upgrade.js')+'\n'+read('lab.js')+'\n'+app,ui);
 const uirun=s=>vm.runInContext(s,ui);
@@ -215,12 +215,29 @@ assert(uirun("['ja','ja-JP','JA-jp'].every(x=>browserLanguage(x)==='jp')"));
 assert(uirun("['ko-KR','en-US','zh-TW','fr-FR',''].every(x=>browserLanguage(x)==='kr')"));
 assert(uirun("resolveSiteTheme(null,true)==='dark'&&resolveSiteTheme(null,false)==='light'"));
 assert(uirun("resolveSiteTheme('light',true)==='light'&&resolveSiteTheme('dark',false)==='dark'"));
-assert(uirun("(()=>{const r={view:'player',key:'sample',star:''};Object.assign(labState(r),{category:['開眼'],sort:'old',max:[1,2],open:true,limit:80});region='kr';labResetPageState();return Object.keys(labState(r)).length===0&&region==='all'})()"));
+// Navigation must preserve committed per-route values; only an explicit reset clears them.
+assert(uirun("(()=>{const r={view:'player',key:'sample',star:''},other={view:'player',key:'other',star:''};Object.assign(labState(r),{category:['開眼'],sort:'old',max:[1,2],crown:[2,3],open:true,limit:80,proven:true});region='kr';labResetPageState();const f=labState(r);return f.category[0]==='開眼'&&f.sort==='old'&&f.max.join(',')==='1,2'&&f.crown.join(',')==='2,3'&&f.open&&f.limit===80&&f.proven&&region==='all'&&Object.keys(labState(other)).length===0})()"));
+assert(uirun("(()=>{const r={view:'player',key:'sample',star:''};labFilters.delete(labKey(r));labResetPageState();return Object.keys(labState(r)).length===0})()"));
+// Exercise the real route snapshot functions with browser-state loss and a return to a saved route.
+assert(uirun(`(()=>{
+  const r={view:'tools',key:'combo',star:''},other={view:'stage',key:'sample',star:'3'};
+  const saved={route:labKey(r),filters:{category:['開眼'],sort:'slotsDesc',max:[3,6],crown:[2,3],limit:80},region:'kr',queries:[],rankCount:0,scroll:123};
+  historyPageCache.set(labKey(r),saved);
+  prepareHistoryPage(r);
+  const first=labState(r);
+  if(first.max.join(',')!=='3,6'||first.crown.join(',')!=='2,3'||first.limit!==80||region!=='kr')return false;
+  prepareHistoryPage(other);
+  if(Object.keys(labState(other)).length!==0||region!=='all')return false;
+  prepareHistoryPage(r);
+  const restored=labState(r);
+  return restored.category[0]==='開眼'&&restored.sort==='slotsDesc'&&restored.max.join(',')==='3,6'&&restored.crown.join(',')==='2,3'&&restored.limit===80&&region==='kr';
+})()`));
+assert(read('app.js').includes("addEventListener('popstate',syncHistoryRoute)")&&read('app.js').includes("addEventListener('hashchange',syncHistoryRoute)"));
 assert(uirun("lang='kr';labPage('combo').includes('조건 검색')&&!labPage('combo').includes('공략 조건 검색')"));
 assert(uirun("lang='jp';labPage('combo').includes('条件検索')&&!labPage('combo').includes('攻略条件検索')"));
 assert(read('lab.css').includes('html[lang="ko"] .lab-home-card>.lab-tool-copy{gap:4px}')&&read('lab.css').includes('html[lang="ko"] .lab-home-card>.lab-tool-copy{gap:3px}'));
 assert(!read('app.js').includes('labRestore(')&&!read('lab.js').includes('function labCapture('));
-console.log('PASS: browser locale/theme defaults, route-local reset, Korean home wording and spacing');
+console.log('PASS: browser locale/theme defaults, route state retention, explicit reset, Korean home wording and spacing');
 assert(read('lab.js').includes('덱 수 · 왕관 등으로 검색'));
 assert(read('lab.css').includes('html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-start:.5px}'));
 assert(!read('style-upgrade.css').includes('cdn.jsdelivr.net/gh/innks/NanumSquareRound'));
