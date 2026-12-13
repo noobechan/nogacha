@@ -308,7 +308,7 @@ for(const [id,q] of suppliedKoreanAliases){
  assert(uirun("UNIT_SEARCH_ALIASES["+id+"].includes("+JSON.stringify(q)+")"),'missing alias '+id+' '+q);
  for(const locale of ['kr','jp'])assert(uirun("lang="+JSON.stringify(locale)+";searchResults('unit',"+JSON.stringify(q)+").direct.some(x=>unitIdentity(x.id)==='id:"+id+"'&&x.score===0)"),'catalog alias '+id+' '+q+' '+locale);
 }
-assert(read('style-upgrade.css').includes('row-gap:3px}')&&read('style-upgrade.css').includes('.unit-unranked-mark{font-size:.91em'));
+assert(read('style-upgrade.css').includes('row-gap:3px}')&&read('style-upgrade.css').includes('.unit-unranked-mark{font-size:.96em'));
 console.log('PASS: all 246 user-provided unit/alias pairs in both locales');
 
 // An explicitly selected empty-string sort is the standard order, not the default slot sort.
@@ -362,3 +362,5 @@ assert(read('app.js').includes('pool(known,12,avatarCtrl.signal,profile)')&&read
  await uirun('load()');assert.equal(ui.bootTest.reads.length,5);assert.equal(ui.bootTest.begin,1);
  console.log('PASS: all startup JSON once, loading gate until assets settle, no repeated startup after entry');
 })().catch(err=>{console.error(err);process.exitCode=1});
+
+assert(read('index.html').includes('icon-book.png?v=5')&&read('index.html').includes('>0%</small>'));assert(read('app.js').includes("Math.floor(Math.min(1,Math.max(0,done/Math.max(1,total)))*100)+'%'"));

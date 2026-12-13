@@ -9,25 +9,10 @@
   "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "icon.svg?v=4",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "icon-book.png?v=5",
+      "sizes": "1254x1254",
+      "type": "image/png",
       "purpose": "any"
-    },
-    {
-      "src": "icon-192.png?v=4",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "icon-512.png?v=4",
-      "sizes": "512x512",
-      "type": "image/png"
-    },
-    {
-      "src": "icon-1024.png?v=4",
-      "sizes": "1024x1024",
-      "type": "image/png"
     }
   ]
 }

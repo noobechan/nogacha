@@ -84,7 +84,7 @@ function bootStatus(label,done=0,total=1,error=false){
  $('boot-title').textContent=tr('접속 준비 중','接続準備中');
  $('boot-status').textContent=label;
  $('boot-progress').max=Math.max(1,total);$('boot-progress').value=done;
- $('boot-count').textContent=error?'':done+' / '+total;
+ $('boot-count').textContent=error?'':Math.floor(Math.min(1,Math.max(0,done/Math.max(1,total)))*100)+'%';
  $('boot-retry').textContent=tr('다시 시도','再試行');$('boot-retry').hidden=!error;
  screen.setAttribute('aria-busy',String(!error));
 }

@@ -1186,7 +1186,7 @@ html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>
 
 /* Subtle extra title/subtitle spacing and one compact unranked marker. */
 .search-group .search-result:is(.search-result-unit,.search-result-player),.search-group .search-result-stage:has(.stage-category-icon){row-gap:3px}
-.unit-unranked-mark{font-size:.91em;font-weight:500}
+.unit-unranked-mark{font-size:.96em;font-weight:500}
 
 /* Single startup screen; the normal navigation is unavailable until its snapshot is ready. */
 body[data-site-loading] .wrap{visibility:hidden;pointer-events:none}
