@@ -7,7 +7,7 @@ const labDate=r=>Number.isFinite(dateValue(r))?dateValue(r):0;
 const labDateText=r=>labDate(r)?new Date(labDate(r)).toISOString().slice(0,10):'';
 const labProven=r=>validRecord(r)&&/^https?:\/\//i.test(String(r.url))&&r.units.length&&!r.units.some(u=>!isUnit(u));
 const labCats=()=>[['',tr('전체','すべて')],...categories.map(c=>[c,catLabel(c)])];
-const labSorts=()=>[['',tr('기본 순서','標準順')],['recent',tr('최근 등록순','新しい順')],['old',tr('오래된 순','古い順')],['slots',tr('덱 수 적은 순','少ない枠数順')],['slotsDesc',tr('덱 수 많은 순','多い枠数順')]];
+const labSorts=()=>[['',tr('기본 정렬','標準順')],['recent',tr('최근 등록순','新しい順')],['old',tr('오래된 순','古い順')],['slots',tr('덱 수 적은 순','少ない枠数順')],['slotsDesc',tr('덱 수 많은 순','多い枠数順')]];
 const labChoices=new Map();
 function labRangeBounds(k){return k==='max'?[1,10]:[1,4]}
 function labRangeValues(k,v){const [min,max]=labRangeBounds(k);if(!Array.isArray(v))return [min,max];const lo=Math.max(min,Math.min(max,Math.round(Number(v[0])||min))),hi=Math.max(lo,Math.min(max,Math.round(Number(v[1])||max)));return [lo,hi]}
