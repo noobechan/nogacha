@@ -310,3 +310,8 @@ for(const [id,q] of suppliedKoreanAliases){
 }
 assert(read('style-upgrade.css').includes('row-gap:3px}')&&read('style-upgrade.css').includes('.unit-unranked-mark{font-size:.91em'));
 console.log('PASS: all 246 user-provided unit/alias pairs in both locales');
+
+// An explicitly selected empty-string sort is the standard order, not the default slot sort.
+assert(uirun("(()=>{const f=labState(),old=f.sort,had=Object.prototype.hasOwnProperty.call(f,'sort');try{for(const [locale,standard,slots] of [['kr','기본 순서','덱 수 적은 순'],['jp','標準順','少ない枠数順']]){lang=locale;delete f.sort;if(!labPage('combo').includes('<strong>'+slots+'</strong>'))return false;f.sort='';if(!labPage('combo').includes('<strong>'+standard+'</strong>'))return false;}return labSort([{slots:5},{slots:1}],f.sort??'slots')[0].slots===5;}finally{if(had)f.sort=old;else delete f.sort;}})()"));
+assert(read('lab.js').includes("recent?'recent':(f.sort??'slots')"));
+console.log('PASS: explicit standard sort label and ordering in both locales');
