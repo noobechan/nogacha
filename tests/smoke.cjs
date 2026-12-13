@@ -371,5 +371,5 @@ assert(iconVersions.length>=4&&new Set(iconVersions).size===1);
 assert(iconManifest.icons.some(icon=>icon.src==='icon-book.png?v='+iconVersions[0]));
 assert(iconHtml.includes('>0%</small>'));assert(read('app.js').includes("Math.floor(Math.min(1,Math.max(0,done/Math.max(1,total)))*100)+'%'"));
 
-assert(read('style-upgrade.css').includes('html[data-theme="dark"] .controls .language button{-webkit-text-stroke:.14px currentColor}'));
-assert(read('style-upgrade.css').includes('html[lang="ja"][data-theme="dark"] .controls .language button{-webkit-text-stroke:.22px currentColor}'));
+assert(read('style-upgrade.css').includes('html[data-theme="dark"] .controls .language button{-webkit-text-stroke:.30px currentColor}'));
+assert(read('style-upgrade.css').includes('html[lang="ja"][data-theme="dark"] .controls .language button{-webkit-text-stroke:.38px currentColor}'));
