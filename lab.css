@@ -329,3 +329,10 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-s
 
 /* Optical vertical alignment for the unit title only in recent history. */
 .lab-history-item:has(.lab-history-icon .unit-icon-frame) .lab-history-copy>strong{position:relative;top:1px}
+
+/* Creator link on its own centered row; existing four footer controls are unchanged. */
+.footer .lab-footer-creator{display:flex;justify-content:center;align-items:center;margin:0 0 4px}
+.footer .lab-footer-creator>a{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--muted);font:inherit;font-size:11px;line-height:1.25;text-decoration:none;min-height:24px;padding:2px 7px;box-sizing:border-box}
+.footer .lab-footer-creator>a:hover,.footer .lab-footer-creator>a:focus-visible{color:var(--ink);text-decoration:underline}
+.footer .lab-creator-youtube{width:14px;height:14px;flex:none}
+.footer .lab-creator-external{width:11px;height:11px;flex:none}

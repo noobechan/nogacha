@@ -39,3 +39,9 @@ console.log('PASS: release syntax, cache resource parity, refresh wiring, locali
  assert(!intercepted);
  console.log('PASS: fresh network, offline fallback, stale warning and manual refresh failure behavior');
 })().catch(err=>{console.error(err);process.exitCode=1});
+
+assert(lab.includes('https://www.youtube.com/channel/UC5ZOxYUst4kOWmI-EcBtrWQ'));
+assert(lab.includes('https://github.com/noobechan/nogacha/tree/main/fonts')&&lab.includes("tr('라이선스','ライセンス')"));
+assert(lab.includes("footer.querySelector('.lab-footer-creator')?.remove()"));
+assert(read('lab.css').includes('.footer .lab-footer-creator{display:flex;justify-content:center'));
+console.log('PASS: direct font license link and centered creator YouTube footer');
