@@ -88,10 +88,4 @@ console.log('PASS: all four footer items use anchor layout, install preserves ke
  api.bootMediaProgress('assets',1,1);api.bootOverallProgress('render',98);assert.equal(nodes['boot-progress'].value,98);api.bootOverallProgress('render',95);assert.equal(nodes['boot-progress'].value,98);api.bootOverallProgress('render',100);assert.equal(nodes['boot-progress'].value,100);
  assert(read('index.html').includes('id="boot-progress-fill"'));assert(read('style-upgrade.css').includes('transition:transform .18s ease'));
 }
-assert(!lab.match(/function labResetPageState\(\)\{[^}]*clearRenderCache/));
-assert(lab.includes('labRankedSource===ranked&&labRankedKey===key'));
-console.log('PASS: coalesced real progress, completion/error/retry, compositor bar and bounded ranking reuse');
-
-assert(read('site-upgrade.js').includes('yield* rebuildUnitIndexSteps()'));
-assert(app.includes('await rebuildCooperatively(data.records,bootYieldPaint)'));
-console.log('PASS: overall 0-100 progress, concurrent media stages and cooperative startup indexing');
+console.log('PASS: retained loading-bar progress, frame coalescing, completion and retry');

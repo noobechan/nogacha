@@ -174,7 +174,7 @@ function bootDirectImage(url,signal){
   const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);signal.removeEventListener('abort',abort);img.onload=img.onerror=null;if(ok){bootAssetImages.set(url,img);bootAssetUrls.set(url,url)}else img.removeAttribute('src');resolve(ok)};
   const abort=()=>finish(false),timer=setTimeout(abort,3500);
   signal.addEventListener('abort',abort,{once:true});
-  img.decoding='async';img.referrerPolicy='no-referrer';img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=url;
+  img.referrerPolicy='no-referrer';img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=url;
  });
 }
 async function bootLoadAsset(url,signal){
@@ -209,14 +209,7 @@ async function bootLoadPlayer(p,signal){
  return false;
 }
 async function bootPreloadAssets(){
- const urls=bootAssetList(),ctrl=new AbortController();let done=0,avatarDone=0;
- const compact=mobileRenderBudget();let lastYield=performance.now(),yieldPending=null;
- const yieldIfBusy=()=>{
-  if(!compact)return null;
-  if(yieldPending)return yieldPending;
-  if(performance.now()-lastYield<5)return null;
-  yieldPending=bootYieldPaint().then(()=>{lastYield=performance.now();yieldPending=null});return yieldPending;
- };
+ const urls=bootAssetList(),ctrl=new AbortController();let next=0,done=0,avatarDone=0;
  const total=urls.length+players.length;
  const progress=()=>bootMediaProgress('assets',done+avatarDone,total);
  const timer=setTimeout(()=>ctrl.abort(),25000);
@@ -224,7 +217,7 @@ async function bootPreloadAssets(){
  // Manifest-backed profiles and missing profiles have separate worker pools:
  // a slow account lookup must not hold up the 161 already verified profiles.
  const pool=async(items,concurrency,signal,work)=>{let at=0;await Promise.all(Array.from({length:Math.min(concurrency,items.length)},async()=>{
-  while(at<items.length&&!signal.aborted){const item=items[at++];await work(item);const pause=yieldIfBusy();if(pause)await pause;}
+  while(at<items.length&&!signal.aborted){const item=items[at++];await work(item);}
  }))};
  const known=players.filter(p=>bootAvatarUrl(p.key)),missing=players.filter(p=>!bootAvatarUrl(p.key));
  const profile=async p=>{try{await bootLoadPlayer(p,avatarCtrl.signal)}catch(_){}finally{avatarDone++;progress()}};
@@ -342,22 +335,21 @@ const queryLabel=k=>({stage:tr('스테이지 검색','ステージ検索'),unit:
 const queryBox=k=>`<label class="query"><span>${esc(queryLabel(k))}</span><input type="search" data-query="${k}" aria-label="${esc(queryLabel(k))}" placeholder="${esc(queryLabel(k))}" autocomplete="off"></label><div class="suggestions" id="results-${k}"></div>`;
 // Search ignores spacing, punctuation, case, width and hiragana/katakana differences.
 const normalize=s=>String(s??'').normalize('NFKC').toLowerCase().trim();
-const searchKeyCache=new Map();
-const searchKey=s=>{const raw=String(s??'');if(searchKeyCache.has(raw))return searchKeyCache.get(raw);const key=normalize(raw).replace(/[\s\p{P}\p{S}]/gu,'').replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));if(searchKeyCache.size>=8192)searchKeyCache.clear();searchKeyCache.set(raw,key);return key};
+const searchKey=s=>normalize(s).replace(/[\s\p{P}\p{S}]/gu,'').replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
 // Damerau-Levenshtein-style substring distance: insertion, deletion, substitution and adjacent swaps.
 // A free prefix/suffix permits a typo within a longer name.
 function substringDistance(query,target){
   const a=Array.from(query),b=Array.from(target);
   if(!a.length||!b.length)return a.length||b.length;
-  let older=new Array(b.length+1),prev=new Array(b.length+1).fill(0),next=new Array(b.length+1);
+  let older=null,prev=new Array(b.length+1).fill(0);
   for(let i=1;i<=a.length;i++){
-    next[0]=i;
+    const next=[i];
     for(let j=1;j<=b.length;j++){
       let cost=Math.min(prev[j]+1,next[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
       if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])cost=Math.min(cost,older[j-2]+1);
       next[j]=cost;
     }
-    const spare=older;older=prev;prev=next;next=spare;
+    older=prev;prev=next;
   }
   return Math.min(...prev);
 }
@@ -395,9 +387,8 @@ function searchResults(kind,input){
     else if(Number.isFinite(score.similar))similar.push(item);
   };
   if(kind==='stage'){
-    const filtered=locationRoute().view==='decks',selected=filtered?labCategories(labState().category):[];
-    const ranks=new Map((filtered?labStageRanking():stageRanking()).map(({g,rank})=>[stageKey(g.row),rank]));
-    for(const [id,{row:r}] of stages){if(selected.length&&!selected.includes(r.category))continue;
+    const ranks=new Map((locationRoute().view==='decks'?labStageRanking():stageRanking()).map(({g,rank})=>[stageKey(g.row),rank]));
+    for(const [id,{row:r}] of stages){if(locationRoute().view==='decks'&&!labCategoryMatch(r.category,labState().category))continue;
       add(id,stageLabel(r),[r.stage,r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)],mapLabel(r),ranks.get(id)??null);
     }
   } else if(kind==='unit') for(const {id:u,rank} of unitRanking()){
@@ -527,8 +518,6 @@ function stagePage(key,requested){
     cards+'<p class="stage-evolution-note">'+esc(tr('진화 형태는 고려하지 않습니다.','進化形態は考慮しません。'))+'</p>';
 }
 const STAGE_RANK_BATCH=40;
-const mobileRenderBudget=()=>typeof matchMedia==='function'&&matchMedia('(max-width:800px) and (pointer:coarse)').matches;
-const progressiveRankSelector='.stage-ranking-table,.unit-ranking-table[data-stage-rank-count]';
 function stageRankRows(ranked,start=0,count=STAGE_RANK_BATCH){
   return ranked.slice(start,start+count).map(({g,rank},offset)=>{
     const i=start+offset;
@@ -549,8 +538,8 @@ function stopStageRankLoading(){
 }
 function appendStageRankRows(container,count=STAGE_RANK_BATCH){
   if(!container?.isConnected)return;
-  const unitList=container.classList?.contains('unit-ranking-table'),ranked=unitList?labUnitRanking():labStageRanking(),start=Number(container.dataset.stageRankCount)||0;
-  const next=unitList?unitRankRows(ranked,start,count):stageRankRows(ranked,start,count);
+  const ranked=labStageRanking(),start=Number(container.dataset.stageRankCount)||0;
+  const next=stageRankRows(ranked,start,count);
   if(!next.length){container.querySelector('.stage-rank-more')?.remove();stopStageRankLoading();return}
   container.querySelector('tbody').insertAdjacentHTML('beforeend',next.join(''));
   const end=start+next.length;container.dataset.stageRankCount=String(end);
@@ -573,16 +562,10 @@ function observeStageRanking(container){
   stageRankObserver=observer;observer.observe(more);
 }
 function unitRankCell(rank,previous){return rank===null?(previous===null?'':'<span class="unit-unranked-mark">N/A</span>'):rankCell(rank,previous)}
-function unitRankRows(ranked,start=0,count=ranked.length){
-  return ranked.slice(start,start+count).map(({id,entry,rank},offset)=>{
-    const i=start+offset;
-    return row(unitRankCell(rank,i?ranked[i-1].rank:undefined),unitLink(id,'unit-ranking-link'),entry.count);
-  });
-}
 function unitPage(){
-  const ranked=labUnitRanking(),progressive=mobileRenderBudget(),first=unitRankRows(ranked,0,progressive?STAGE_RANK_BATCH:ranked.length);
-  const more=first.length<ranked.length?'<div class="stage-rank-more"><button type="button" data-stage-rank-more>'+esc(tr('더 보기','もっと見る'))+'</button></div>':'';
-  return heading(title('units'))+queryBox('unit')+'<div class="unit-ranking-table"'+(progressive?' data-stage-rank-count="'+first.length+'"':'')+'>'+table(['#',unitText(),tr('사용 횟수','使用回数')],first)+more+'</div>';
+  const ranked=unitRanking();
+  return heading(title('units'))+queryBox('unit')+'<div class="unit-ranking-table">'+table(['#',unitText(),tr('사용 횟수','使用回数')],ranked.map(({id,entry,rank},i)=>
+    row(unitRankCell(rank,i?ranked[i-1].rank:undefined),unitLink(id,'unit-ranking-link'),entry.count)))+'</div>';
 }
 function unitDetail(u){
   u=canonicalUnit(u);
@@ -661,9 +644,9 @@ async function resolvePlayerAvatar(p,skipDirect=false,signal){
   if(accounts.size===1){const [account,count]=[...accounts][0];if(count>=2)urls.unshift(avatarUrl('youtube',account));}
   return [...new Set(urls)];
 }
-function playerAvatar(p,eager=false){
+function playerAvatar(p){
  const url=bootAssetsReady&&bootPlayerImages.get(p.key);
- return '<span class="player-avatar'+(url?' has-avatar':'')+'" data-avatar-player="'+esc(p.key)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>'+(url?'<img src="'+esc(url)+'" alt="" width="96" height="96" '+(eager?'loading="eager"':'loading="lazy"')+' decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove(&quot;has-avatar&quot;);this.remove();">':'')+'</span>';
+ return '<span class="player-avatar'+(url?' has-avatar':'')+'" data-avatar-player="'+esc(p.key)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>'+(url?'<img src="'+esc(url)+'" alt="" width="96" height="96" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove(&quot;has-avatar&quot;);this.remove();">':'')+'</span>';
 }
 function sizedAvatar(url,el){
   // Avoid downloading 900px YouTube thumbnails for 30px ranking icons.
@@ -753,7 +736,7 @@ function playerRecordRows(posts){
 function playerDetail(key){
   const p=players.find(x=>x.key===key);if(!p)return none();
   const posts=[...p.posts].sort((a,b)=>(Number.isFinite(dateValue(b))?dateValue(b):0)-(Number.isFinite(dateValue(a))?dateValue(a):0));
-  return back('players','',title('players'))+'<div class="unit-detail-hero player-detail-hero">'+playerAvatar(p,true)+'<div class="unit-detail-copy">'+heading(valueLabel(p.name),true)+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p></div></div>`+
+  return back('players','',title('players'))+'<div class="unit-detail-hero player-detail-hero">'+playerAvatar(p)+'<div class="unit-detail-copy">'+heading(valueLabel(p.name),true)+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p></div></div>`+
     '<div class="player-detail-table">'+table([stageText(),countText(),dateText(),tr('링크','リンク')],playerRecordRows(posts))+'<p class="avatar-attribution"><a href="https://unavatar.io" target="_blank" rel="noopener">Avatars provided by Unavatar</a></p></div>';
 }
 const mainPages=['','decks','units','players'];
@@ -787,11 +770,10 @@ function saveHistoryPage(){
   const snapshot={
     route:activePageKey,filters,region:pendingRegion??region,
     queries:Array.from(app.querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value})),
-    rankCount:Number(app.querySelector(progressiveRankSelector)?.dataset.stageRankCount)||0,
+    rankCount:Number(app.querySelector('.stage-ranking-table')?.dataset.stageRankCount)||0,
     scroll:window.scrollY
   };
   const copy=JSON.stringify(snapshot);
-  if(historyPageCache.has(activePageEntry)&&JSON.stringify(historyPageCache.get(activePageEntry))===copy)return;
   historyPageCache.set(activePageEntry,JSON.parse(copy));
   try{sessionStorage.setItem(historyPageKey(activePageEntry),copy)}catch(_){}
 }
@@ -822,7 +804,7 @@ function restoreHistoryPage(route){
   pendingPageSnapshot=null;
   pageReady=true;
   if(!s)return;
-  const app=$('app'),rankTable=app.querySelector(progressiveRankSelector);
+  const app=$('app'),rankTable=app.querySelector('.stage-ranking-table');
   const count=Number(rankTable?.dataset.stageRankCount)||0;
   if(rankTable&&s.rankCount>count)appendStageRankRows(rankTable,s.rankCount-count);
   for(const q of s.queries||[]){
@@ -838,15 +820,14 @@ function moveNavIndicator(){
     clearTimeout(navSettleTimer);nav.classList.remove('nav-ready','nav-moving');previousNavView=null;return;
   }
   const view=active.dataset.view;
-  const width=active.offsetWidth,height=active.offsetHeight,left=active.offsetLeft,top=active.offsetTop;
   const changed=previousNavView!==null&&previousNavView!==view&&nav.classList.contains('nav-ready');
   if(changed&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     clearTimeout(navSettleTimer);nav.classList.add('nav-moving');
     navSettleTimer=setTimeout(()=>nav.classList.remove('nav-moving'),320);
   }
   previousNavView=view;
-  indicator.style.width=width+'px';indicator.style.height=height+'px';
-  indicator.style.transform='translate('+left+'px,'+top+'px)';
+  indicator.style.width=active.offsetWidth+'px';indicator.style.height=active.offsetHeight+'px';
+  indicator.style.transform='translate('+active.offsetLeft+'px,'+active.offsetTop+'px)';
   indicator.style.opacity='1';nav.classList.add('nav-ready');
 }
 function updateNav(active){
@@ -898,7 +879,7 @@ function render(){
   }
   stopStageRankLoading();
   $('app').replaceChildren(content);
-  if(v==='decks'||v==='units'||v==='catalog')observeStageRanking(content.querySelector(progressiveRankSelector));
+  if(v==='decks')observeStageRanking(content.querySelector('.stage-ranking-table'));
   observePlayerAvatars(v==='players'||v==='player'?content:null);
   renderedRoute=route;
   applyTheme();
@@ -908,12 +889,11 @@ function render(){
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){
   const theme=resolveSiteTheme(manualTheme,systemTheme.matches);
-  const root=document.documentElement,themeMeta=document.querySelector('meta[name="theme-color"]'),themeColor=theme==='dark'?'#000000':'#ffffff',toggle=$('theme-toggle'),segment=theme==='dark'?'second':'first';
-  if(root.dataset.theme!==theme)root.dataset.theme=theme;
-  if(themeMeta?.getAttribute('content')!==themeColor)themeMeta?.setAttribute('content',themeColor);
-  if(toggle.dataset.active!==segment)toggle.dataset.active=segment;
+  document.documentElement.dataset.theme=theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#000000':'#ffffff');
+  $('theme-toggle').dataset.active=theme==='dark'?'second':'first';
   for(const [id,label] of [['light',tr('라이트 모드','ライトモード')],['dark',tr('다크 모드','ダークモード')]]){
-    const button=$(id),pressed=String(theme===id);if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);if(button.title!==label)button.title=label;
+    $(id).setAttribute('aria-pressed',theme===id);$(id).setAttribute('aria-label',label);$(id).title=label;
   }
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -934,30 +914,26 @@ function animatePage(reason='route'){
   if(reason==='route'&&!restoring)window.scrollTo({top:0,left:0,behavior:'instant'});
   if(!animate)return;
   const content=app.firstElementChild;
-  // Animate visible elements only; avoid excessive simultaneous layers on touch devices.
-  const compact=mobileRenderBudget();
-  const targets=[],limit=compact?4:14,viewport=window.innerHeight;
+  // Animate only a bounded set of visible elements, even in long ranking tables.
+  const targets=[];
   for(const section of content.children){
-    if(targets.length>=limit)break;
     const rect=section.getBoundingClientRect();
-    if(!rect.height||rect.bottom<=0||rect.top>=viewport)continue;
-    const rows=section.matches('.directory,.stage-record-cards,.lab-history-list,#lab-results')?section.children:
+    if(!rect.height||rect.bottom<=0||rect.top>=innerHeight)continue;
+    const rows=section.matches('.directory')?section.children:
       section.querySelector('tbody')?.rows||section.querySelector('.grid')?.children;
     if(rows){
       const head=section.querySelector('thead');
-      if(head&&head.getBoundingClientRect().bottom>0)targets.push(head);
+      if(head)targets.push(head);
       for(const item of rows){
-        if(targets.length>=limit)break;
-        const rect=item.getBoundingClientRect();if(rect.top>=viewport)break;
-        if(rect.height&&rect.bottom>0)targets.push(item);
+        if(targets.length>=14||item.getBoundingClientRect().top>=innerHeight)break;
+        targets.push(item);
       }
     }else targets.push(section);
   }
-  pageAnimations=targets.map((el,i)=>{
-    const y=reason==='route'?(compact?8:12):4,opaque=compact&&el.matches('tr,thead');
-    const frames=opaque?[{transform:'translateY('+y+'px)'},{transform:'translateY(0)'}]:[{transform:'translateY('+y+'px)',opacity:compact?.9:.78},{transform:'translateY(0)',opacity:1}];
-    return el.animate(frames,{duration:reason==='route'?(compact?200:280):160,delay:compact?Math.min(i,3)*6:Math.min(i,5)*12,easing:ease,fill:'backwards'});
-  });
+  pageAnimations=targets.map((el,i)=>el.animate([
+    {transform:'translateY('+ (reason==='route'?12:4) +'px)',opacity:.78},
+    {transform:'translateY(0)',opacity:1}
+  ],{duration:reason==='route'?280:160,delay:Math.min(i,5)*12,easing:ease,fill:'backwards'}));
 
 }
 function transitionPage(reason='route'){animatePage(reason);}
@@ -973,10 +949,9 @@ function transitionPlayerFilter(next){
   pendingRegion=next;
   const oldRows=[...body.querySelectorAll('tr')];
   // Read positions together before starting any animation; only animate rows near the viewport.
-  const compact=mobileRenderBudget(),viewport=window.innerHeight,buffer=compact?64:160;
+  const viewport=window.innerHeight,buffer=160;
+  const positions=new Map(oldRows.map(r=>[r.dataset.player,r.getBoundingClientRect().top]));
   const nearViewport=top=>top>=-buffer&&top<=viewport+buffer;
-  const readPositions=rows=>{const result=[];for(const r of rows){const top=r.getBoundingClientRect().top;if(compact&&top>viewport+buffer)break;if(!compact||nearViewport(top))result.push({r,top});if(compact&&result.length>=8)break}return result};
-  const positions=new Map(readPositions(oldRows).map(({r,top})=>[r.dataset.player,top]));
   const targetKeys=new Set(playerRankingView(next).map(p=>p.key));
   const leaving=oldRows.filter(r=>!targetKeys.has(r.dataset.player)&&nearViewport(positions.get(r.dataset.player)));
   const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:130,easing:ease,fill:'forwards'}));
@@ -987,13 +962,12 @@ function transitionPlayerFilter(next){
     region=next;
     body.innerHTML=playerRows().join('')||'<tr><td colspan="3">'+esc(none())+'</td></tr>';
     observePlayerAvatars(body);
-    const nextPositions=readPositions(body.querySelectorAll('tr')).map(({r,top})=>({r,before:positions.get(r.dataset.player),after:top}));
+    const nextPositions=[...body.querySelectorAll('tr')].map(r=>({r,before:positions.get(r.dataset.player),after:r.getBoundingClientRect().top}));
     for(const {r,before,after} of nextPositions){
       if(!nearViewport(after)&&!(before!==undefined&&nearViewport(before)))continue;
       const delta=before===undefined?10:Math.max(-800,Math.min(800,before-after));
       if(delta===0&&before!==undefined)continue;
-      const frames=[{transform:'translateY('+delta+'px)',opacity:before===undefined?(compact?.9:0):1},{transform:'translateY(0)',opacity:1}];
-      filterAnimations.push(compact?r.animate(frames,{duration:200,easing:ease}):r.animate(frames,{duration:320,easing:ease}));
+      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?0:1},{transform:'translateY(0)',opacity:1}],{duration:320,easing:ease}));
     }
     const input=app.querySelector('input[data-query="player"]');if(input?.value)search(input);
   };
@@ -1013,9 +987,8 @@ $('app').addEventListener('touchend',event=>{
   if(i>=0&&next>=0&&next<mainPages.length)navigateSiteHash(href(mainPages[next]));
 },{passive:true});
 const topButton=$('to-top');
-function updateTopButton(){const hidden=window.scrollY<window.innerHeight;if(topButton.hidden!==hidden)topButton.hidden=hidden;}
-let topButtonFrame=0;
-window.addEventListener('scroll',()=>{if(!topButtonFrame)topButtonFrame=requestAnimationFrame(()=>{topButtonFrame=0;updateTopButton()})},{passive:true});
+function updateTopButton(){topButton.hidden=window.scrollY<window.innerHeight;}
+window.addEventListener('scroll',updateTopButton,{passive:true});
 window.addEventListener('resize',updateTopButton);
 topButton.onclick=()=>{
   const app=$('app');app.focus({preventScroll:true});
@@ -1036,7 +1009,7 @@ $('app').addEventListener('keydown',e=>{
   if(e.key==='ArrowUp'&&index===0){field.focus();return}
   links[e.key==='ArrowDown'?Math.min(index+1,links.length-1):index<0?links.length-1:index-1].focus();
 });
-window.addEventListener('resize',()=>{cancelAnimationFrame(navFrame);navFrame=requestAnimationFrame(moveNavIndicator)},{passive:true});
+window.addEventListener('resize',moveNavIndicator);
 window.addEventListener('pageshow',event=>{
   // A BFCache return already has its live DOM and settings; do not rebuild it.
   if(event.persisted){labInlineClose();syncHistoryRoute();updateTopButton();}
@@ -1048,8 +1021,6 @@ if(document.fonts?.ready)document.fonts.ready.then(moveNavIndicator);
 document.addEventListener('click',event=>{
   const control=event.target.closest('a,button,input[type="search"]');
   if(!control||reducedMotion.matches||control.closest('#nav,.controls,.star-selector'))return;
-  // Mobile already has native pressed feedback; avoid a second floating layer during navigation.
-  if(mobileRenderBudget())return;
   const rect=control.getBoundingClientRect(), pulse=document.createElement('i');
   pulse.className='tap-pulse';pulse.setAttribute('aria-hidden','true');
   pulse.style.left=(event.detail?event.clientX:rect.left+rect.width/2)+'px';
@@ -1090,7 +1061,7 @@ $('app').addEventListener('click',e=>{
   }
   const button=e.target.closest('button');
   if(button?.hasAttribute('data-stage-rank-more')){
-    const container=button.closest(progressiveRankSelector),before=labListSnapshot();appendStageRankRows(container);labListAnimate(before);
+    const container=button.closest('.stage-ranking-table'),before=labListSnapshot();appendStageRankRows(container);labListAnimate(before);
     if(container?.querySelector('.stage-rank-more'))observeStageRanking(container);
     return;
   }
@@ -1166,10 +1137,10 @@ function renderPreservingSearch(){
   if(labKey(locationRoute())!==labKey(renderedRoute)){syncHistoryRoute();return;}
   const app=$('app');
   const queries=Array.from(app.querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value,focused:input===document.activeElement,start:input.selectionStart,end:input.selectionEnd}));
-  const priorCount=Number(app.querySelector(progressiveRankSelector)?.dataset.stageRankCount)||0,priorScroll=window.scrollY;
+  const priorCount=Number(app.querySelector('.stage-ranking-table')?.dataset.stageRankCount)||0,priorScroll=window.scrollY;
   render();
   // A background translation refresh must not collapse a list already scrolled through.
-  const rankTable=app.querySelector(progressiveRankSelector);
+  const rankTable=app.querySelector('.stage-ranking-table');
   const count=Number(rankTable?.dataset.stageRankCount)||0;
   if(rankTable&&priorCount>count){
     appendStageRankRows(rankTable,priorCount-count);
@@ -1229,9 +1200,7 @@ function load(){
    curated=labels;jdb=overlay.translations;jdbFamilies=bootMergeFamilies(seed,overlay.unitFamilies);
    window.NogachaJDBResult={...overlay,unitFamilies:jdbFamilies};
    avatarManifest=avatars.players||{};
-   labSnapshot(data);
-   if(mobileRenderBudget())await rebuildCooperatively(data.records,bootYieldPaint);else rebuild(data.records);
-   updated=data.updated||'';
+   labSnapshot(data);rebuild(data.records);updated=data.updated||'';
    bootMediaProgress('assets',0,1);
    await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(()=>bootMediaProgress('fonts',1,1))]);
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),95);
