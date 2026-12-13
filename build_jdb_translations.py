@@ -308,6 +308,9 @@ def build(records, file_map, udata, aliases=None, alias_reviews=None,
         n=normalize(unit);candidates=exact.get(n,[])
         matched=candidates[0] if len(candidates)==1 else None
         rule='exact-unit'
+        if unit == 'キュウべぇ':
+            matched=next((x for x in all_units if x['id']==301 and x['form']==1),None)
+            rule='user-corrected-tank-kyubey'
         if not matched and unit in aliases:
             aid, af = aliases[unit]
             matched=next((x for x in all_units if x['id']==aid and x['form']==af),None)

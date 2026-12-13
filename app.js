@@ -257,7 +257,7 @@ function searchResultMeta(kind,item){
     const rarity=unitRarity(item.id);
     label=rarity?rarity+tr(' 캐릭터','キャラ'):tr('등급 미확인','レア度不明');
   }else if(kind==='player')label=playerSearchPlatforms(players.find(p=>p.key===item.id));
-  const rank=item.rank!=null?'#'+item.rank:'';
+  const rank=item.rank!=null?'#'+item.rank:kind==='unit'?'#N/A':'';
   return [label,rank].filter(Boolean).join(' · ');
 }
 function searchResultLead(kind,item){
@@ -272,8 +272,7 @@ function search(input){
   const kind=input.dataset.query,box=$('results-'+kind);
   if(!searchKey(input.value)){box.innerHTML='';return}
   const {direct,similar}=searchResults(kind,input.value);
-  const notice=kind==='stage'?tr('시트에 등록되지 않은 스테이지는 검색되지 않습니다.','シートに登録されていないステージは検索できません。'):kind==='player'?tr('시트에 등록되지 않은 플레이어는 검색되지 않습니다.','シートに登録されていないプレイヤーは検索できません。'):'';
-  const group=(label,items,cls)=>'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+(notice?'<small class="search-group-note">'+esc(notice)+'</small>':'')+'</div>'+(items.length?items.map(item=>{
+  const group=(label,items,cls)=>'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+(items.length?items.map(item=>{
     const meta=searchResultMeta(kind,item);
     return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+wrapName(item.label)+'</span>'+(meta?'<small class="search-meta">'+hanText(meta)+'</small>':'')+'</a>';
   }).join(''):'<span class="search-empty">'+esc(tr('검색 결과 없음','検索結果なし'))+'</span>')+'</div>';
@@ -380,10 +379,11 @@ function observeStageRanking(container){
   },{rootMargin:'0px 0px 450px 0px'});
   stageRankObserver=observer;observer.observe(more);
 }
+function unitRankCell(rank,previous){return rank===null?(previous===null?'':'<span class="unit-unranked-mark">-</span>'):rankCell(rank,previous)}
 function unitPage(){
   const ranked=unitRanking();
   return heading(title('units'))+queryBox('unit')+'<div class="unit-ranking-table">'+table(['#',unitText(),tr('사용 횟수','使用回数')],ranked.map(({id,entry,rank},i)=>
-    row(rank===null?'—':rankCell(rank,ranked[i-1]?.rank),unitLink(id,'unit-ranking-link'),entry.count)))+'</div>';
+    row(unitRankCell(rank,i?ranked[i-1].rank:undefined),unitLink(id,'unit-ranking-link'),entry.count)))+'</div>';
 }
 function unitDetail(u){
   u=canonicalUnit(u);

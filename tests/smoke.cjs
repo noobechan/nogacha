@@ -140,7 +140,7 @@ for(const [id,alias] of requestedAliases){
   assert(uirun("lang="+JSON.stringify(locale)+";(()=>{const id="+id+",q="+JSON.stringify(alias)+";const present=unitRanking().some(x=>unitIdentity(x.id)==='id:'+id);return !present||searchResults('unit',q).direct.some(x=>unitIdentity(x.id)==='id:'+id&&x.score===0)})()"),'alias search '+locale+' '+alias+' '+id);
  }
 }
-for(const [q,ids] of [['쿠마',[531,720]],['큐베',[293,301]],['불끈',[3,340]],['냥코레인저',[833,834,836]],['냥코레인져',[833,834,836]]]){
+for(const [q,ids] of [['쿠마',[531,720]],['큐베',[301]],['불끈',[3,340]],['냥코레인저',[833,834,836]],['냥코레인져',[833,834,836]]]){
  assert(uirun("(()=>{const found=searchResults('unit',"+JSON.stringify(q)+").direct.filter(x=>x.score===0).map(x=>unitIdentity(x.id));return "+JSON.stringify(ids)+".every(id=>!unitRanking().some(x=>unitIdentity(x.id)==='id:'+id)||found.includes('id:'+id))})()"));
 }
 assert(uirun("lang='kr';searchResults('unit','覚醒ムート').direct.some(x=>x.id==='ムート'&&x.score===0)"));
@@ -292,5 +292,10 @@ assert(uirun("(()=>{rebuildUnitIndex();const all=unitRanking(),ids=new Set(all.m
 assert(uirun("lang='kr';searchResults('unit','대광거신').direct.some(x=>unitIdentity(x.id)==='id:99'&&x.rank===null&&x.score===0)"));
 assert(uirun("lang='jp';searchResults('unit','大狂乱のネコジャラミ').direct.some(x=>unitIdentity(x.id)==='id:99')"));
 assert(uirun("unitDetail('catalog:99').includes('unit-detail-hero')&&unitIcon('catalog:99').includes('uni099_s00.png')"));
-assert(uirun("(()=>{const box={innerHTML:'',querySelectorAll:()=>[]},prev=document.getElementById;document.getElementById=()=>box;try{lang='kr';search({value:'zzzzzzzzzz',dataset:{query:'stage'}});if(!box.innerHTML.includes('시트에 등록되지 않은 스테이지는 검색되지 않습니다.')||!box.innerHTML.includes('검색 결과 없음'))return false;search({value:'zzzzzzzzzz',dataset:{query:'player'}});return box.innerHTML.includes('시트에 등록되지 않은 플레이어는 검색되지 않습니다.')}finally{document.getElementById=prev}})()"));
+assert(uirun("(()=>{const box={innerHTML:'',querySelectorAll:()=>[]},prev=document.getElementById;document.getElementById=()=>box;try{lang='kr';search({value:'zzzzzzzzzz',dataset:{query:'stage'}});return !box.innerHTML.includes('search-group-note')&&box.innerHTML.includes('검색 결과 없음')}finally{document.getElementById=prev}})()"));
 console.log('PASS: complete catalog ID coverage, zero-record units and localized search header');
+
+assert(uirun("unitRankCell(null,1).includes('unit-unranked-mark')&&unitRankCell(null,null)===''&&searchResultMeta('unit',{id:'catalog:99',rank:null}).includes('#N/A')"));
+assert(uirun("unitIdentity('キュウべぇ')==='id:301'&&unitIdentity('タンクキュウべぇ')==='id:301'&&unitRanking().every(x=>unitIdentity(x.id)!=='id:293')"));
+assert(uirun("[28,29,45,62,140,498,499,500].every(id=>!unitCatalog()['catalog:'+id])"));
+console.log('PASS: corrected Tank Kyubey, exclusions, one unranked marker, and empty state transitions');

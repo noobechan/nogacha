@@ -63,9 +63,10 @@ function valueLabel(v) {
 }
 // Group only verified identical JDB IDs. Unknown source keys remain separate.
 const unitCatalog=()=>window.NogachaUnitCatalog||{};
-function unitFamily(u){return jdbFamilies[u]||unitCatalog()[u]||unitCatalog()['catalog:'+UNIT_SEARCH_ALIAS_IDS[u]];}
+const correctedUnitKey=u=>['キュウべぇ','キュゥべえ','キュゥべえ＆ネコ','キュウべぇ＆ネコ','큐베&고양이','catalog:293'].includes(u)?'タンクキュウべぇ':u;
+function unitFamily(u){u=correctedUnitKey(u);return jdbFamilies[u]||unitCatalog()[u]||unitCatalog()['catalog:'+UNIT_SEARCH_ALIAS_IDS[u]];}
 function unitIdentity(u){const id=unitFamily(u)?.id;return Number.isInteger(id)&&id>=0?'id:'+id:'raw:'+u}
-function canonicalUnit(u){return unitRepresentatives.get(unitIdentity(u))||u}
+function canonicalUnit(u){u=correctedUnitKey(u);return unitRepresentatives.get(unitIdentity(u))||u}
 function unitLabel(u) {
   u=canonicalUnit(u);
   const locale=lang==='jp'?'ja':'kr', family=unitFamily(u);
@@ -130,8 +131,7 @@ const UNIT_SEARCH_ALIASES=Object.freeze({
   268: ["냥미","ミーニャ"],
   284: ["익스","익스프레스","특급","우등","エクス","エクスプレス","超特急","特急"],
   287: ["골퍼","리거","야구","ゴルファー"],
-  293: ["큐베","キュウべぇ","キュゥべえ"],
-  301: ["탱크큐베","큐베","タンクキュウべぇ"],
+  301: ["탱크큐베","큐베","タンクキュウべぇ","キュウべぇ","キュゥべえ"],
   303: ["급식","급식당번","급당","타코야끼","給食","給食当番"],
   311: ["꼬섬","꼬피쉬","ちび島"],
   312: ["꼬킹드","꼬드래곤","ちびドラ","ちびキンドラ"],
@@ -255,7 +255,7 @@ function dateValue(r) {
 }
 function rebuild(rows) {
   records = rows.filter(r=>r?.category && r.stage && Array.isArray(r.units)).map(r=>({...r,
-    units:r.units.flatMap(u=>String(u).split(/[,，]/).map(x=>x.trim()).filter(Boolean))}));
+    units:r.units.flatMap(u=>String(u).split(/[,，]/).map(x=>correctedUnitKey(x.trim())).filter(Boolean))}));
   stages=new Map(); maps=new Map(); units=new Map();
   for(const r of records) {
     const id=stageKey(r), map=mapKey(r), crown=Number(r.crown)||1;
