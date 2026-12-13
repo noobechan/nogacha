@@ -1207,8 +1207,8 @@ body[data-site-loading] .wrap{visibility:hidden;pointer-events:none}
 @media(prefers-reduced-motion:reduce){#site-boot,#boot-progress::-webkit-progress-value{transition:none}}
 
 /* Slightly strengthen the language labels in dark mode only. */
-html[data-theme="dark"] .controls .language button{-webkit-text-stroke:.30px currentColor}
-html[lang="ja"][data-theme="dark"] .controls .language button{-webkit-text-stroke:.38px currentColor}
+html[data-theme="dark"] .controls .language button{-webkit-text-stroke:.48px currentColor}
+html[lang="ja"][data-theme="dark"] .controls .language button{-webkit-text-stroke:.56px currentColor}
 
 /* Korean pages: Japanese glyphs use the same rounded face and regular/bold
    weights as Japanese pages; preserve Hangul metrics and inherited emphasis. */
