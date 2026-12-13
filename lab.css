@@ -369,4 +369,4 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-s
 }
 
 /* Slight vertical compression of install text, anchored at the top edge. */
-.footer .lab-footer>.lab-footer-control[data-lab-action="install"]>.lab-footer-label{transform-origin:center top;transform:scaleY(.97)}
+.footer .lab-footer>.lab-footer-control[data-lab-action="install"]>.lab-footer-label{transform-origin:center top;transform:translateY(-.4px) scaleY(.97)}
