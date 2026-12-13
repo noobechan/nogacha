@@ -379,3 +379,11 @@ assert(languageCss.includes('html[data-theme="dark"] #language-toggle{--language
 assert(languageCss.includes('opacity:1;transition:none;animation:none;-webkit-tap-highlight-color:transparent;'));
 assert(languageCss.includes('transition:clip-path var(--language-slide)')&&languageCss.includes('#language-toggle::before{transition:transform var(--language-slide)}'));
 assert(!/html\[lang="ja"\]\[data-theme="dark"\] .controls .language button/.test(languageCss));
+
+// Large lists remain complete; selected filters are applied before mounting.
+assert(uirun(`(()=>{const r={view:'units',key:'',star:''},f=labState(r),old=f.category;try{f.category=[];if(labUnitRanking()!==unitRanking())return false;f.category=['塔'];const m=new Map();for(const x of records)if(validRecord(x)&&x.category==='塔')for(const u of recordUnitKeys(x.units).filter(isUnit))m.set(u,(m.get(u)||0)+1);const ranked=labUnitRanking();return ranked.length===units.size&&ranked.every(x=>x.entry.count===(m.get(x.id)||0))&&unitPage().includes('unit-ranking-table')}finally{f.category=old}})()`));
+assert(uirun(`(()=>{const p=players[0],r={view:'player',key:p.key,star:''},f=labState(r),old={...f};try{clearRenderCache();f.category=[];f.sort='recent';const initial=cachedPageMarkup(r,()=>playerDetail(p.key));if(!initial.includes('data-record-count="'+p.posts.length+'"'))return false;f.category=['塔'];const expected=labSort(p.posts.filter(x=>labMatches(x,f)),f.sort||'recent');const filtered=cachedPageMarkup(r,()=>playerDetail(p.key));return filtered.includes('data-record-count="'+expected.length+'"')&&playerRecordRows(expected).every(row=>filtered.includes(row))&&labPlayerPosts(p,f).length===expected.length}finally{Object.keys(f).forEach(k=>delete f[k]);Object.assign(f,old);clearRenderCache()}})()`));
+assert(!read('lab.js').includes("labRank()"));
+assert(read('lab.js').includes('labInitialDetail(c,r)'));
+assert(read('style-upgrade.css').includes('.player-ranking-table .player-avatar,.stage-record-cards .unit-icon-frame{content-visibility:auto}'));
+console.log('PASS: complete lists, prefiltered player/unit markup, filter-aware cache and fixed-size image containment');

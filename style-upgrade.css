@@ -1259,3 +1259,9 @@ html[lang="ko"] .han-glyph{
 
 /* Retain the current loading bar motion only. */
 @media(max-width:800px) and (pointer:coarse){#boot-progress-fill{transition:transform .14s linear}}
+
+/* Defer offscreen image-frame painting without changing table dimensions or text layout.
+   These frames already have explicit width and height/aspect-ratio; do not contain rows. */
+@supports(content-visibility:auto){
+ .unit-ranking-table .unit-icon-frame,.player-ranking-table .player-avatar,.stage-record-cards .unit-icon-frame{content-visibility:auto}
+}

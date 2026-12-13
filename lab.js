@@ -168,12 +168,26 @@ function labControls(r){const f=labState(r),v=r.view;let s=labSelect('category',
 
 function labDetail(r=locationRoute(),animate=false){const before=animate?labListSnapshot():null,f=labState(r),a=$('app');let n=0;
 
- if(r.view==='player'){const p=players.find(x=>x.key===r.key),b=a.querySelector('.player-detail-table tbody');if(!p||!b)return;const rs=labSort(p.posts.filter(x=>labMatches(x,f)),f.sort||'recent');n=rs.length;b.innerHTML=playerRecordRows(rs).join('')||'<tr><td colspan="4">'+esc(none())+'</td></tr>'}
+ if(r.view==='player'){const p=players.find(x=>x.key===r.key),b=a.querySelector('.player-detail-table tbody');if(!p||!b)return;const rs=labPlayerPosts(p,f);n=rs.length;b.innerHTML=playerRecordRows(rs).join('')||'<tr><td colspan="4">'+esc(none())+'</td></tr>'}
  if(r.view==='unit'){const b=a.querySelector('.unit-detail-table tbody');if(!b)return;for(const row of [...b.rows]){let k='';try{k=decodeURIComponent(row.querySelector('a[href^="#/stage/"]')?.getAttribute('href').split('/')[2]||'')}catch(_){}if(!k){row.remove();continue}row.hidden=!labCategoryMatch(stages.get(k)?.row.category,f.category);if(!row.hidden)n++}if(!n)b.insertAdjacentHTML('beforeend','<tr class="lab-empty"><td colspan="2">'+esc(none())+'</td></tr>')}
  const o=a.querySelector('[data-lab-count]');if(o)o.textContent=tr('표시 기록: ','表示件数: ')+n;labListAnimate(before)}
-function labRank(){const r=locationRoute(),f=labState(r),cat=labCategories(f.category);let ranked,b;
- if(r.view==='players'){b=$('app').querySelector('.player-ranking-table tbody');if(!b)return;b.innerHTML=playerRows().join('')||'<tr><td colspan="3">'+esc(none())+'</td></tr>';observePlayerAvatars(b)}
- if(r.view==='units'&&cat.length){b=$('app').querySelector('.unit-ranking-table tbody');const m=new Map();for(const x of records)if(validRecord(x)&&labCategoryMatch(x.category,cat))for(const u of recordUnitKeys(x.units).filter(isUnit))m.set(u,(m.get(u)||0)+1);ranked=[...units.keys()].map(u=>[u,m.get(u)||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));let last=-1,rank=0;if(b)b.innerHTML=ranked.map(([u,n],i)=>{const same=n===last;if(!same){rank=i+1;last=n}return row(n===0?unitRankCell(null,i&&ranked[i-1][1]===0?null:undefined):(same?'':rank),unitLink(u,'unit-ranking-link'),n)}).join('')||'<tr><td colspan="3">'+esc(none())+'</td></tr>'}
+// Apply category selection before generating the table, not by replacing it after mount.
+function labUnitRanking(){
+ const cat=labCategories(labState({view:'units',key:'',star:''}).category);
+ if(!cat.length)return unitRanking();
+ const m=new Map();
+ for(const x of records)if(validRecord(x)&&cat.includes(x.category))for(const u of recordUnitKeys(x.units).filter(isUnit))m.set(u,(m.get(u)||0)+1);
+ let last=-1,rank=0;
+ return [...units.keys()].map(u=>[u,m.get(u)||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([id,count],i)=>{if(count!==last){last=count;rank=i+1}return {id,entry:{count},rank:count?rank:null}});
+}
+function labPlayerPosts(p,f){return labSort(p.posts.filter(x=>labMatches(x,f)),f.sort||'recent')}
+function labInitialDetail(c,r){
+ const host=c.querySelector(r.view==='player'?'.player-detail-table':'.unit-detail-table');
+ if(!host)return;
+ // Player records were filtered in playerDetail; default unit lists need no DOM scan.
+ if(r.view==='unit'&&(labCategories(labState(r).category).length||Number(host.dataset.recordCount)===0)){labDetail(r);return}
+ const count=c.querySelector('[data-lab-count]');
+ if(count)count.textContent=tr('표시 기록: ','表示件数: ')+host.dataset.recordCount;
 }
 
 let labStageTitleObserver=null;
@@ -195,8 +209,8 @@ function labFooterControls(){
 }
 function labEnhance(c,r){labInlineClose();const v=r.view,f=labState(r);labFitStageTitle(c);
  if(v==='')c.insertAdjacentHTML('beforeend','<section class="lab-home-tools"><div class="lab-home-grid">'+[['combo','search',tr('조건 검색','条件検索'),tr('덱 수 · 왕관 등으로 검색','枠数・冠などで検索')],['recent','clock',tr('최근 공략','最近の攻略'),tr('새로 등록된 기록 확인','新着記録を確認')],['history','history',tr('최근 열람','閲覧履歴'),tr('이전에 본 페이지로 이동','前に見たページへ')]].map(([key,icon,t,sub])=>'<a class="card lab-home-card" href="'+esc(href('tools',key))+'">'+labIcon(icon).replace('<svg ','<svg class="category-icon lab-home-icon" ')+'<span class="lab-tool-copy"><strong>'+esc(t)+'</strong><small>'+esc(sub)+'</small></span></a>').join('')+'</div></section>');
- if(['unit','player'].includes(v)&&c.querySelector('.unit-detail-hero')){c.querySelector('.unit-detail-hero').insertAdjacentHTML('afterend','<div class="lab-detail-tools">'+labControls(r)+'</div>');labDetail(r)}
- if(['players','units','decks'].includes(v)){const target=c.querySelector(v==='players'?'.player-ranking-table':v==='units'?'.unit-ranking-table':'.stage-ranking-table');target?.insertAdjacentHTML('beforebegin','<div class="lab-rank-filter'+(v==='players'?' lab-player-rank-filter':'')+'">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+'</div>');if(v==='players'){const tabs=c.querySelector('.player-tabs'),filter=c.querySelector('.lab-player-rank-filter');if(tabs&&filter)filter.append(tabs)}labRank()}
+ if(['unit','player'].includes(v)&&c.querySelector('.unit-detail-hero')){c.querySelector('.unit-detail-hero').insertAdjacentHTML('afterend','<div class="lab-detail-tools">'+labControls(r)+'</div>');labInitialDetail(c,r)}
+ if(['players','units','decks'].includes(v)){const target=c.querySelector(v==='players'?'.player-ranking-table':v==='units'?'.unit-ranking-table':'.stage-ranking-table');target?.insertAdjacentHTML('beforebegin','<div class="lab-rank-filter'+(v==='players'?' lab-player-rank-filter':'')+'">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+'</div>');if(v==='players'){const tabs=c.querySelector('.player-tabs'),filter=c.querySelector('.lab-player-rank-filter');if(tabs&&filter)filter.append(tabs)}}
  labTrack(r);if(v==='tools'&&['combo','recent'].includes(r.key))labResults();if(v==='tools'&&r.key==='history')observePlayerAvatars(c);
  const footer=$('sync')?.parentElement;if(footer){footer.querySelector('.lab-footer')?.remove();footer.querySelector('.lab-footer-creator')?.remove();footer.insertAdjacentHTML('beforeend','<div class="lab-footer">'+labFooterControls()+'</div><div class="lab-footer-creator"><a href="https://www.youtube.com/channel/UC5ZOxYUst4kOWmI-EcBtrWQ" target="_blank" rel="noopener noreferrer"><svg class="lab-creator-youtube" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="4" fill="#ff0033"/><path d="M10 8.5 16 12 10 15.5Z" fill="#fff"/></svg><span>싱싱한뉴비</span></a></div>')}
 }

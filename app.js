@@ -563,7 +563,7 @@ function observeStageRanking(container){
 }
 function unitRankCell(rank,previous){return rank===null?(previous===null?'':'<span class="unit-unranked-mark">N/A</span>'):rankCell(rank,previous)}
 function unitPage(){
-  const ranked=unitRanking();
+  const ranked=labUnitRanking();
   return heading(title('units'))+queryBox('unit')+'<div class="unit-ranking-table">'+table(['#',unitText(),tr('사용 횟수','使用回数')],ranked.map(({id,entry,rank},i)=>
     row(unitRankCell(rank,i?ranked[i-1].rank:undefined),unitLink(id,'unit-ranking-link'),entry.count)))+'</div>';
 }
@@ -572,7 +572,7 @@ function unitDetail(u){
   const info=units.get(u);if(!info)return none();
   return back('units','',title('units'))+'<div class="unit-detail-hero">'+unitIcon(u,true)+'<div class="unit-detail-copy">'+heading(unitDisplayLabel(u),true)+
     `<p>${tr('사용 기록','使用記録')} ${info.count} · ${stageText()} ${info.stages.size}</p></div></div>`+
-    '<div class="unit-detail-table">'+table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row('<div class="map-scroll" tabindex="0" aria-label="'+esc(tr('맵 이름 가로 스크롤','マップ名の横スクロール'))+'">'+anchor('map',mapKey(r),mapLabel(r))+'</div>',stageLink(r,'link',false,null,info.stageCrowns.get(key)));}))+'</div>';
+    '<div class="unit-detail-table" data-record-count="'+info.stages.size+'">'+table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row('<div class="map-scroll" tabindex="0" aria-label="'+esc(tr('맵 이름 가로 스크롤','マップ名の横スクロール'))+'">'+anchor('map',mapKey(r),mapLabel(r))+'</div>',stageLink(r,'link',false,null,info.stageCrowns.get(key)));}))+'</div>';
 }
 // Resolve public profile pictures only from the player's recorded post links.
 const avatarCache=new Map(),avatarPending=new Map(),avatarFailures=new Map();
@@ -644,9 +644,9 @@ async function resolvePlayerAvatar(p,skipDirect=false,signal){
   if(accounts.size===1){const [account,count]=[...accounts][0];if(count>=2)urls.unshift(avatarUrl('youtube',account));}
   return [...new Set(urls)];
 }
-function playerAvatar(p){
+function playerAvatar(p,lazy=false){
  const url=bootAssetsReady&&bootPlayerImages.get(p.key);
- return '<span class="player-avatar'+(url?' has-avatar':'')+'" data-avatar-player="'+esc(p.key)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>'+(url?'<img src="'+esc(url)+'" alt="" width="96" height="96" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove(&quot;has-avatar&quot;);this.remove();">':'')+'</span>';
+ return '<span class="player-avatar'+(url?' has-avatar':'')+'" data-avatar-player="'+esc(p.key)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>'+(url?'<img src="'+esc(url)+'" alt="" width="96" height="96" '+(lazy?'loading="lazy" ':'')+'decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove(&quot;has-avatar&quot;);this.remove();">':'')+'</span>';
 }
 function sizedAvatar(url,el){
   // Avoid downloading 900px YouTube thumbnails for 30px ranking icons.
@@ -704,7 +704,7 @@ function observePlayerAvatars(root,append=false){
 function playerRankingLink(p){
   const name=valueLabel(p.name);
   const koMetrics=lang==='jp'&&/[\p{Script=Hangul}A-Za-z0-9]/u.test(name)&&!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(name);
-  return '<a class="link player-ranking-link'+(koMetrics?' ko-player-metrics':'')+'" href="'+esc(href('player',p.key))+'">'+playerAvatar(p)+'<span class="player-ranking-name">'+wrapName(name)+'</span></a>';
+  return '<a class="link player-ranking-link'+(koMetrics?' ko-player-metrics':'')+'" href="'+esc(href('player',p.key))+'">'+playerAvatar(p,true)+'<span class="player-ranking-name">'+wrapName(name)+'</span></a>';
 }
 function playerRows(scope=region){
   const ranked=playerRankingView(scope);
@@ -735,9 +735,9 @@ function playerRecordRows(posts){
 }
 function playerDetail(key){
   const p=players.find(x=>x.key===key);if(!p)return none();
-  const posts=[...p.posts].sort((a,b)=>(Number.isFinite(dateValue(b))?dateValue(b):0)-(Number.isFinite(dateValue(a))?dateValue(a):0));
+  const posts=labPlayerPosts(p,labState({view:'player',key,star:''}));
   return back('players','',title('players'))+'<div class="unit-detail-hero player-detail-hero">'+playerAvatar(p)+'<div class="unit-detail-copy">'+heading(valueLabel(p.name),true)+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p></div></div>`+
-    '<div class="player-detail-table">'+table([stageText(),countText(),dateText(),tr('링크','リンク')],playerRecordRows(posts))+'<p class="avatar-attribution"><a href="https://unavatar.io" target="_blank" rel="noopener">Avatars provided by Unavatar</a></p></div>';
+    '<div class="player-detail-table" data-record-count="'+posts.length+'">'+table([stageText(),countText(),dateText(),tr('링크','リンク')],playerRecordRows(posts))+'<p class="avatar-attribution"><a href="https://unavatar.io" target="_blank" rel="noopener">Avatars provided by Unavatar</a></p></div>';
 }
 const mainPages=['','decks','units','players'];
 function locationRoute(){
@@ -843,7 +843,8 @@ function updateNav(active){
 const pageMarkupCache=new Map();
 function clearRenderCache(){pageMarkupCache.clear();smartNameCache.clear()}
 function cachedPageMarkup(route,build){
-  const key=JSON.stringify([lang,route.view,route.key,route.star,['players','decks','units'].includes(route.view)?[route.view==='players'?region:'',labCategories(labState(route).category)]:'']);
+  const filters=route.view==='player'?labState(route):null;
+  const key=JSON.stringify([lang,route.view,route.key,route.star,filters?[labCategories(filters.category),filters.sort||'recent',filters.max,filters.crown,!!filters.proven]:['players','decks','units','catalog'].includes(route.view)?[route.view==='players'?region:'',labCategories(labState(route).category)]:'']);
   if(pageMarkupCache.has(key)){
     const html=pageMarkupCache.get(key);pageMarkupCache.delete(key);pageMarkupCache.set(key,html);return html;
   }
