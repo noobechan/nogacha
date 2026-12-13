@@ -346,5 +346,24 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-s
  .footer .lab-footer-creator>a{gap:7px}
 }
 
-/* Optical baseline correction for the install button only. */
-.footer .lab-footer>button[data-lab-action="install"]{position:relative;top:-.5px}
+/* Use the same text box and metrics for links and the native install button. */
+.footer .lab-footer>.lab-footer-control{
+ appearance:none;-webkit-appearance:none;display:grid;place-items:center;
+ flex:0 0 auto;box-sizing:border-box;height:28px;min-height:28px;max-height:28px;
+ margin:0;padding:0 7px;border:0;border-radius:4px;background:transparent;box-shadow:none;
+ font:inherit;font-size:11px;font-weight:400;line-height:1;letter-spacing:inherit;
+ font-synthesis:inherit;color:var(--muted);-webkit-text-stroke:inherit;text-shadow:inherit;
+ text-align:center;text-decoration:none;white-space:nowrap;overflow-wrap:normal;word-break:keep-all;
+ position:relative;top:auto;vertical-align:baseline;transform:none;
+}
+.footer .lab-footer>.lab-footer-control>.lab-footer-label{
+ display:block;box-sizing:border-box;margin:0;padding:0;border:0;
+ font:inherit;line-height:1;letter-spacing:inherit;font-synthesis:inherit;
+ color:inherit;-webkit-text-stroke:inherit;text-shadow:inherit;
+ white-space:nowrap;overflow-wrap:normal;word-break:keep-all;
+ position:relative;top:auto;transform:none;
+}
+.footer .lab-footer>.lab-footer-control:active{transform:translateY(1px) scale(.975)}
+@media(max-width:480px){
+ .footer .lab-footer>.lab-footer-control{padding-inline:clamp(1px,1vw,5px);font-size:clamp(9px,2.8vw,11px)}
+}
