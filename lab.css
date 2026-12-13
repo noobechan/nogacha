@@ -229,7 +229,7 @@ main:has(.lab-home-tools){--lab-home-section-gap:27px;--lab-home-edge-gap:26px;p
 
 
 /* UILab 06 — crown controls stay within the icon height; only the title fits to available width. */
-.stage-detail-hero>.star-selector{height:1.3em;max-height:1.3em;box-sizing:border-box;padding:1px 4px;gap:1px;border-radius:clamp(7px,.38em,11px)}
+.stage-detail-hero>.star-selector{height:1.3em;max-height:1.3em;box-sizing:border-box;padding:1px 6px;gap:1px;border-radius:clamp(7px,.38em,11px)}
 .stage-detail-hero>.star-selector .star-choice{width:clamp(16px,1em,23px);height:100%;min-height:0;flex:none}
 .stage-detail-hero>.star-selector .star-choice .crown-icon{width:clamp(13px,.78em,19px);height:clamp(13px,.78em,19px)}
 .stage-detail-hero>.stage-detail-title>h1{white-space:nowrap;text-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overflow-wrap:normal}
@@ -237,7 +237,7 @@ main:has(.lab-home-tools){--lab-home-section-gap:27px;--lab-home-edge-gap:26px;p
 .stage-detail-hero>.stage-detail-title>h1 .smart-name-part{display:inline;max-width:none;white-space:inherit;overflow-wrap:normal}
 .lab-category-menu .lab-inline-option{min-height:39px;padding-block:10px}
 @media(max-width:800px){
- .stage-detail-hero>.star-selector{padding-inline:3px;gap:0}
+ .stage-detail-hero>.star-selector{padding-inline:5px;gap:0}
  .stage-detail-hero>.star-selector .star-choice{width:clamp(15px,.92em,20px)}
  .stage-detail-hero>.star-selector .star-choice .crown-icon{width:clamp(12px,.72em,16px);height:clamp(12px,.72em,16px)}
  .lab-category-menu .lab-inline-option{min-height:32px;padding-block:7px}

@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hanText=value=>{
   const raw=String(value??'');
-  if(lang!=='jp')return raw.split(/(\p{Script=Han}+)/u).map((part,i)=>i%2?'<span class="han-glyph">'+esc(part)+'</span>':esc(part)).join('');
+  if(lang!=='jp')return raw.split(/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆〻・･]+)/u).map((part,i)=>i%2?'<span class="han-glyph" lang="ja">'+esc(part)+'</span>':esc(part)).join('');
   // Use the original Korean face for Hangul and Latin text, not the Japanese fallback.
   return raw.split(/(\p{Script=Han}+|[\p{Script=Hangul}]+|[A-Za-z0-9]+(?:[._'-][A-Za-z0-9]+)*)/u).map((part,index)=>{
     if(index%2===0)return esc(part);
