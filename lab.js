@@ -53,8 +53,8 @@ const labBtn=(a,l)=>'<button type="button" data-lab-action="'+a+'">'+(['share','
 const labNav=(k,l)=>'<a class="lab-action" href="'+esc(href('tools',k))+'">'+esc(l)+'</a>';
 const labPanel=(t,b,o=false)=>'<details class="lab-panel"'+(o?' open':'')+'><summary>'+esc(t)+'</summary><div class="lab-body">'+b+'</div></details>';
 function labState(r=locationRoute()){const k=labKey(r);if(!labFilters.has(k))labFilters.set(k,{});return labFilters.get(k)}
-// Clear only transient controls; each route keeps its committed filter values.
-function labResetPageState(){labInlineClose();labDrag=null;labChoices.clear();region='all';clearRenderCache()}
+// Start a clean visit; only a history traversal reapplies that visit's snapshot.
+function labResetPageState(){labInlineClose();labDrag=null;labFilters.clear();labChoices.clear();region='all';clearRenderCache()}
 function labTrack(r){if(!['stage','unit','player','category','map'].includes(r.view))return;const label=$('app').querySelector('h1')?.textContent;if(!label)return;const link=href(r.view,r.key,r.star);labWrite('recent',[{link,label,view:r.view,key:r.key,star:r.star},...labRead('recent',[]).filter(x=>x.link!==link)].slice(0,20))}
 function labHistoryItem(x){let v=x.view,k=x.key,star=x.star;try{if(!v){[v,k,star]=x.link.slice(2).split('/').map(decodeURIComponent)}}catch(_){}let label=x.label,meta=[],pic='';
  if(v==='stage'){const g=stages.get(k);if(g){const r=g.row;label=stageLabel(r);meta=[catLabel(r.category),mapLabel(r)];if(g.crowns.size>1||Number(star)>1)meta.push(crownLabel(Number(star)||[...g.crowns.keys()].sort((a,b)=>a-b)[0]));pic=stageIcon(r)}}

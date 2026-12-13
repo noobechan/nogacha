@@ -562,16 +562,18 @@ function transitionKind(from,to,reason='route'){
   return 'rise';
 }
 let renderedRoute={view:'',key:'',star:''};
-// Save by canonical route, independently of browser history.state (which may be lost).
+// A visit (history entry), not a page URL, owns its settings.
 const historyPageCache=new Map();
-let pendingPageSnapshot=null,activePageKey=null,pageSaveTimer=0,pageReady=false;
-const historyPageKey=key=>'nogacha:route-state:v2:'+key;
-function readHistoryPage(key){
-  if(historyPageCache.has(key))return historyPageCache.get(key);
-  try{return JSON.parse(sessionStorage.getItem(historyPageKey(key))||'null')}catch(_){return null}
+let pendingPageSnapshot=null,activePageKey=null,activePageEntry=null,pageSaveTimer=0,pageReady=false;
+const historyPageKey=id=>'nogacha:visit-state:v3:'+id;
+let pageEntrySequence=0;
+function newPageEntry(){return Date.now().toString(36)+'-'+(++pageEntrySequence).toString(36)+'-'+Math.random().toString(36).slice(2);}
+function readHistoryPage(id){
+  if(historyPageCache.has(id))return historyPageCache.get(id);
+  try{return JSON.parse(sessionStorage.getItem(historyPageKey(id))||'null')}catch(_){return null}
 }
 function saveHistoryPage(){
-  if(!loaded||!pageReady||activePageKey!==labKey(renderedRoute)||pendingPageSnapshot)return;
+  if(!loaded||!pageReady||!activePageEntry||activePageKey!==labKey(renderedRoute)||pendingPageSnapshot)return;
   const app=$('app'),filters={...labState(renderedRoute)};
   const panel=app.querySelector('.lab-detail-tools details');
   if(panel)filters.open=panel.open;
@@ -582,23 +584,24 @@ function saveHistoryPage(){
     scroll:window.scrollY
   };
   const copy=JSON.stringify(snapshot);
-  historyPageCache.set(activePageKey,JSON.parse(copy));
-  try{sessionStorage.setItem(historyPageKey(activePageKey),copy)}catch(_){}
+  historyPageCache.set(activePageEntry,JSON.parse(copy));
+  try{sessionStorage.setItem(historyPageKey(activePageEntry),copy)}catch(_){}
 }
 function queueHistoryPageSave(delay=0){
   clearTimeout(pageSaveTimer);
-  const key=activePageKey;
-  pageSaveTimer=setTimeout(()=>{if(activePageKey===key&&labKey(locationRoute())===key)saveHistoryPage()},delay);
+  const id=activePageEntry;
+  pageSaveTimer=setTimeout(()=>{if(activePageEntry===id&&labKey(locationRoute())===activePageKey)saveHistoryPage()},delay);
 }
-function prepareHistoryPage(route){
+function prepareHistoryPage(route,id,restore=false){
   const key=labKey(route);
-  if(activePageKey===key)return;
+  if(activePageEntry===id&&activePageKey===key)return;
   clearTimeout(pageSaveTimer);
   saveHistoryPage();
   labResetPageState();
   pageReady=false;
   activePageKey=key;
-  const snapshot=readHistoryPage(key);
+  activePageEntry=id;
+  const snapshot=restore?readHistoryPage(id):null;
   pendingPageSnapshot=snapshot?.route===key?snapshot:null;
   if(pendingPageSnapshot){
     labFilters.set(key,{...pendingPageSnapshot.filters});
@@ -666,7 +669,7 @@ function updateLanguageToggle(language){
 }
 function render(){
   const route=locationRoute(),{view:v,key,star}=route;
-  prepareHistoryPage(route);
+  if(activePageKey!==labKey(route)){syncHistoryRoute();return;}
   const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:'',tools:''})[v]??v;
   const brand=tr('기캐플 공략 기록','無課金攻略記録');
   $('to-top').setAttribute('aria-label',tr('맨 위로','ページの先頭へ'));$('to-top').title=tr('맨 위로','ページの先頭へ');
@@ -871,33 +874,48 @@ $('app').addEventListener('click',e=>{
 });
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 let routeDepth=Number.isInteger(history.state?.nogachaDepth)?history.state.nogachaDepth:0;
-function setSiteHistory(mode,target,depth){
-  const state={...history.state,nogachaDepth:depth,nogachaRoute:target};
+// Mirror explicitly created entries to recover adjacent visits if Safari loses history.state.
+const siteTrail=new Map();
+function setSiteHistory(mode,target,depth,id){
+  const state={...history.state,nogachaDepth:depth,nogachaRoute:target,nogachaEntry:id};
   history[mode](state,'',target||location.href);
+  siteTrail.set(depth,{hash:target,id});
 }
-setSiteHistory('replaceState',location.hash,routeDepth);
-prepareHistoryPage(locationRoute());
+const initialPageEntry=newPageEntry();
+setSiteHistory('replaceState',location.hash,routeDepth,initialPageEntry);
+prepareHistoryPage(locationRoute(),initialPageEntry,false);
 function syncHistoryRoute(){
-  const route=locationRoute();
-  if(activePageKey===labKey(route))return;
-  const state=history.state;
-  if(state?.nogachaRoute===location.hash&&Number.isInteger(state.nogachaDepth))routeDepth=state.nogachaDepth;
-  else{routeDepth++;setSiteHistory('replaceState',location.hash,routeDepth);}
-  prepareHistoryPage(route);
+  const route=locationRoute(),key=labKey(route),state=history.state,target=location.hash;
+  const known=state?.nogachaRoute===target&&typeof state.nogachaEntry==='string'&&Number.isInteger(state.nogachaDepth);
+  if(key===activePageKey&&(!known||state.nogachaEntry===activePageEntry))return;
+  let id,depth,restore=false;
+  if(known){
+    id=state.nogachaEntry;depth=state.nogachaDepth;restore=true;
+    siteTrail.set(depth,{hash:target,id});
+  }else{
+    // The native Back/Forward event may lack state; use a matching adjacent visit only.
+    const adjacent=[routeDepth-1,routeDepth+1].find(d=>siteTrail.get(d)?.hash===target);
+    if(adjacent!==undefined){depth=adjacent;id=siteTrail.get(depth).id;restore=true;}
+    else{depth=routeDepth+1;id=newPageEntry();for(const d of siteTrail.keys())if(d>=depth)siteTrail.delete(d);}
+    setSiteHistory('replaceState',target,depth,id);
+  }
+  routeDepth=depth;
+  prepareHistoryPage(route,id,restore);
   transitionPage('route');
 }
 function navigateSiteHash(target,replace=false){
   if(!target||target===location.hash)return;
   saveHistoryPage();
-  if(replace){routeDepth=0;setSiteHistory('replaceState',target,routeDepth);}
-  else{routeDepth++;setSiteHistory('pushState',target,routeDepth);}
-  prepareHistoryPage(locationRoute());
+  const id=newPageEntry();
+  // Ordinary links, navigation tabs and swipes always create a fresh visit.
+  if(replace){routeDepth=0;siteTrail.clear();setSiteHistory('replaceState',target,routeDepth,id);}
+  else{routeDepth++;for(const d of siteTrail.keys())if(d>=routeDepth)siteTrail.delete(d);setSiteHistory('pushState',target,routeDepth,id);}
+  prepareHistoryPage(locationRoute(),id,false);
   transitionPage('route');
 }
-// Handle both native history events; the active route guard deduplicates them.
+// Both events may fire for a single traversal; the active entry guard deduplicates them.
 window.addEventListener('popstate',syncHistoryRoute);
 window.addEventListener('hashchange',syncHistoryRoute);
-// Explicitly create stateful history entries for every normal internal link.
 document.addEventListener('click',e=>{
   const a=e.target.closest('a[href^="#/"]');
   if(!a||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||a.hasAttribute('download')||(a.target&&a.target!=='_self'))return;
@@ -905,7 +923,6 @@ document.addEventListener('click',e=>{
 });
 window.addEventListener('pagehide',saveHistoryPage);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveHistoryPage()});
-// Persist interactions before departure, not solely after a history event.
 for(const event of ['input','change','click','pointerup','keyup'])document.addEventListener(event,()=>queueHistoryPageSave());
 window.addEventListener('scroll',()=>queueHistoryPageSave(100),{passive:true});
 $('app').addEventListener('toggle',e=>{
