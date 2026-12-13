@@ -316,3 +316,13 @@ assert(uirun("(()=>{const f=labState(),old=f.sort,had=Object.prototype.hasOwnPro
 assert(read('lab.js').includes("recent?'recent':(f.sort??'')"));
 assert(!read('lab.js').includes("k==='sort'&&r.key==='combo'?'slots'"));
 console.log('PASS: explicit standard sort label and ordering in both locales');
+
+// Startup snapshot: no navigation-time JDB refresh, all required JSON resources and assets loaded before first render.
+assert(!read('index.html').includes('<script src="jdb-translate.js'));
+assert(read('index.html').includes('id="site-boot"')&&read('index.html').includes('data-site-loading'));
+assert(uirun("(()=>{const f={id:99,icons:{ja:'uni099_s00.png'}};return bootIconFile(f,'kr')==='uni099_s00.png'&&bootIconFile({id:99,icons:{ja:'uni100_s00.png'}},'ja')===''})()"));
+assert(uirun("(()=>{const f=bootMergeFamilies({a:{id:1,rarity:0,final:{ja:'x'},icons:{ja:'uni001_f00.png'}}},{a:{id:1,final:{ja:'x'}}});return f.a.rarity===0&&f.a.icons.ja==='uni001_f00.png'})()"));
+assert(uirun("(()=>{bootAssetsReady=true;bootAssetUrls.set('sample','blob:sample');try{return bootAssetSrc('sample')==='blob:sample'&&bootAssetSrc('missing')===''&&bootCategorySrc('missing').startsWith('data:image/')}finally{bootAssetsReady=false;bootAssetUrls.clear()}})()"));
+assert(read('app.js').includes('await Promise.all([bootPreloadAssets(),bootPreloadFonts()])')&&read('app.js').includes('if(bootAssetsReady)return;'));
+assert(read('app.js').indexOf('await Promise.all([bootPreloadAssets(),bootPreloadFonts()])')<read('app.js').lastIndexOf('loaded=true;render();bootFinish()'));
+console.log('PASS: atomic startup snapshot, bounded asset preloading and no route-time network lookups');

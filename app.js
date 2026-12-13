@@ -59,6 +59,119 @@ function browserLanguage(locale=globalThis.navigator?.language||globalThis.navig
 function resolveSiteTheme(override,dark){return override==='light'||override==='dark'?override:dark?'dark':'light'}
 let lang=browserLanguage(),manualTheme=null;
 let updated='',loaded=false,loadError=false,region='all';
+
+// The current visit owns one complete snapshot. No page-navigation data requests.
+const bootAssetUrls=new Map(),bootAssetImages=new Map();
+let bootAssetsReady=false,startupPromise=null;
+const bootBlankImage='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+function bootAssetSrc(url){return bootAssetsReady?(bootAssetUrls.get(url)||''):url}
+function bootCategorySrc(url){return bootAssetSrc(url)||bootBlankImage}
+function bootIconFile(f,locale){const file=f?.icons?.[locale]||f?.icons?.ja||f?.icons?.kr;return typeof file==='string'&&/^uni\d{3,}_[fcsu]00\.png$/.test(file)&&file.startsWith('uni'+String(f.id).padStart(3,'0')+'_')?file:''}
+function bootAvatarUrl(key){
+ const url=avatarManifest[key]?.image;
+ if(!trustedAvatarImage(url))return '';
+ return /^https:\/\/(?:yt3\.googleusercontent\.com|yt3\.ggpht\.com)\//i.test(url)?url.replace(/=s\d+(?=-|$)/,'=s240'):url;
+}
+function bootAssetList(){
+ const urls=new Set(Object.values(catAssets));
+ for(const f of [...Object.values(unitCatalog()),...Object.values(jdbFamilies)]){
+  for(const locale of ['kr','ja']){const file=bootIconFile(f,locale);if(file)urls.add(unitIconRoot+file);}
+ }
+ for(const p of players){const url=bootAvatarUrl(p.key);if(url)urls.add(url)}
+ return [...urls];
+}
+function bootStatus(label,done=0,total=1,error=false){
+ const screen=$('site-boot');if(!screen)return;
+ $('boot-title').textContent=tr('접속 준비 중','接続準備中');
+ $('boot-status').textContent=label;
+ $('boot-progress').max=Math.max(1,total);$('boot-progress').value=done;
+ $('boot-count').textContent=error?'':done+' / '+total;
+ $('boot-retry').hidden=!error;
+ screen.setAttribute('aria-busy',String(!error));
+}
+function bootBegin(){
+ document.body.setAttribute('data-site-loading','');
+ const wrap=document.querySelector('.wrap');if(wrap)wrap.inert=true;
+ const screen=$('site-boot');if(screen){screen.hidden=false;screen.classList.remove('is-finished')}
+ bootStatus(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),0,5);
+}
+function bootFinish(){
+ document.body.removeAttribute('data-site-loading');
+ const wrap=document.querySelector('.wrap');if(wrap)wrap.inert=false;
+ const screen=$('site-boot');if(screen){screen.setAttribute('aria-busy','false');screen.classList.add('is-finished');setTimeout(()=>{if(loaded)screen.hidden=true},220)}
+}
+async function bootJson(path,validate){
+ const cacheName='nogacha-startup-data-v1';
+ const readCache=async()=>{try{const cache=await caches.open(cacheName),r=await cache.match(path);if(r){const v=await r.json();if(validate(v))return v}}catch(_){}return null};
+ for(const url of [path,'https://raw.githubusercontent.com/noobechan/nogacha/main/'+path]){
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),10000);
+  try{
+   const r=await fetch(url,{cache:'no-cache',signal:ctrl.signal});
+   if(!r.ok)continue;
+   const copy=r.clone(),v=await r.json();if(!validate(v))continue;
+   try{const cache=await caches.open(cacheName);await cache.put(path,copy)}catch(_){}
+   return v;
+  }catch(_){}finally{clearTimeout(timer)}
+ }
+ const saved=await readCache();if(saved)return saved;
+ throw Error('Unavailable '+path);
+}
+function bootMergeFamilies(seed,overlay){
+ const families={...seed,...overlay};
+ for(const [key,f] of Object.entries(families)){
+  const prior=seed[key];if(prior?.id!==f.id)continue;
+  if(!f.icons&&prior.final?.ja===f.final?.ja&&prior.final?.kr===f.final?.kr)families[key]={...f,icons:prior.icons};
+  if(!Number.isInteger(f.rarity)&&Number.isInteger(prior.rarity))families[key]={...families[key],rarity:prior.rarity};
+ }
+ return families;
+}
+function bootDirectImage(url,signal){
+ return new Promise(resolve=>{
+  if(signal.aborted){resolve(false);return}
+  const img=new Image();let settled=false;
+  const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);signal.removeEventListener('abort',abort);img.onload=img.onerror=null;if(ok){bootAssetImages.set(url,img);bootAssetUrls.set(url,url)}else img.removeAttribute('src');resolve(ok)};
+  const abort=()=>finish(false),timer=setTimeout(abort,3500);
+  signal.addEventListener('abort',abort,{once:true});
+  img.referrerPolicy='no-referrer';img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=url;
+ });
+}
+async function bootLoadAsset(url,signal){
+ if(signal.aborted)return false;
+ const ctrl=new AbortController(),abort=()=>ctrl.abort(),timer=setTimeout(abort,4000);
+ signal.addEventListener('abort',abort,{once:true});
+ try{
+  const r=await fetch(url,{cache:'force-cache',signal:ctrl.signal,referrerPolicy:'no-referrer'});
+  if(r.ok){
+   const blob=await r.blob();
+   if(blob.size&&/^image\//i.test(blob.type)&&!signal.aborted){bootAssetUrls.set(url,URL.createObjectURL(blob));return true}
+  }
+ }catch(_){}finally{clearTimeout(timer);signal.removeEventListener('abort',abort)}
+ // Some avatar CDNs block CORS. Preload via the browser image cache instead.
+ return bootDirectImage(url,signal);
+}
+async function bootPreloadAssets(){
+ const urls=bootAssetList(),ctrl=new AbortController();let next=0,done=0;
+ const timer=setTimeout(()=>ctrl.abort(),25000);
+ const progress=()=>bootStatus(tr('유닛 이미지와 프로필을 준비하는 중…','キャラ画像とプロフィールを準備中…'),done,urls.length);
+ progress();
+ try{await Promise.all(Array.from({length:Math.min(20,urls.length)},async()=>{
+  while(next<urls.length&&!ctrl.signal.aborted){
+   const url=urls[next++];await bootLoadAsset(url,ctrl.signal);done++;
+   if(done%4===0||done===urls.length)progress();
+  }
+ }))}finally{clearTimeout(timer);bootAssetsReady=true}
+ window.NogachaStartupAssets={requested:urls.length,ready:bootAssetUrls.size,unavailable:urls.length-bootAssetUrls.size};
+}
+async function bootPreloadFonts(){
+ if(!document.fonts?.load)return;
+ const tasks=[];
+ for(const weight of [400,500,700]){
+  for(const family of ['Zen Maru Gothic','M PLUS Rounded 1c'])tasks.push(document.fonts.load(weight+' 16px "'+family+'"','日本語かな ABC').catch(()=>[]));
+ }
+ for(const weight of [400,700])tasks.push(document.fonts.load(weight+' 16px SquareRound','기캐플 ABC').catch(()=>[]));
+ let timer;try{await Promise.race([Promise.all(tasks),new Promise(resolve=>{timer=setTimeout(resolve,7000)})])}finally{clearTimeout(timer)}
+}
+
 const tr=(kr,jp)=>lang==='kr'?kr:jp;
 function navItems(){return [
   ['',tr('홈','ホーム')],['decks',tr('스테이지 랭킹','ステージランキング')],
@@ -86,7 +199,7 @@ const postLink=url=>/^https?:\/\//i.test(url)?`<a class="post-link" href="${esc(
 const row=(...cells)=>'<tr>'+cells.map(c=>`<td>${c}</td>`).join('')+'</tr>';
 const list=items=>`<div class="directory">${items.join('')||none()}</div>`;
 function stageIcon(r){
-  const src=catAssets[r.category];
+  const src=catAssets[r.category]&&bootAssetSrc(catAssets[r.category]);
   return src?`<img class="stage-category-icon" src="${src}" alt="${esc(catLabel(r.category))}" width="19" height="19" decoding="async">`:'';
 }
 const crownIcon='<svg class="crown-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 4 4-6 4 6 5-4-2 13H5z"/></svg>';
@@ -123,9 +236,8 @@ function stageLink(r,cls='link',showMap=false,record=null,crowns=null){
 const stageMapLink=(r,record=null,crowns=null)=>stageLink(r,'stage-map-link',true,record,crowns);
 const unitIconRoot='https://jarjarblink.github.io/JDB/static/img/unit_icon/';
 function unitIcon(u,eager=false){
-  const f=unitFamily(canonicalUnit(u)),file=f?.icons?.[lang==='jp'?'ja':'kr']||f?.icons?.ja||f?.icons?.kr;
-  const valid=typeof file==='string'&&/^uni\d{3,}_[fcsu]00\.png$/.test(file)&&file.startsWith('uni'+String(f.id).padStart(3,'0')+'_');
-  return '<span class="unit-icon-frame" aria-hidden="true"><span class="unit-icon-placeholder">?</span>'+(valid?'<img class="unit-icon" src="'+unitIconRoot+file+'" alt="" width="104" height="79" '+(eager?'loading="eager"':'loading="lazy"')+' decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true" onload="this.classList.add(\'is-loaded\')">':'')+'</span>';
+  const f=unitFamily(canonicalUnit(u)),file=bootIconFile(f,lang==='jp'?'ja':'kr'),src=file&&bootAssetSrc(unitIconRoot+file);
+  return '<span class="unit-icon-frame" aria-hidden="true"><span class="unit-icon-placeholder">?</span>'+(src?'<img class="unit-icon" src="'+esc(src)+'" alt="" width="104" height="79" '+(eager?'loading="eager"':'loading="lazy"')+' decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true" onload="this.classList.add(\'is-loaded\')">':'')+'</span>';
 }
 function unitRarityMarkup(u){const rarity=unitRarity(u);return rarity?'<small class="unit-rarity">'+esc(rarity)+'</small>':''}
 function unitLink(u,cls='link'){
@@ -292,7 +404,7 @@ const catAssets = {
   "降臨": "assets/categories/advent.webp"
 };
 function home(){
-  const cards=categories.map(c=>`<a class="card" href="${esc(href('category',c))}"><img class="category-icon" src="${catAssets[c]}" alt=""><span>${wrapName(catLabel(c))}</span></a>`);
+  const cards=categories.map(c=>`<a class="card" href="${esc(href('category',c))}"><img class="category-icon" src="${esc(bootCategorySrc(catAssets[c]))}" alt=""><span>${wrapName(catLabel(c))}</span></a>`);
   return `<div class="hero"><div class="hero-copy">${heading(tr('기캐플 공략 기록','無課金攻略記録'))}${['stage','unit','player'].map(queryBox).join('')}</div></div>
     <section class="home-categories"><div class="grid">${cards.join('')}</div></section>`;
 }
@@ -458,7 +570,8 @@ async function resolvePlayerAvatar(p,skipDirect=false){
   return [...new Set(urls)];
 }
 function playerAvatar(p){
-  return '<span class="player-avatar" data-avatar-player="'+esc(p.key)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg></span>';
+ const url=bootAssetsReady&&bootAssetSrc(bootAvatarUrl(p.key));
+ return '<span class="player-avatar'+(url?' has-avatar':'')+'" data-avatar-player="'+esc(p.key)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>'+(url?'<img src="'+esc(url)+'" alt="" width="96" height="96" decoding="async" referrerpolicy="no-referrer" onerror="this.remove();">':'')+'</span>';
 }
 function sizedAvatar(url,el){
   // Avoid downloading 900px YouTube thumbnails for 30px ranking icons.
@@ -501,6 +614,7 @@ function drainAvatarQueue(){
   }
 }
 function observePlayerAvatars(root,append=false){
+  if(bootAssetsReady)return;
   if(!append){avatarObserver?.disconnect();avatarObserver=null;avatarQueue=[];}
   else avatarQueue=avatarQueue.filter(el=>el.isConnected);
   const els=[...(root?.querySelectorAll('.player-avatar[data-avatar-player]')||[])].filter(el=>!el.querySelector('img'));
@@ -907,6 +1021,7 @@ function syncHistoryRoute(){
   transitionPage('route');
 }
 function navigateSiteHash(target,replace=false){
+  if(!loaded)return;
   if(!target||target===location.hash)return;
   saveHistoryPage();
   const id=newPageEntry();
@@ -934,7 +1049,7 @@ $('app').addEventListener('toggle',e=>{
   }
 },true);
 window.receiveSheetData=data=>{
-  if(!Array.isArray(data?.records))return;
+  if(loaded||startupPromise||!Array.isArray(data?.records))return;
   const wasLoaded=loaded;
   clearPageMotion();++filterSerial;if(pendingRegion)region=pendingRegion;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   rebuild(data.records);clearRenderCache();updated=data.updated||'';loaded=true;
@@ -956,26 +1071,41 @@ function renderPreservingSearch(){
   window.scrollTo({top:priorScroll,left:0,behavior:'instant'});
 }
 window.nogachaApplyJDBTranslations=(data,report,review,families)=>{
+  if(loaded||startupPromise)return;
   const next=data||{},nextFamilies=families||jdbFamilies;
   if(JSON.stringify(jdb)===JSON.stringify(next)&&JSON.stringify(jdbFamilies)===JSON.stringify(nextFamilies))return;
   clearPageMotion();++filterSerial;if(pendingRegion)region=pendingRegion;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   jdb=next;jdbFamilies=nextFamilies;rebuildUnitIndex();clearRenderCache();renderPreservingSearch();
 };
-async function load(){
-  loadError=false;render();
-  const json=async path=>{for(const url of ['https://raw.githubusercontent.com/noobechan/nogacha/main/'+path+'?v='+Math.floor(Date.now()/60000),path]){try{const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(12000)});if(res.ok)return await res.json()}catch(_){}}throw Error('Unavailable '+path)};
+function load(){
+ if(loaded)return Promise.resolve();
+ if(startupPromise)return startupPromise;
+ loadError=false;bootBegin();render();
+ startupPromise=(async()=>{
   try{
-    const manifestPromise=fetch('player-avatars.json',{cache:'no-cache',signal:AbortSignal.timeout(5000)}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>json('player-avatars.json'));
-    const [data,labels,seed]=await Promise.all([json('data.json'),json('translations.json').catch(()=>({})),json('unit-families.json').catch(()=>({}))]);
-    if(!Array.isArray(data?.records)||!data.records.length)throw Error('Invalid data');
-    curated=labels;jdbFamilies=seed;labSnapshot(data);window.receiveSheetData(data);
-    manifestPromise.then(data=>{
-      avatarManifest=data?.players||{};avatarCache.clear();
-      const view=locationRoute().view;
-      if(view==='players'||view==='player'||$('app').querySelector('.player-avatar'))observePlayerAvatars($('app'));
-    }).catch(()=>{});
-  }catch{loadError=true;render();}
-  const ep=window.SITE_CONFIG?.endpoint;
-  if(ep){const script=document.createElement('script');script.src=ep+(ep.includes('?')?'&':'?')+'callback=receiveSheetData&_='+Date.now();document.head.appendChild(script);}
+   let done=0;
+   const get=(path,validate,optional=false)=>bootJson(path,validate).catch(err=>{if(optional)return {};throw err}).then(v=>{done++;bootStatus(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),done,5);return v});
+   const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+   const [data,labels,seed,overlay,avatars]=await Promise.all([
+    get('data.json',v=>Array.isArray(v?.records)&&v.records.length>0),
+    get('translations.json',object),
+    get('unit-families.json',v=>object(v)&&Object.keys(v).length>0),
+    get('jdb-translations.json',v=>object(v?.translations?.maps)&&object(v?.unitFamilies)),
+    get('player-avatars.json',v=>object(v?.players),true)
+   ]);
+   curated=labels;jdb=overlay.translations;jdbFamilies=bootMergeFamilies(seed,overlay.unitFamilies);
+   window.NogachaJDBResult={...overlay,unitFamilies:jdbFamilies};
+   avatarManifest=avatars.players||{};
+   labSnapshot(data);rebuild(data.records);updated=data.updated||'';
+   await Promise.all([bootPreloadAssets(),bootPreloadFonts()]);
+   bootStatus(tr('화면을 준비하는 중…','画面を準備中…'),1,1);
+   clearRenderCache();unitRanking();stageRanking();
+   loaded=true;render();bootFinish();
+  }catch(err){
+   console.warn('[nogacha] startup failed',err);loaded=false;loadError=true;render();
+   bootStatus(tr('데이터를 불러오지 못했습니다. 다시 시도해 주세요.','データを読み込めませんでした。再試行してください。'),0,1,true);
+  }
+ })().finally(()=>{startupPromise=null});
+ return startupPromise;
 }
 load();

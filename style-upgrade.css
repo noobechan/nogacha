@@ -1187,3 +1187,20 @@ html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>
 /* Subtle extra title/subtitle spacing and one compact unranked marker. */
 .search-group .search-result:is(.search-result-unit,.search-result-player),.search-group .search-result-stage:has(.stage-category-icon){row-gap:3px}
 .unit-unranked-mark{font-size:.91em;font-weight:500}
+
+/* Single startup screen; the normal navigation is unavailable until its snapshot is ready. */
+body[data-site-loading] .wrap{visibility:hidden;pointer-events:none}
+#site-boot{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--ink);opacity:1;transition:opacity .2s ease}
+#site-boot[hidden]{display:none}
+#site-boot.is-finished{opacity:0;pointer-events:none}
+.boot-content{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(300px,100%);text-align:center}
+.boot-logo{display:block;width:64px;height:64px;border-radius:15px;margin-bottom:6px}
+#boot-title{font-size:1.22rem;font-weight:700}
+#boot-status{color:var(--muted);font-size:.86rem;line-height:1.5}
+#boot-progress{appearance:none;width:100%;height:6px;border:none;border-radius:999px;overflow:hidden;background:var(--soft);margin-top:8px;accent-color:var(--accent)}
+#boot-progress::-webkit-progress-bar{background:var(--soft)}
+#boot-progress::-webkit-progress-value{background:var(--accent);border-radius:999px;transition:width .18s ease}
+#boot-progress::-moz-progress-bar{background:var(--accent);border-radius:999px}
+#boot-count{font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+#boot-retry{margin-top:10px;padding:9px 18px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}
+@media(prefers-reduced-motion:reduce){#site-boot,#boot-progress::-webkit-progress-value{transition:none}}
