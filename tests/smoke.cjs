@@ -371,5 +371,9 @@ assert(iconVersions.length>=4&&new Set(iconVersions).size===1);
 assert(iconManifest.icons.some(icon=>icon.src==='icon-book.png?v='+iconVersions[0]));
 assert(iconHtml.includes('>0%</small>'));assert(read('app.js').includes("Math.floor(Math.min(1,Math.max(0,done/Math.max(1,total)))*100)+'%'"));
 
-assert(read('style-upgrade.css').includes('html[data-theme="dark"] .controls .language button{-webkit-text-stroke:.48px currentColor}'));
-assert(read('style-upgrade.css').includes('html[lang="ja"][data-theme="dark"] .controls .language button{-webkit-text-stroke:.56px currentColor}'));
+// Language labels retain a shared font/stroke and move their contrast boundary with the thumb.
+const languageCss=read('style-upgrade.css');
+assert(languageCss.includes('html[data-theme="dark"] #language-toggle{--language-label-stroke:.56px}'));
+assert(languageCss.includes('opacity:1;transition:none;animation:none;-webkit-tap-highlight-color:transparent;'));
+assert(languageCss.includes('transition:clip-path var(--language-slide)')&&languageCss.includes('#language-toggle::before{transition:transform var(--language-slide)}'));
+assert(!/html\[lang="ja"\]\[data-theme="dark"\] .controls .language button/.test(languageCss));

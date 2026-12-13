@@ -1206,9 +1206,42 @@ body[data-site-loading] .wrap{visibility:hidden;pointer-events:none}
 #boot-retry{margin-top:10px;padding:9px 18px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}
 @media(prefers-reduced-motion:reduce){#site-boot,#boot-progress::-webkit-progress-value{transition:none}}
 
-/* Slightly strengthen the language labels in dark mode only. */
-html[data-theme="dark"] .controls .language button{-webkit-text-stroke:.48px currentColor}
-html[lang="ja"][data-theme="dark"] .controls .language button{-webkit-text-stroke:.56px currentColor}
+/* Keep language-label glyphs stable across locale changes. Their two color
+   layers follow the sliding thumb, rather than fading or changing contrast
+   before the thumb arrives. The real button text remains accessible. */
+#language-toggle{--language-label-stroke:calc(.12px + var(--light-ink-boost, 0px));--language-slide:.26s cubic-bezier(.22,.75,.25,1)}
+html[data-theme="dark"] #language-toggle{--language-label-stroke:.56px}
+#language-toggle>button,#language-toggle>button[aria-pressed=true]{
+ font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;
+ font-size:13px;font-weight:500;line-height:1.55;font-synthesis:none;
+ color:transparent;-webkit-text-stroke:0 transparent;text-shadow:none;
+ opacity:1;transition:none;animation:none;-webkit-tap-highlight-color:transparent;
+}
+#language-toggle>#kr{--language-label:"KR"}
+#language-toggle>#jp{--language-label:"JP"}
+#language-toggle>button::before,#language-toggle>button::after{
+ content:var(--language-label);position:absolute;inset:0;display:grid;place-items:center;
+ font:inherit;letter-spacing:inherit;pointer-events:none;
+ -webkit-text-stroke:var(--language-label-stroke) currentColor;
+ transition:clip-path var(--language-slide);
+}
+#language-toggle>button::before{color:var(--muted)}
+#language-toggle>button::after{color:var(--selected-ink)}
+#language-toggle[data-active="first"]>#kr::before{clip-path:inset(0 100% 0 0)}
+#language-toggle[data-active="first"]>#kr::after{clip-path:inset(0 0 0 0)}
+#language-toggle[data-active="first"]>#jp::before{clip-path:inset(0 0 0 0)}
+#language-toggle[data-active="first"]>#jp::after{clip-path:inset(0 100% 0 0)}
+#language-toggle[data-active="second"]>#kr::before{clip-path:inset(0 0 0 0)}
+#language-toggle[data-active="second"]>#kr::after{clip-path:inset(0 0 0 100%)}
+#language-toggle[data-active="second"]>#jp::before{clip-path:inset(0 0 0 100%)}
+#language-toggle[data-active="second"]>#jp::after{clip-path:inset(0 0 0 0)}
+#language-toggle::before{transition:transform var(--language-slide)}
+@media(prefers-reduced-motion:reduce){#language-toggle>button::before,#language-toggle>button::after{transition:none}}
+@media(forced-colors:active){
+ #language-toggle>button,#language-toggle>button[aria-pressed=true]{color:ButtonText}
+ #language-toggle>button[aria-pressed=true]{color:HighlightText;background:Highlight}
+ #language-toggle>button::before,#language-toggle>button::after{display:none}
+}
 
 /* Korean pages: Japanese glyphs use the same rounded face and regular/bold
    weights as Japanese pages; preserve Hangul metrics and inherited emphasis. */
