@@ -755,7 +755,7 @@ function transitionPlayerFilter(next){
   if(next===region)return;
   if(!body||reducedMotion.matches||!body.animate){region=next;renderPreservingSearch();return}
   pendingRegion=next;
-  const oldRows=[...body.querySelectorAll('tr[data-player]')];
+  const oldRows=[...body.querySelectorAll('tr')];
   // Read positions together before starting any animation; only animate rows near the viewport.
   const viewport=window.innerHeight,buffer=160;
   const positions=new Map(oldRows.map(r=>[r.dataset.player,r.getBoundingClientRect().top]));
@@ -770,7 +770,7 @@ function transitionPlayerFilter(next){
     region=next;
     body.innerHTML=playerRows().join('')||'<tr><td colspan="3">'+esc(none())+'</td></tr>';
     observePlayerAvatars(body);
-    const nextPositions=[...body.querySelectorAll('tr[data-player]')].map(r=>({r,before:positions.get(r.dataset.player),after:r.getBoundingClientRect().top}));
+    const nextPositions=[...body.querySelectorAll('tr')].map(r=>({r,before:positions.get(r.dataset.player),after:r.getBoundingClientRect().top}));
     for(const {r,before,after} of nextPositions){
       if(!nearViewport(after)&&!(before!==undefined&&nearViewport(before)))continue;
       const delta=before===undefined?10:Math.max(-800,Math.min(800,before-after));

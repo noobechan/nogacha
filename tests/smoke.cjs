@@ -299,3 +299,5 @@ assert(uirun("unitRankCell(null,1).includes('unit-unranked-mark')&&unitRankCell(
 assert(uirun("unitIdentity('キュウべぇ')==='id:301'&&unitIdentity('タンクキュウべぇ')==='id:301'&&unitRanking().every(x=>unitIdentity(x.id)!=='id:293')"));
 assert(uirun("[28,29,45,62,140,498,499,500].every(id=>!unitCatalog()['catalog:'+id])"));
 console.log('PASS: corrected Tank Kyubey, exclusions, one unranked marker, and empty state transitions');
+
+assert(read('app.js').includes("const nextPositions=[...body.querySelectorAll('tr')]"));

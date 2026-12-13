@@ -5,6 +5,8 @@
 - 빈칸은 해당 언어 공식 명칭 또는 적절한 축약 후보 미확인. 이전 진화형은 별칭과 구분함.
 - 출처: [JDB](https://github.com/JarJarBlink/JDB), [한국 EX 목록](https://www.hungryapp.co.kr/bbs/bbs_view.php?bcode=nyangko&pid=1117975), [일본 무과금 목록](https://game8.jp/battlecats/593269), [판매 전용 목록](https://battlecats-db.com/unit/list/unlock/character-sale.html).
 - 전수 조사 대상: 218종.
+- 패키지 전용 교차 확인: [일본 DB 캐릭터 판매 목록](https://battlecats-db.com/unit/list/unlock/character-sale.html), [한국 주걱턱 콜라보 획득 정보](https://www.hungryapp.co.kr/bbs/bbs_view.php?bcode=nyangko&pid=1117975). 주걱턱 고양이 자체는 접속 보상이므로 유지하고 라이온·호랑이·팬더는 제외.
+- 한국판/일본판 지역별 출시 차이로 한쪽 언어의 정식 명칭을 확인할 수 없는 경우 해당 칸은 비워 둠. 실제 별명 사용례가 미확인된 항목에 관해서는 별명을 임의로 확정하지 않음.
 
 | ID | 한국어 최종명 | 한국어 약칭 후보 | 일본어 최종명 | 일본어 약칭 후보 | 이전 진화명 (KR / JP) |
 |---|---|---|---|---|---|
