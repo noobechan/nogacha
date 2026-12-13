@@ -1,0 +1,27 @@
+{
+  "source": "https://github.com/JarJarBlink/JDB",
+  "sourceCommit": "4e4a38221cf98f45c75b21df70d12c5b757f081d",
+  "policy": "Union of JA/KR named units; normal units, non-gacha unlock and catfood purchase, event-ticket gacha and true superhuman; exclude rare gacha per region, known direct cash sales and unreleased placeholder IDs; keep existing sheet records unchanged.",
+  "catalogCount": 350,
+  "regionCounts": {
+    "ja": 340,
+    "kr": 281
+  },
+  "excludedPaid": [
+    479,
+    558,
+    567,
+    608,
+    735,
+    784,
+    866
+  ],
+  "excludedUnreleased": [
+    53
+  ],
+  "excludedRare": 496,
+  "excludedOther": 4,
+  "missing": [],
+  "jaNameMissing": 10,
+  "krNameMissing": 69
+}
