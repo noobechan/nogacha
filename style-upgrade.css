@@ -1194,9 +1194,9 @@ body[data-site-loading] .wrap{visibility:hidden;pointer-events:none}
 #site-boot[hidden]{display:none}
 #site-boot.is-finished{opacity:0;pointer-events:none}
 .boot-content{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(300px,100%);text-align:center}
-.boot-logo{display:block;width:64px;height:64px;border-radius:15px;margin-bottom:6px}
+.boot-logo{display:block;width:72px;height:72px;border-radius:15px;margin-bottom:1px}
 #boot-title{font-size:1.22rem;font-weight:700}
-#boot-status{color:var(--muted);font-size:.86rem;line-height:1.5}
+#boot-status{color:var(--muted);font-size:.81rem;line-height:1.5}
 #boot-progress{appearance:none;width:min(100%,55vw);height:6px;border:none;border-radius:999px;overflow:hidden;background:var(--soft);margin-top:8px;accent-color:var(--accent)}
 #boot-progress::-webkit-progress-bar{background:var(--soft)}
 #boot-progress::-webkit-progress-value{background:var(--accent);border-radius:999px;transition:width .18s ease}
