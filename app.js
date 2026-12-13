@@ -61,7 +61,7 @@ let lang=browserLanguage(),manualTheme=null;
 let updated='',loaded=false,loadError=false,region='all';
 
 // The current visit owns one complete snapshot. No page-navigation data requests.
-const bootAssetUrls=new Map(),bootAssetImages=new Map();
+const bootAssetUrls=new Map(),bootAssetImages=new Map(),bootPlayerImages=new Map();
 let bootAssetsReady=false,startupPromise=null;
 const bootBlankImage='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 function bootAssetSrc(url){return bootAssetsReady?(bootAssetUrls.get(url)||''):url}
@@ -77,7 +77,6 @@ function bootAssetList(){
  for(const f of [...Object.values(unitCatalog()),...Object.values(jdbFamilies)]){
   for(const locale of ['kr','ja']){const file=bootIconFile(f,locale);if(file)urls.add(unitIconRoot+file);}
  }
- for(const p of players){const url=bootAvatarUrl(p.key);if(url)urls.add(url)}
  return [...urls];
 }
 function bootStatus(label,done=0,total=1,error=false){
@@ -91,7 +90,7 @@ function bootStatus(label,done=0,total=1,error=false){
 }
 function bootBegin(){
  for(const url of bootAssetUrls.values())if(url.startsWith('blob:'))URL.revokeObjectURL(url);
- bootAssetUrls.clear();bootAssetImages.clear();bootAssetsReady=false;
+ bootAssetUrls.clear();bootAssetImages.clear();bootPlayerImages.clear();bootAssetsReady=false;
  document.body.setAttribute('data-site-loading','');
  const wrap=document.querySelector('.wrap');if(wrap)wrap.inert=true;
  const screen=$('site-boot');if(screen){screen.hidden=false;screen.classList.remove('is-finished')}
@@ -151,20 +150,48 @@ async function bootLoadAsset(url,signal){
  // Some avatar CDNs block CORS. Preload via the browser image cache instead.
  return bootDirectImage(url,signal);
 }
+// Keep profile downloads independent of the unit-image queue. Try the manifest,
+// then the original image URL and the existing public-post account resolver.
+async function bootLoadPlayer(p,signal){
+ const tryImage=async url=>{
+  if(!url||signal.aborted)return false;
+  if(!bootAssetUrls.has(url)&&!await bootDirectImage(url,signal))return false;
+  const src=bootAssetUrls.get(url);if(!src)return false;
+  bootPlayerImages.set(p.key,src);return true;
+ };
+ const direct=bootAvatarUrl(p.key),original=avatarManifest[p.key]?.image;
+ if(await tryImage(direct))return true;
+ if(trustedAvatarImage(original)&&original!==direct&&await tryImage(original))return true;
+ if(signal.aborted)return false;
+ const urls=await resolvePlayerAvatar(p,true,signal);
+ for(const url of urls){if(await tryImage(url))return true}
+ return false;
+}
 async function bootPreloadAssets(){
- const urls=bootAssetList(),ctrl=new AbortController();let next=0,done=0;
+ const urls=bootAssetList(),ctrl=new AbortController();let next=0,done=0,avatarDone=0;
+ const total=urls.length+players.length;
+ const progress=()=>bootStatus(tr('유닛 이미지와 프로필을 준비하는 중…','キャラ画像とプロフィールを準備中…'),done+avatarDone,total);
  const timer=setTimeout(()=>ctrl.abort(),25000);
- const progress=()=>bootStatus(tr('유닛 이미지와 프로필을 준비하는 중…','キャラ画像とプロフィールを準備中…'),done,urls.length);
+ const avatarCtrl=new AbortController(),avatarTimer=setTimeout(()=>avatarCtrl.abort(),30000);
+ // Manifest-backed profiles and missing profiles have separate worker pools:
+ // a slow account lookup must not hold up the 161 already verified profiles.
+ const pool=async(items,concurrency,signal,work)=>{let at=0;await Promise.all(Array.from({length:Math.min(concurrency,items.length)},async()=>{
+  while(at<items.length&&!signal.aborted){const item=items[at++];await work(item);}
+ }))};
+ const known=players.filter(p=>bootAvatarUrl(p.key)),missing=players.filter(p=>!bootAvatarUrl(p.key));
+ const profile=async p=>{try{await bootLoadPlayer(p,avatarCtrl.signal)}catch(_){}finally{avatarDone++;progress()}};
  progress();
- try{await Promise.all(Array.from({length:Math.min(20,urls.length)},async()=>{
-  while(next<urls.length&&!ctrl.signal.aborted){
-   const url=urls[next++];await bootLoadAsset(url,ctrl.signal);done++;
-   if(done%4===0||done===urls.length)progress();
-  }
- }))}finally{clearTimeout(timer);bootAssetsReady=true}
- window.NogachaStartupAssets={requested:urls.length,ready:bootAssetUrls.size,unavailable:urls.length-bootAssetUrls.size};
+ try{
+  await Promise.all([
+   pool(urls,16,ctrl.signal,async url=>{try{await bootLoadAsset(url,ctrl.signal)}finally{done++;if(done%4===0||done===urls.length)progress()}}),
+   pool(known,12,avatarCtrl.signal,profile),
+   pool(missing,6,avatarCtrl.signal,profile)
+  ]);
+ }finally{clearTimeout(timer);clearTimeout(avatarTimer);bootAssetsReady=true}
+ window.NogachaStartupAssets={requested:total,ready:urls.filter(url=>bootAssetUrls.has(url)).length+bootPlayerImages.size,profiles:{total:players.length,manifest:known.length,ready:bootPlayerImages.size,unavailable:players.length-bootPlayerImages.size}};
 }
 async function bootPreloadFonts(){
+
  if(!document.fonts?.load)return;
  const tasks=[];
  for(const weight of [400,500,700]){
@@ -549,7 +576,7 @@ function youtubeAvatarAccount(authorUrl){
   return '';
 }
 const avatarUrl=(provider,account)=>'https://unavatar.io/'+provider+'/'+encodeURIComponent(account)+'?fallback=false';
-async function resolvePlayerAvatar(p,skipDirect=false){
+async function resolvePlayerAvatar(p,skipDirect=false,signal){
   const direct=skipDirect?'':avatarManifest[p.key]?.image;
   const {names,videoIds,x}=avatarCandidates(p);
   const urls=trustedAvatarImage(direct)?[direct]:[];
@@ -557,8 +584,13 @@ async function resolvePlayerAvatar(p,skipDirect=false){
   if(urls.length&&trustedAvatarImage(urls[0]))return urls;
   const accounts=new Map();
   for(const id of videoIds){
+    if(signal?.aborted)break;
+    // Exclude videos attributed to more than one sheet player.
+    if(players.some(q=>q.key!==p.key&&q.posts.some(r=>String(r.url||'').includes(id))))continue;
+    const ctrl=new AbortController(),abort=()=>ctrl.abort(),timer=setTimeout(abort,4500);
+    signal?.addEventListener('abort',abort,{once:true});
     try{
-      const res=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+id),{signal:AbortSignal.timeout(4500)});
+      const res=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+id),{signal:ctrl.signal});
       if(!res.ok)continue;
       const data=await res.json();
       const account=youtubeAvatarAccount(data.author_url);
@@ -566,13 +598,13 @@ async function resolvePlayerAvatar(p,skipDirect=false){
         if(names.has(avatarNameKey(data.author_name))){urls.unshift(avatarUrl('youtube',account));return [...new Set(urls)];}
         accounts.set(account,(accounts.get(account)||0)+1);
       }
-    }catch(_){}
+    }catch(_){}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
   }
   if(accounts.size===1){const [account,count]=[...accounts][0];if(count>=2)urls.unshift(avatarUrl('youtube',account));}
   return [...new Set(urls)];
 }
 function playerAvatar(p){
- const url=bootAssetsReady&&bootAssetSrc(bootAvatarUrl(p.key));
+ const url=bootAssetsReady&&bootPlayerImages.get(p.key);
  return '<span class="player-avatar'+(url?' has-avatar':'')+'" data-avatar-player="'+esc(p.key)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>'+(url?'<img src="'+esc(url)+'" alt="" width="96" height="96" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove(&quot;has-avatar&quot;);this.remove();">':'')+'</span>';
 }
 function sizedAvatar(url,el){
@@ -616,7 +648,7 @@ function drainAvatarQueue(){
   }
 }
 function observePlayerAvatars(root,append=false){
-  if(bootAssetsReady)return;
+  if(!loaded||bootAssetsReady)return;
   if(!append){avatarObserver?.disconnect();avatarObserver=null;avatarQueue=[];}
   else avatarQueue=avatarQueue.filter(el=>el.isConnected);
   const els=[...(root?.querySelectorAll('.player-avatar[data-avatar-player]')||[])].filter(el=>!el.querySelector('img'));

@@ -323,12 +323,27 @@ assert(read('index.html').includes('id="site-boot"')&&read('index.html').include
 assert(uirun("(()=>{const f={id:99,icons:{ja:'uni099_s00.png'}};return bootIconFile(f,'kr')==='uni099_s00.png'&&bootIconFile({id:99,icons:{ja:'uni100_s00.png'}},'ja')===''})()"));
 assert(uirun("(()=>{const f=bootMergeFamilies({a:{id:1,rarity:0,final:{ja:'x'},icons:{ja:'uni001_f00.png'}}},{a:{id:1,final:{ja:'x'}}});return f.a.rarity===0&&f.a.icons.ja==='uni001_f00.png'})()"));
 assert(uirun("(()=>{bootAssetsReady=true;bootAssetUrls.set('sample','blob:sample');try{return bootAssetSrc('sample')==='blob:sample'&&bootAssetSrc('missing')===''&&bootCategorySrc('missing').startsWith('data:image/')}finally{bootAssetsReady=false;bootAssetUrls.clear()}})()"));
-assert(read('app.js').includes('await Promise.all([bootPreloadAssets(),bootPreloadFonts()])')&&read('app.js').includes('if(bootAssetsReady)return;'));
+assert(read('app.js').includes('await Promise.all([bootPreloadAssets(),bootPreloadFonts()])')&&read('app.js').includes('if(!loaded||bootAssetsReady)return;'));
 assert(read('app.js').indexOf('await Promise.all([bootPreloadAssets(),bootPreloadFonts()])')<read('app.js').lastIndexOf('loaded=true;render();bootFinish()'));
 console.log('PASS: atomic startup snapshot, bounded asset preloading and no route-time network lookups');
 
+// Profile fallback is completed during startup, not when a player page opens.
+const profileFallbackTest=(async()=>{
+ const fake={key:'fixture-profile'};ui.profileFixture=fake;
+ const old=uirun("({direct:bootDirectImage,resolve:resolvePlayerAvatar,manifest:avatarManifest})");ui.oldAvatarFixture=old;
+ uirun("avatarManifest={'fixture-profile':{image:'https://yt3.googleusercontent.com/test=s900'}};bootDirectImage=async(url)=>{if(url.includes('unavatar.io')){bootAssetUrls.set(url,'blob:profile-fallback');return true}return false};resolvePlayerAvatar=async(p,skip,signal)=>skip?['https://unavatar.io/youtube/fixture?fallback=false']:[];");ui.profileSignal={aborted:false};
+ try{
+  assert.equal(await uirun("bootLoadPlayer(profileFixture,profileSignal)"),true);
+  assert.equal(uirun("bootPlayerImages.get('fixture-profile')"),'blob:profile-fallback');
+  assert(uirun("(()=>{bootAssetsReady=true;try{return playerAvatar(profileFixture).includes('blob:profile-fallback')}finally{bootAssetsReady=false}})()"));
+ }finally{uirun("bootDirectImage=oldAvatarFixture.direct;resolvePlayerAvatar=oldAvatarFixture.resolve;avatarManifest=oldAvatarFixture.manifest;bootAssetUrls.clear();bootPlayerImages.clear()")}
+ console.log('PASS: missing profile image falls back to public account lookup and is retained in startup memory');
+})().catch(err=>{console.error(err);process.exitCode=1});
+assert(read('app.js').includes('pool(known,12,avatarCtrl.signal,profile)')&&read('app.js').includes('pool(missing,6,avatarCtrl.signal,profile)'));
+
 // Exercise the actual startup coordinator with a blocked asset load and two simultaneous entry requests.
 (async()=>{
+ await profileFallbackTest;
  const sources=Object.fromEntries(['data.json','translations.json','unit-families.json','jdb-translations.json','player-avatars.json'].map(name=>[name,JSON.parse(read(name))]));
  ui.bootFixtureSources=sources;
  let releaseAssets,assetStarted;
