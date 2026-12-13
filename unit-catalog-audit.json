@@ -23,5 +23,29 @@
   "excludedOther": 4,
   "missing": [],
   "jaNameMissing": 10,
-  "krNameMissing": 69
+  "krNameMissing": 69,
+  "verification": {
+    "total": 351,
+    "recorded": 125,
+    "zero": 226,
+    "missing": [],
+    "noRank": true,
+    "duplicate": 0,
+    "dg": true,
+    "notice": true,
+    "detail": true,
+    "aliases": [
+      [
+        "catalog:99",
+        null
+      ]
+    ],
+    "catalogRecorded": 124,
+    "recordedOutsideCatalog": [
+      [
+        "キュウべぇ",
+        293
+      ]
+    ]
+  }
 }

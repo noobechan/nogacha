@@ -62,13 +62,15 @@ function valueLabel(v) {
   return (lang === 'kr' && ({'推定':'추정','不明':'불명'})[v]) || v || '—';
 }
 // Group only verified identical JDB IDs. Unknown source keys remain separate.
-function unitIdentity(u){const id=jdbFamilies[u]?.id;return Number.isInteger(id)&&id>=0?'id:'+id:'raw:'+u}
+const unitCatalog=()=>window.NogachaUnitCatalog||{};
+function unitFamily(u){return jdbFamilies[u]||unitCatalog()[u]||unitCatalog()['catalog:'+UNIT_SEARCH_ALIAS_IDS[u]];}
+function unitIdentity(u){const id=unitFamily(u)?.id;return Number.isInteger(id)&&id>=0?'id:'+id:'raw:'+u}
 function canonicalUnit(u){return unitRepresentatives.get(unitIdentity(u))||u}
 function unitLabel(u) {
   u=canonicalUnit(u);
-  const locale=lang==='jp'?'ja':'kr', family=jdbFamilies[u];
+  const locale=lang==='jp'?'ja':'kr', family=unitFamily(u);
   const fixed=manual.translations.units?.[u]?.[locale];
-  const label=fixed || family?.final?.[locale] || family?.final?.ja || translated('units',u,locale) || valueLabel(u);
+  const label=fixed || family?.final?.[locale] || family?.final?.ja || family?.final?.kr || translated('units',u,locale) || valueLabel(u);
   return locale==='kr'?correctKrLabel(label):label;
 }
 // Community and user-supplied aliases, keyed by stable JDB unit ID. Search only; never changes labels or rankings.
@@ -203,13 +205,13 @@ const UNIT_SEARCH_ALIASES=Object.freeze({
 });
 // Fallback for the first render before the asynchronous JDB family overlay is ready.
 const UNIT_SEARCH_ALIAS_IDS=Object.freeze({"1億ドル":635,"Hyper Mr.":11,"あらし":267,"ごろにゃん":581,"ちびゴム":210,"ちびドラ":312,"ちびムキ":245,"ちびモヒ":209,"ちびライオン":246,"ちび天空":247,"ちび島":311,"ちび暗黒":211,"ななふん":23,"にぎり":21,"はにわ":656,"ぺろきゃん":15,"らんま":604,"アイアン":507,"アックマ":720,"アミーゴ":22,"イエロー":833,"イディ":568,"ウォッカ":528,"ウォッシュ":706,"ウリル":554,"ウルス":532,"ウルルン":130,"エクス":284,"カノとソウマ":483,"カメカー":324,"カレー":379,"カーメン":610,"ガラス":382,"キノコ":676,"キモネコ":3,"キュウべぇ":293,"クマンケン":531,"クリーナー":324,"グリーン":834,"コーン":718,"ゴルファー":287,"サボテン":669,"ジェット":708,"ジャイ":507,"ジャガンドー":622,"スマッシュ":675,"スーパーカー":685,"セール":851,"ゼリー":527,"ソラク":728,"タイムマシン":260,"タクヤ":179,"タマゴ":724,"タマ号":724,"タンク":1,"タンクキュウべぇ":301,"ターさん":659,"ダンサー":10,"チャッピー":126,"ティティ":191,"ドロン":613,"ナーガ":521,"ナーラ":653,"ニャトーン":801,"ニャンコオー":836,"ニャーヴィン":854,"ネコ":0,"ネコミク":538,"ノーヴァ":771,"ハーメルン":623,"バケーション":442,"バブル":545,"バレル":707,"パティシエ":20,"ヒットマン":700,"ファーマー":717,"フラチキ":553,"フープ":154,"ブラスバンド":623,"ベーカリー":553,"ボウラー":780,"ボンバー":127,"ボーン":19,"ポリス":716,"マッチョ":9,"ミーニャ":268,"ムササビ":18,"ムート":25,"メタフィリ":462,"メルク":121,"ラッパー":819,"ルーザ":691,"ヴァルキリー":24,"仙人":352,"初号キリン":404,"土偶":464,"基本キモ":3,"基本ゴム":1,"基本ドラ":7,"基本ムキ":3,"基本天空":5,"基本島":6,"基本暗黒":2,"改心":319,"暗黒嬢":13,"未来":452,"棒倒し":63,"武将":776,"武蔵":323,"狂ライオン":95,"狂乱もねこ":418,"狂乱ゴム":92,"狂乱ドラ":98,"狂乱モヒ":91,"狂乱天空":96,"狂乱島":97,"狂乱暗黒":93,"現代":452,"癒術士":120,"白クマ":531,"石の上":689,"研究家":621,"神さま":437,"給食":303,"縛り":12,"蕎麦屋":88,"虚無僧":623,"赤髪ムキ":340,"超人":643,"超特急":284,"近衛兵":528,"重機":14,"飛脚":658,"黒クマ":531});
-function communityUnitAliases(u){const id=jdbFamilies[u]?.id??UNIT_SEARCH_ALIAS_IDS[u];return UNIT_SEARCH_ALIASES[id]||[];}
+function communityUnitAliases(u){const id=unitFamily(u)?.id??UNIT_SEARCH_ALIAS_IDS[u];return UNIT_SEARCH_ALIASES[id]||[];}
 function unitAliases(u){
   const canonical=canonicalUnit(u),keys=unitGroups.get(unitIdentity(canonical))||[canonical];
-  return [...new Set(keys.flatMap(k=>[k,translated('units',k),translated('units',k,'ja'),...(jdbFamilies[k]?.aliases||[]),...communityUnitAliases(k)]).filter(Boolean))];
+  return [...new Set(keys.flatMap(k=>[k,translated('units',k),translated('units',k,'ja'),...(unitFamily(k)?.aliases||[]),...communityUnitAliases(k)]).filter(Boolean))];
 }
 function unitRarity(u){
-  const r=jdbFamilies[canonicalUnit(u)]?.rarity;
+  const r=unitFamily(canonicalUnit(u))?.rarity;
   const labels=lang==='jp'?['基本','EX','レア','激レア','超激レア','伝説レア']:['기본','EX','레어','슈퍼 레어','울트라 슈퍼 레어','레전드 레어'];
   return Number.isInteger(r)?labels[r]||'':'';
 }
@@ -227,6 +229,12 @@ function rebuildUnitIndex(){
     list.sort((a,b)=>priority(b)-priority(a)||a.localeCompare(b,'ja'));
     unitRepresentatives.set(identity,list[0]);unitGroups.set(identity,list);
   }
+  // Register all eligible families independently of sheet usage. Stable catalog URLs resolve to recorded representatives later.
+  for(const u of Object.keys(unitCatalog())){
+    const identity=unitIdentity(u);
+    if(!unitRepresentatives.has(identity)){unitRepresentatives.set(identity,u);unitGroups.set(identity,[u]);}
+    else{const group=unitGroups.get(identity);if(!group.includes(u))group.push(u);}
+  }
   // Keep every previously known sheet alias searchable even when absent in current records.
   for(const u of Object.keys(jdbFamilies)){
     const group=unitGroups.get(unitIdentity(u));if(group&&!group.includes(u))group.push(u);
@@ -239,6 +247,7 @@ function rebuildUnitIndex(){
       entry.stageCrowns.get(key).add(Number(r.crown)||1);
     }
   }
+  for(const u of Object.keys(unitCatalog())){const key=canonicalUnit(u);if(!units.has(key))units.set(key,{count:0,stages:new Set(),stageCrowns:new Map()});}
 }
 function dateValue(r) {
   const parts = /^(\d{2}|\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(r.date || '');

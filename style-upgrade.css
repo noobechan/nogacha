@@ -1179,3 +1179,9 @@ html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>
 
 /* Optical baseline correction: keep the back buttons' existing overall height. */
 .detail-back-nav>a.back{justify-content:center;align-items:center;padding-block:5px 3px}
+
+/* Sheet coverage notice: header only; keep existing search rows unchanged. */
+.search-group-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.search-group-note{font-size:.78em;font-weight:400;color:var(--muted);opacity:.72;text-align:end;line-height:1.35;min-width:0;-webkit-text-stroke:0}
+.search-empty{display:block;padding:8px 13px}
+@media(max-width:800px){.search-group-title{gap:5px}.search-group-note{font-size:.72em}}

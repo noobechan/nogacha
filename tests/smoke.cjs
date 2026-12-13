@@ -285,3 +285,12 @@ assert(uirun("labPanelExpanded({open:true,dataset:{labExpanded:'false'}})===fals
 assert(read('lab.js').includes('labResults(true)')&&read('lab.js').includes('labDetail(r,true)')&&read('lab.js').includes('labListAnimate(before)'));
 assert(read('lab.css').includes('details[data-lab-expanded]>.lab-body')&&read('style-upgrade.css').includes('padding-block:5px 3px'));
 console.log('PASS: optical back-button centering and bounded filter/panel animations');
+
+// Independent unit catalog: every eligible family is registered without inventing usage or rank.
+vm.runInContext(read('unit-catalog.js'),ui);
+assert(uirun("(()=>{rebuildUnitIndex();const all=unitRanking(),ids=new Set(all.map(x=>unitIdentity(x.id)));return Object.values(unitCatalog()).every(f=>ids.has('id:'+f.id))&&all.filter(x=>x.entry.count===0).every(x=>x.rank===null&&x.entry.stages.size===0)&&new Set(all.map(x=>unitIdentity(x.id))).size===all.length})()"));
+assert(uirun("lang='kr';searchResults('unit','대광거신').direct.some(x=>unitIdentity(x.id)==='id:99'&&x.rank===null&&x.score===0)"));
+assert(uirun("lang='jp';searchResults('unit','大狂乱のネコジャラミ').direct.some(x=>unitIdentity(x.id)==='id:99')"));
+assert(uirun("unitDetail('catalog:99').includes('unit-detail-hero')&&unitIcon('catalog:99').includes('uni099_s00.png')"));
+assert(uirun("(()=>{const box={innerHTML:''},prev=document.getElementById;document.getElementById=()=>box;try{lang='kr';search({value:'zzzzzzzzzz',dataset:{query:'stage'}});if(!box.innerHTML.includes('시트에 등록되지 않은 스테이지는 검색되지 않습니다.')||!box.innerHTML.includes('검색 결과 없음'))return false;search({value:'zzzzzzzzzz',dataset:{query:'player'}});return box.innerHTML.includes('시트에 등록되지 않은 플레이어는 검색되지 않습니다.')}finally{document.getElementById=prev}})()"));
+console.log('PASS: complete catalog ID coverage, zero-record units and localized search header');

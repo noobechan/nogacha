@@ -123,7 +123,7 @@ function stageLink(r,cls='link',showMap=false,record=null,crowns=null){
 const stageMapLink=(r,record=null,crowns=null)=>stageLink(r,'stage-map-link',true,record,crowns);
 const unitIconRoot='https://jarjarblink.github.io/JDB/static/img/unit_icon/';
 function unitIcon(u,eager=false){
-  const f=jdbFamilies[canonicalUnit(u)],file=f?.icons?.[lang==='jp'?'ja':'kr']||f?.icons?.ja;
+  const f=unitFamily(canonicalUnit(u)),file=f?.icons?.[lang==='jp'?'ja':'kr']||f?.icons?.ja||f?.icons?.kr;
   const valid=typeof file==='string'&&/^uni\d{3,}_[fcsu]00\.png$/.test(file)&&file.startsWith('uni'+String(f.id).padStart(3,'0')+'_');
   return '<span class="unit-icon-frame" aria-hidden="true"><span class="unit-icon-placeholder">?</span>'+(valid?'<img class="unit-icon" src="'+unitIconRoot+file+'" alt="" width="104" height="79" '+(eager?'loading="eager"':'loading="lazy"')+' decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true" onload="this.classList.add(\'is-loaded\')">':'')+'</span>';
 }
@@ -139,7 +139,7 @@ function unitRanking(){
   const sorted=[...units].sort(([a,x],[b,y])=>y.count-x.count||a.localeCompare(b,'ja'));
   let previous=-1,rank=0;
   unitRankSource=units;
-  return unitRankCache=sorted.map(([id,entry],i)=>{if(entry.count!==previous){previous=entry.count;rank=i+1}return {id,entry,rank};});
+  return unitRankCache=sorted.map(([id,entry],i)=>{if(entry.count!==previous){previous=entry.count;rank=i+1}return {id,entry,rank:entry.count?rank:null};});
 }
 function playerRankingView(scope=region){
   const custom=locationRoute().view==='players'?labPlayerView(scope):null;if(custom)return custom;
@@ -272,11 +272,12 @@ function search(input){
   const kind=input.dataset.query,box=$('results-'+kind);
   if(!searchKey(input.value)){box.innerHTML='';return}
   const {direct,similar}=searchResults(kind,input.value);
-  const group=(label,items,cls)=>items.length?'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+items.map(item=>{
+  const notice=kind==='stage'?tr('시트에 등록되지 않은 스테이지는 검색되지 않습니다.','シートに登録されていないステージは検索できません。'):kind==='player'?tr('시트에 등록되지 않은 플레이어는 검색되지 않습니다.','シートに登録されていないプレイヤーは検索できません。'):'';
+  const group=(label,items,cls)=>'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+(notice?'<small class="search-group-note">'+esc(notice)+'</small>':'')+'</div>'+(items.length?items.map(item=>{
     const meta=searchResultMeta(kind,item);
     return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+wrapName(item.label)+'</span>'+(meta?'<small class="search-meta">'+hanText(meta)+'</small>':'')+'</a>';
-  }).join('')+'</div>':'';
-  box.innerHTML=group(tr('검색 결과','検索結果'),[...direct,...similar],'direct-results')||'<span>'+tr('검색 결과 없음','検索結果なし')+'</span>';
+  }).join(''):'<span class="search-empty">'+esc(tr('검색 결과 없음','検索結果なし'))+'</span>')+'</div>';
+  box.innerHTML=group(tr('검색 결과','検索結果'),[...direct,...similar],'direct-results');
   if(kind==='player')observePlayerAvatars(box,true);
 }
 const catAssets = {
@@ -382,7 +383,7 @@ function observeStageRanking(container){
 function unitPage(){
   const ranked=unitRanking();
   return heading(title('units'))+queryBox('unit')+'<div class="unit-ranking-table">'+table(['#',unitText(),tr('사용 횟수','使用回数')],ranked.map(({id,entry,rank},i)=>
-    row(rankCell(rank,ranked[i-1]?.rank),unitLink(id,'unit-ranking-link'),entry.count)))+'</div>';
+    row(rank===null?'—':rankCell(rank,ranked[i-1]?.rank),unitLink(id,'unit-ranking-link'),entry.count)))+'</div>';
 }
 function unitDetail(u){
   u=canonicalUnit(u);
