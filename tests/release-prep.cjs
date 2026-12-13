@@ -17,3 +17,25 @@ assert(!valid({...snapshot,records:[...snapshot.records,snapshot.records[0]]}));
 assert(!valid({...snapshot,records:[{...snapshot.records[0],slots:11,url:'https://example.com'},...snapshot.records.slice(1)]}));
 assert(!valid({...snapshot,updated:'invalid'}));
 console.log('PASS: release syntax, cache resource parity, refresh wiring, localized about route, snapshot validation');
+
+(async()=>{
+ const fake={ok:true,json:async()=>snapshot,clone(){return this}};
+ let cached=null,mode='online',requests=[];
+ const cacheFallbacks=new Set();
+ const caches={open:async()=>({match:async()=>cached,put:async(k,v)=>{cached=v}})};
+ const fetch=async(url,opts)=>{requests.push({url,cache:opts.cache});if(mode==='offline')throw Error('offline');return fake};
+ const src=app.slice(app.indexOf('function validSheetSnapshot('),app.indexOf('function bootMergeFamilies('));
+ const bootJson=new Function('categories','bootCacheFallbacks','fetch','caches','AbortController','setTimeout','clearTimeout',src+';return bootJson;')(cats,cacheFallbacks,fetch,caches,AbortController,()=>0,()=>{});
+ await bootJson('data.json',valid);
+ assert(requests[0].url.includes('?fresh=')&&requests[0].cache==='no-store');
+ mode='offline';assert.equal((await bootJson('data.json',valid)).records.length,snapshot.records.length);assert(cacheFallbacks.has('data.json'));
+ await assert.rejects(bootJson('data.json',valid,{allowCache:false,rawFirst:true}));
+ assert(requests.at(-2).url.includes('raw.githubusercontent.com'));
+ mode='online';await bootJson('data.json',valid,{allowCache:false});assert(!cacheFallbacks.has('data.json'));
+ const handlers={};const self={registration:{scope:'https://noobechan.github.io/nogacha/'},addEventListener:(name,fn)=>handlers[name]=fn};
+ new Function('self','caches','location','fetch','Response','URL',sw)(self,{}, {origin:'https://noobechan.github.io'},()=>{}, {error:()=>{}},URL);
+ let intercepted=false;
+ handlers.fetch({request:{url:'https://noobechan.github.io/nogacha/data.json?fresh=1',method:'GET',cache:'no-store'},respondWith(){intercepted=true}});
+ assert(!intercepted);
+ console.log('PASS: fresh network, offline fallback, stale warning and manual refresh failure behavior');
+})().catch(err=>{console.error(err);process.exitCode=1});

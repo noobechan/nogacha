@@ -39,6 +39,7 @@ jobs:
           python tests/test_manual_review.py
           node tests/test_jdb_matching.cjs
           node tests/smoke.cjs
+          node tests/release-prep.cjs
       - name: Download JDB and build checked names
         run: python build_jdb_translations.py
       - name: Ensure generated files exist
