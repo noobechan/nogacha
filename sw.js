@@ -1,1 +1,17 @@
-const CACHE='nogacha-v66';const CORE=['./','index.html','style-upgrade.css?v=0.19.34','lab.css?v=39','fonts/NanumSquareRoundR.woff2','fonts/NanumSquareRoundB.woff2','config.js','manual-review.js?v=0.11','unit-catalog.js?v=2','site-upgrade.js?v=0.18.42','lab.js?v=32','app.js?v=0.20.14','manifest.webmanifest?v=6','icon-book.png?v=6'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE))));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('nogacha-v')&&k!==CACHE).map(k=>caches.delete(k))))));self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin||!r.url.startsWith(self.registration.scope))return;e.respondWith((async()=>{const u=new URL(r.url);if(/\.(?:woff2|png|webp|svg)$/.test(u.pathname)||(/\.(?:js|css)$/.test(u.pathname)&&u.searchParams.has('v'))){const cached=await caches.match(r);if(cached)return cached}return fetch(r).then(res=>{if(res.ok){const c=res.clone();caches.open(CACHE).then(x=>x.put(r,c)).catch(()=>{})}return res}).catch(async()=>await caches.match(r)||(r.mode==='navigate'?await caches.match('index.html'):Response.error()))})())});
+const CACHE='nogacha-v67';
+const CORE=["./","index.html","icon-book.png?v=9","manifest.webmanifest?v=9","fonts/NanumSquareRoundR.woff2","fonts/NanumSquareRoundB.woff2","style-upgrade.css?v=0.19.44","lab.css?v=40","config.js","manual-review.js?v=0.11","unit-catalog.js?v=2","site-upgrade.js?v=0.18.42","lab.js?v=33","app.js?v=0.20.16"];
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE))));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('nogacha-v')&&k!==CACHE).map(k=>caches.delete(k))))));
+self.addEventListener('fetch',e=>{
+ const r=e.request,u=new URL(r.url);
+ if(r.method!=='GET'||u.origin!==location.origin||!r.url.startsWith(self.registration.scope))return;
+ // Explicitly fresh data requests must never be silently served by the service worker.
+ if(r.cache==='no-store'||u.searchParams.has('fresh'))return;
+ e.respondWith((async()=>{
+  const cache=await caches.open(CACHE);
+  const immutable=/\.(?:woff2|png|webp|svg)$/.test(u.pathname)||(/\.(?:js|css)$/.test(u.pathname)&&u.searchParams.has('v'));
+  if(immutable){const saved=await cache.match(r);if(saved)return saved;}
+  try{const res=await fetch(r);if(res.ok){const copy=res.clone();try{await cache.put(r,copy)}catch(_){}}return res;}
+  catch(_){return await cache.match(r)||(r.mode==='navigate'?await cache.match('index.html'):undefined)||Response.error();}
+ })());
+});

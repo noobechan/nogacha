@@ -62,7 +62,9 @@ let updated='',loaded=false,loadError=false,region='all';
 
 // The current visit owns one complete snapshot. No page-navigation data requests.
 const bootAssetUrls=new Map(),bootAssetImages=new Map(),bootPlayerImages=new Map();
-let bootAssetsReady=false,startupPromise=null;
+let bootAssetsReady=false,startupPromise=null,refreshPromise=null;
+const bootCacheFallbacks=new Set();
+let refreshNotice='';
 const bootBlankImage='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 function bootAssetSrc(url){return bootAssetsReady?(bootAssetUrls.get(url)||''):url}
 function bootCategorySrc(url){return bootAssetSrc(url)||bootBlankImage}
@@ -101,20 +103,28 @@ function bootFinish(){
  const wrap=document.querySelector('.wrap');if(wrap)wrap.inert=false;
  const screen=$('site-boot');if(screen){screen.setAttribute('aria-busy','false');screen.classList.add('is-finished');setTimeout(()=>{if(loaded)screen.hidden=true},220)}
 }
-async function bootJson(path,validate){
+function validSheetSnapshot(v){
+ if(!v||!Number.isFinite(Date.parse(v.updated))||!Array.isArray(v.records)||v.records.length<1500)return false;
+ const ids=new Set(),cats=new Set();
+ for(const r of v.records){if(!r||typeof r.id!=='string'||!r.id||ids.has(r.id)||!categories.includes(r.category)||!r.map||!r.stage||!Array.isArray(r.units)||!r.units.every(u=>typeof u==='string')||![1,2,3,4].includes(Number(r.crown))||!Number.isInteger(r.slots)||r.slots<1||r.slots>11||(r.slots===11&&r.url!=='未出'))return false;ids.add(r.id);cats.add(r.category)}
+ return cats.size===categories.length;
+}
+async function bootJson(path,validate,{allowCache=true,rawFirst=false}={}){
  const cacheName='nogacha-startup-data-v1';
  const readCache=async()=>{try{const cache=await caches.open(cacheName),r=await cache.match(path);if(r){const v=await r.json();if(validate(v))return v}}catch(_){}return null};
- for(const url of [path,'https://raw.githubusercontent.com/noobechan/nogacha/main/'+path]){
+ const raw='https://raw.githubusercontent.com/noobechan/nogacha/main/'+path;
+ const nonce=Date.now()+'-'+Math.random().toString(36).slice(2);
+ for(const url of (rawFirst?[raw,path]:[path,raw])){
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),10000);
   try{
-   const r=await fetch(url,{cache:'no-cache',signal:ctrl.signal});
+   const r=await fetch(url+'?fresh='+nonce,{cache:'no-store',signal:ctrl.signal});
    if(!r.ok)continue;
    const copy=r.clone(),v=await r.json();if(!validate(v))continue;
    try{const cache=await caches.open(cacheName);await cache.put(path,copy)}catch(_){}
-   return v;
+   bootCacheFallbacks.delete(path);return v;
   }catch(_){}finally{clearTimeout(timer)}
  }
- const saved=await readCache();if(saved)return saved;
+ const saved=allowCache?await readCache():null;if(saved){bootCacheFallbacks.add(path);return saved;}
  throw Error('Unavailable '+path);
 }
 function bootMergeFamilies(seed,overlay){
@@ -833,6 +843,9 @@ function render(){
     units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key)};
   const content=document.createElement('div');content.className='page-content';
   content.innerHTML=loaded?(v==='tools'?labPage(key):cachedPageMarkup(route,Object.hasOwn(pages,v)?pages[v]:home)):loadError?'<div class="lab-panel">'+tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。')+' <button data-lab-action="retry">'+tr('다시 시도','再試行')+'</button></div>':tr('기록을 불러오는 중…','読み込み中…');
+  if(loaded&&bootCacheFallbacks.has('data.json')){
+    const warning=document.createElement('p');warning.className='lab-muted lab-panel';warning.setAttribute('role','status');warning.textContent=tr('최신 공략 데이터를 불러오지 못해 저장된 이전 데이터를 표시하고 있습니다.','最新の攻略データを読み込めなかったため、保存済みのデータを表示しています。');content.prepend(warning);
+  }
   stopStageRankLoading();
   $('app').replaceChildren(content);
   if(v==='decks')observeStageRanking(content.querySelector('.stage-ranking-table'));
@@ -1111,17 +1124,41 @@ window.nogachaApplyJDBTranslations=(data,report,review,families)=>{
   clearPageMotion();++filterSerial;if(pendingRegion)region=pendingRegion;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   jdb=next;jdbFamilies=nextFamilies;rebuildUnitIndex();clearRenderCache();renderPreservingSearch();
 };
+// Refresh the sheet snapshot without resetting the current page or boot animation.
+function refreshData(){
+ if(!loaded)return load();
+ if(refreshPromise)return refreshPromise;
+ refreshNotice='loading';renderPreservingSearch();
+ const wasCached=bootCacheFallbacks.has('data.json');
+ refreshPromise=(async()=>{
+  try{
+   const data=await bootJson('data.json',v=>validSheetSnapshot(v)&&(!updated||Date.parse(v.updated)>=Date.parse(updated)),{allowCache:false,rawFirst:true});
+   if(data.updated!==updated){
+    clearPageMotion();++filterSerial;if(pendingRegion)region=pendingRegion;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
+    labSnapshot(data);rebuild(data.records);updated=data.updated;clearRenderCache();
+   }
+   refreshNotice='success';
+  }catch(err){
+   if(wasCached)bootCacheFallbacks.add('data.json');
+   refreshNotice='error';console.warn('[nogacha] refresh failed',err);
+  }finally{
+   refreshPromise=null;renderPreservingSearch();
+   labToast(refreshNotice==='success'?tr('최신 공략 데이터를 확인했습니다.','最新の攻略データを確認しました。'):tr('갱신하지 못했습니다. 기존 데이터를 유지합니다.','更新できなかったため、現在のデータを保持します。'));
+  }
+ })();
+ return refreshPromise;
+}
 function load(){
  if(loaded)return Promise.resolve();
  if(startupPromise)return startupPromise;
- loadError=false;bootBegin();render();
+ loadError=false;bootCacheFallbacks.clear();bootBegin();render();
  startupPromise=(async()=>{
   try{
    let done=0;
    const get=(path,validate,optional=false)=>bootJson(path,validate).catch(err=>{if(optional)return {};throw err}).then(v=>{done++;bootStatus(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),done,5);return v});
    const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
    const [data,labels,seed,overlay,avatars]=await Promise.all([
-    get('data.json',v=>Array.isArray(v?.records)&&v.records.length>0),
+    get('data.json',validSheetSnapshot),
     get('translations.json',object),
     get('unit-families.json',v=>object(v)&&Object.keys(v).length>0),
     get('jdb-translations.json',v=>object(v?.translations?.maps)&&object(v?.unitFamilies)),

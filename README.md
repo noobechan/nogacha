@@ -1,0 +1,25 @@
+# Nogacha — 기캐플 공략 기록 / 無課金攻略記録
+
+비공식 냥코대전쟁 기캐플 공략 기록 검색·순위 사이트. / にゃんこ大戦争の非公式無課金攻略記録サイト。
+
+- Site: https://noobechan.github.io/nogacha/
+- Production branch: main
+- Maintainer: 싱싱한뉴비
+- Source records: [public spreadsheet](https://docs.google.com/spreadsheets/d/12bhVk1tfC9N-U2eU9xie-XoW2gw85acQAukR-W2k3KY/edit)
+- Translation and unit references: [JDB](https://github.com/JarJarBlink/JDB), [Battle Cats DB](https://battlecats.anypupil.com/)
+- Profile fallback: [Unavatar](https://unavatar.io)
+- Font licenses: [fonts/](fonts/)
+
+## Operations
+
+The site serves static JSON snapshots from GitHub Pages. The scheduled sync workflow (sync.yml) reads the public spreadsheet without modifying it, validates records, and commits data.json and audit.json. JDB translations and profile images have separate workflows. See the Actions history for failures. A failed source fetch or validation must not replace the last valid snapshot.
+
+To test locally, serve the repository using python -m http.server 8000 and open http://localhost:8000/. Run the existing Node/Python tests in tests/; also run node tests/release-prep.cjs. For production release checks, test fresh and returning browsers, manual reload, offline fallback, KR/JP and light/dark modes, Safari home-screen installation, and external links. After validated changes, retain a rollback branch or tag.
+
+When changing static assets, keep versioned resource URLs in index.html and the CORE array/cache version in sw.js synchronized. Do not put secrets in the repository, configuration or browser code.
+
+## Rights and corrections
+
+This is an unofficial fan project, not affiliated with PONOS. Game assets, player posts, avatars, fonts and third-party datasets remain subject to their respective rights. Attribution is not permission; redistribution and reuse permissions must be confirmed separately. No general license for this repository is granted by this notice. Report corrections and takedown requests via the in-site report page or GitHub Issues; avoid posting personal information in public issues.
+
+The original source data and ranking policy are not modified by this release preparation. The localized in-site About page describes ranking and storage behavior.
