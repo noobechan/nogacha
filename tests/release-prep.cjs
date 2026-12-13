@@ -45,3 +45,8 @@ assert(lab.includes('https://github.com/noobechan/nogacha/tree/main/fonts')&&lab
 assert(lab.includes("footer.querySelector('.lab-footer-creator')?.remove()"));
 assert(read('lab.css').includes('.footer .lab-footer-creator{display:flex;justify-content:center'));
 console.log('PASS: direct font license link and centered creator YouTube footer');
+
+assert(!lab.includes('class="lab-creator-external"'));
+assert(read('lab.css').includes('.footer .lab-footer{flex-wrap:nowrap;'));
+assert(read('lab.css').includes('.footer .lab-footer-creator>a{gap:7px}'));
+console.log('PASS: single-line footer controls, mobile creator spacing and no external arrow');

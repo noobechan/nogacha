@@ -335,4 +335,13 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-s
 .footer .lab-footer-creator>a{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--muted);font:inherit;font-size:11px;line-height:1.25;text-decoration:none;min-height:24px;padding:2px 7px;box-sizing:border-box}
 .footer .lab-footer-creator>a:hover,.footer .lab-footer-creator>a:focus-visible{color:var(--ink);text-decoration:underline}
 .footer .lab-creator-youtube{width:14px;height:14px;flex:none}
-.footer .lab-creator-external{width:11px;height:11px;flex:none}
+/* Keep all four controls on a common baseline, including narrow JP layouts. */
+.footer .lab-footer{flex-wrap:nowrap;gap:4px;white-space:nowrap}
+.footer .lab-footer>.lab-action,.footer .lab-footer>button{flex:0 0 auto;white-space:nowrap;overflow-wrap:normal;word-break:keep-all;line-height:1;appearance:none;-webkit-appearance:none}
+@media(max-width:480px){
+ .footer .lab-footer{gap:clamp(1px,.7vw,4px)}
+ .footer .lab-footer>.lab-action,.footer .lab-footer>button{padding-inline:clamp(1px,1vw,5px);font-size:clamp(9px,2.8vw,11px)}
+}
+@media(max-width:800px) and (pointer:coarse){
+ .footer .lab-footer-creator>a{gap:7px}
+}
