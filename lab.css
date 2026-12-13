@@ -367,3 +367,6 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-s
 @media(max-width:480px){
  .footer .lab-footer>.lab-footer-control{padding-inline:clamp(1px,1vw,5px);font-size:clamp(9px,2.8vw,11px)}
 }
+
+/* Slight vertical compression of install text, anchored at the top edge. */
+.footer .lab-footer>.lab-footer-control[data-lab-action="install"]>.lab-footer-label{transform-origin:center top;transform:scaleY(.97)}
