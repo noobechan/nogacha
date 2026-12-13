@@ -326,3 +326,6 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-s
 .lab-detail-tools details[data-lab-expanded]>.lab-body{overflow:hidden}
 .lab-detail-tools details[data-lab-expanded="false"]>summary:after{transform:rotate(-45deg)}
 @media(prefers-reduced-motion:reduce){.lab-detail-tools details.lab-panel>summary:after{transition:none}}
+
+/* Optical vertical alignment for the unit title only in recent history. */
+.lab-history-item:has(.lab-history-icon .unit-icon-frame) .lab-history-copy>strong{position:relative;top:1px}
