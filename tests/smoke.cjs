@@ -317,15 +317,15 @@ assert(read('lab.js').includes("recent?'recent':(f.sort??'')"));
 assert(!read('lab.js').includes("k==='sort'&&r.key==='combo'?'slots'"));
 console.log('PASS: explicit standard sort label and ordering in both locales');
 
-// Startup snapshot: no navigation-time JDB refresh, all required JSON resources and assets loaded before first render.
+// All data and local category icons are prepared before entry. External thumbnails load close to the viewport.
 assert(!read('index.html').includes('<script src="jdb-translate.js'));
 assert(read('index.html').includes('id="site-boot"')&&read('index.html').includes('data-site-loading'));
 assert(uirun("(()=>{const f={id:99,icons:{ja:'uni099_s00.png'}};return bootIconFile(f,'kr')==='uni099_s00.png'&&bootIconFile({id:99,icons:{ja:'uni100_s00.png'}},'ja')===''})()"));
 assert(uirun("(()=>{const f=bootMergeFamilies({a:{id:1,rarity:0,final:{ja:'x'},icons:{ja:'uni001_f00.png'}}},{a:{id:1,final:{ja:'x'}}});return f.a.rarity===0&&f.a.icons.ja==='uni001_f00.png'})()"));
 assert(uirun("(()=>{bootAssetsReady=true;bootAssetUrls.set('sample','blob:sample');try{return bootAssetSrc('sample')==='blob:sample'&&bootAssetSrc('missing')===''&&bootCategorySrc('missing').startsWith('data:image/')}finally{bootAssetsReady=false;bootAssetUrls.clear()}})()"));
-assert(read('app.js').includes('await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(')&&read('app.js').includes('if(!loaded||bootAssetsReady)return;'));
+assert(read('app.js').includes('await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(')&&uirun("bootAssetList().length===10&&bootAssetList().every(url=>url.startsWith('assets/categories/'))"));
 assert(read('app.js').indexOf('await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(')>=0&&read('app.js').indexOf('await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(')<read('app.js').lastIndexOf('loaded=true;render();'));
-console.log('PASS: atomic startup snapshot, bounded asset preloading and no route-time network lookups');
+console.log('PASS: atomic data snapshot, only local icons on the critical path');
 
 // Profile fallback is completed during startup, not when a player page opens.
 const profileFallbackTest=(async()=>{
@@ -339,7 +339,8 @@ const profileFallbackTest=(async()=>{
  }finally{uirun("bootDirectImage=oldAvatarFixture.direct;resolvePlayerAvatar=oldAvatarFixture.resolve;avatarManifest=oldAvatarFixture.manifest;bootAssetUrls.clear();bootPlayerImages.clear()")}
  console.log('PASS: missing profile image falls back to public account lookup and is retained in startup memory');
 })().catch(err=>{console.error(err);process.exitCode=1});
-assert(read('app.js').includes('pool(known,12,avatarCtrl.signal,profile)')&&read('app.js').includes('pool(missing,6,avatarCtrl.signal,profile)'));
+assert(uirun("profileQueue.limit===6&&lookupQueue.limit===2&&profileQueue!==lookupQueue"));
+assert(uirun("unitIcon('狂乱ゴム').includes('loading=\"lazy\"')&&unitIcon('狂乱ゴム',true).includes('loading=\"eager\"')"));
 
 // Exercise the actual startup coordinator with a blocked asset load and two simultaneous entry requests.
 (async()=>{
@@ -371,7 +372,8 @@ const iconVersions=[...iconHtml.matchAll(/icon-book\.png\?v=(\d+)/g)].map(m=>m[1
 const iconManifest=JSON.parse(read('manifest.webmanifest'));
 assert(iconVersions.length>=4&&new Set(iconVersions).size===1);
 assert(iconManifest.icons.some(icon=>icon.src==='icon-book.png?v='+iconVersions[0]));
-assert(iconHtml.includes('>0%</small>'));assert(read('app.js').includes("Math.floor(Math.min(1,Math.max(0,done/Math.max(1,total)))*100)+'%'"));
+assert(iconHtml.includes('>0%</small>'));assert(read('app.js').includes("bootCounter(ratio,error)"));
+assert(iconHtml.includes('icon-book-256.png?v=1')&&fs.statSync(path.join(root,'icon-book-256.png')).size<100000);
 
 // Language labels retain a shared font/stroke and move their contrast boundary with the thumb.
 const languageCss=read('style-upgrade.css');

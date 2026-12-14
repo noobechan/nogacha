@@ -3,7 +3,7 @@ const labFilters=new Map();
 const labKey=r=>JSON.stringify([r.view,r.key,r.star]);
 const labRead=(k,d)=>{try{return JSON.parse(localStorage.getItem('uilab:'+k))??d}catch(_){return d}};
 const labWrite=(k,v)=>{try{localStorage.setItem('uilab:'+k,JSON.stringify(v))}catch(_){}};
-const labDate=r=>Number.isFinite(dateValue(r))?dateValue(r):0;
+const labDate=r=>{const t=dateValue(r);return Number.isFinite(t)?t:0};
 const labDateText=r=>labDate(r)?new Date(labDate(r)).toISOString().slice(0,10):'';
 const labProven=r=>validRecord(r)&&/^https?:\/\//i.test(String(r.url))&&r.units.length&&!r.units.some(u=>!isUnit(u));
 const labCats=()=>[['',tr('전체','すべて')],...categories.map(c=>[c,catLabel(c)])];
@@ -13,9 +13,18 @@ function labRangeBounds(k){return k==='max'?[1,10]:[1,4]}
 function labRangeValues(k,v){const [min,max]=labRangeBounds(k);if(!Array.isArray(v))return [min,max];const lo=Math.max(min,Math.min(max,Math.round(Number(v[0])||min))),hi=Math.max(lo,Math.min(max,Math.round(Number(v[1])||max)));return [lo,hi]}
 function labRangeText(k,lo,hi){const [min,max]=labRangeBounds(k);if(lo===min&&hi===max)return tr('전체','すべて');const label=n=>k==='max'?n+tr('덱','枠'):crownLabel(n);return lo===hi?label(lo):label(lo)+' ~ '+label(hi)}
 function labRange(k,l,v){const [min,max]=labRangeBounds(k),[lo,hi]=labRangeValues(k,v),pct=n=>(n-min)/(max-min)*100;return '<div class="lab-range-field" data-lab-dual="'+k+'" data-lo="'+lo+'" data-hi="'+hi+'"><div class="lab-range-head"><span>'+esc(l)+'</span><output aria-live="polite">'+esc(labRangeText(k,lo,hi))+'</output></div><div class="lab-dual-track" style="--lo:'+pct(lo)+'%;--hi:'+pct(hi)+'%"><div class="lab-dual-rail"><i></i></div><button type="button" class="lab-dual-thumb" data-edge="lo" role="slider" aria-label="'+esc(l+' '+tr('최소','最小'))+'" aria-valuemin="'+min+'" aria-valuemax="'+hi+'" aria-valuenow="'+lo+'"></button><button type="button" class="lab-dual-thumb" data-edge="hi" role="slider" aria-label="'+esc(l+' '+tr('최대','最大'))+'" aria-valuemin="'+lo+'" aria-valuemax="'+max+'" aria-valuenow="'+hi+'"></button></div><div class="lab-range-ticks">'+Array.from({length:max-min+1},(_,i)=>'<span>'+(min+i)+'</span>').join('')+'</div></div>'}
-function labRangeMatch(r,f){const [lo,hi]=labRangeValues('max',f.max),[cl,ch]=labRangeValues('crown',f.crown);return Number(r.slots)>=lo&&Number(r.slots)<=hi&&crownCount(r)>=cl&&crownCount(r)<=ch}
 let labDrag=null;
-function labRangePaint(field,lo,hi,visualLo=lo,visualHi=hi){const k=field.dataset.labDual,[min,max]=labRangeBounds(k),track=field.querySelector('.lab-dual-track');field.dataset.lo=lo;field.dataset.hi=hi;track.style.setProperty('--lo',((visualLo-min)/(max-min)*100)+'%');track.style.setProperty('--hi',((visualHi-min)/(max-min)*100)+'%');field.querySelector('output').textContent=labRangeText(k,lo,hi);const low=field.querySelector('[data-edge="lo"]'),high=field.querySelector('[data-edge="hi"]');low.setAttribute('aria-valuenow',lo);low.setAttribute('aria-valuemax',hi);high.setAttribute('aria-valuenow',hi);high.setAttribute('aria-valuemin',lo)}
+function labRangePaint(field,lo,hi,visualLo=lo,visualHi=hi){
+ const k=field.dataset.labDual,[min,max]=labRangeBounds(k),track=field.querySelector('.lab-dual-track');
+ track.style.setProperty('--lo',((visualLo-min)/(max-min)*100)+'%');
+ track.style.setProperty('--hi',((visualHi-min)/(max-min)*100)+'%');
+ if(Number(field.dataset.lo)===lo&&Number(field.dataset.hi)===hi)return;
+ field.dataset.lo=lo;field.dataset.hi=hi;
+ field.querySelector('output').textContent=labRangeText(k,lo,hi);
+ const low=field.querySelector('[data-edge="lo"]'),high=field.querySelector('[data-edge="hi"]');
+ low.setAttribute('aria-valuenow',lo);low.setAttribute('aria-valuemax',hi);
+ high.setAttribute('aria-valuenow',hi);high.setAttribute('aria-valuemin',lo);
+}
 
 // Animate only visible list entries; preserve layout, focus and the scroll position.
 let labListAnimations=[];
@@ -96,22 +105,29 @@ document.addEventListener('click',e=>{
 });
 
 function labRangeCommit(field){const k=field.dataset.labDual,f=labState(),r=locationRoute();f[k]=[Number(field.dataset.lo),Number(field.dataset.hi)];f.limit=40;f.open=true;if(r.view==='player')labDetail(r,true);else if(r.view==='tools'&&r.key==='combo')labResults(true)}
-function labPointerValue(track,k,x){const rail=track.querySelector('.lab-dual-rail').getBoundingClientRect(),[min,max]=labRangeBounds(k);return min+Math.max(0,Math.min(1,(x-rail.left)/Math.max(1,rail.width)))*(max-min)}
-function labRangeMove(e){const d=labDrag;if(!d||e.pointerId!==d.id)return;const {field,track}=d,k=field.dataset.labDual;let lo=Number(field.dataset.lo),hi=Number(field.dataset.hi),v=labPointerValue(track,k,e.clientX);if(d.overlap&&Math.abs(v-d.start)>.03){d.edge=v<d.start?'lo':'hi';d.overlap=false;track.querySelector('[data-edge="'+d.edge+'"]').focus({preventScroll:true})}if(d.edge==='lo'){v=Math.min(v,hi);lo=Math.round(v);labRangePaint(field,lo,hi,v,hi)}else{v=Math.max(v,lo);hi=Math.round(v);labRangePaint(field,lo,hi,lo,v)}}
-document.addEventListener('pointerdown',e=>{const track=e.target.closest('.lab-dual-track');if(!track||e.button!==0)return;const field=track.closest('[data-lab-dual]'),k=field.dataset.labDual,v=labPointerValue(track,k,e.clientX),lo=Number(field.dataset.lo),hi=Number(field.dataset.hi);let edge=e.target.closest('[data-edge]')?.dataset.edge;if(!edge||lo===hi)edge=v<lo?'lo':v>hi?'hi':edge|| (Math.abs(v-lo)<=Math.abs(v-hi)?'lo':'hi');e.preventDefault();labDrag={id:e.pointerId,field,track,edge,overlap:lo===hi&&Math.abs(v-lo)<.15,start:lo};track.classList.add('is-dragging');track.setPointerCapture(e.pointerId);track.querySelector('[data-edge="'+edge+'"]').focus({preventScroll:true});labRangeMove(e)});
-document.addEventListener('pointermove',labRangeMove);
-function labRangeEnd(e){const d=labDrag;if(!d||e.pointerId!==d.id)return;if(e.type==='pointerup')labRangeMove(e);labDrag=null;d.track.classList.remove('is-dragging');labRangePaint(d.field,Number(d.field.dataset.lo),Number(d.field.dataset.hi));labRangeCommit(d.field)}
+function labPointerValue(rail,k,x){const [min,max]=labRangeBounds(k);return min+Math.max(0,Math.min(1,(x-rail.left)/Math.max(1,rail.width)))*(max-min)}
+function labRangeMove(e){const d=labDrag;if(!d||e.pointerId!==d.id)return;const {field,track}=d,k=field.dataset.labDual;let lo=Number(field.dataset.lo),hi=Number(field.dataset.hi),v=labPointerValue(d.rail,k,e.clientX);if(d.overlap&&Math.abs(v-d.start)>.03){d.edge=v<d.start?'lo':'hi';d.overlap=false;track.querySelector('[data-edge="'+d.edge+'"]').focus({preventScroll:true})}if(d.edge==='lo'){v=Math.min(v,hi);lo=Math.round(v);labRangePaint(field,lo,hi,v,hi)}else{v=Math.max(v,lo);hi=Math.round(v);labRangePaint(field,lo,hi,lo,v)}}
+document.addEventListener('pointerdown',e=>{const track=e.target.closest('.lab-dual-track');if(!track||e.button!==0||labDrag)return;const field=track.closest('[data-lab-dual]'),k=field.dataset.labDual,rail=track.querySelector('.lab-dual-rail').getBoundingClientRect(),v=labPointerValue(rail,k,e.clientX),lo=Number(field.dataset.lo),hi=Number(field.dataset.hi);let edge=e.target.closest('[data-edge]')?.dataset.edge;if(!edge||lo===hi)edge=v<lo?'lo':v>hi?'hi':edge|| (Math.abs(v-lo)<=Math.abs(v-hi)?'lo':'hi');e.preventDefault();labDrag={id:e.pointerId,field,track,edge,rail,frame:0,overlap:lo===hi&&Math.abs(v-lo)<.15,start:lo};track.classList.add('is-dragging');track.setPointerCapture(e.pointerId);track.querySelector('[data-edge="'+edge+'"]').focus({preventScroll:true});labRangeMove(e)});
+document.addEventListener('pointermove',e=>{
+ const d=labDrag;if(!d||d.id!==e.pointerId)return;
+ d.latest=e;
+ if(!d.frame)d.frame=requestAnimationFrame(()=>{d.frame=0;if(labDrag===d)labRangeMove(d.latest)});
+},{passive:true});
+function labRangeEnd(e){const d=labDrag;if(!d||e.pointerId!==d.id)return;if(d.frame)cancelAnimationFrame(d.frame);if(e.type==='pointerup')labRangeMove(e);labDrag=null;if(!d.field.isConnected)return;d.track.classList.remove('is-dragging');labRangePaint(d.field,Number(d.field.dataset.lo),Number(d.field.dataset.hi));labRangeCommit(d.field)}
 document.addEventListener('pointerup',labRangeEnd);document.addEventListener('pointercancel',labRangeEnd);document.addEventListener('lostpointercapture',labRangeEnd);
 document.addEventListener('keydown',e=>{const thumb=e.target.closest('.lab-dual-thumb');if(!thumb||!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Home','End'].includes(e.key))return;const field=thumb.closest('[data-lab-dual]'),[min,max]=labRangeBounds(field.dataset.labDual),edge=thumb.dataset.edge;let lo=Number(field.dataset.lo),hi=Number(field.dataset.hi);const n=edge==='lo'?lo:hi,low=edge==='lo'?min:lo,high=edge==='lo'?hi:max,v=e.key==='Home'?low:e.key==='End'?high:Math.max(low,Math.min(high,n+(['ArrowRight','ArrowUp'].includes(e.key)?1:-1)));e.preventDefault();if(edge==='lo')lo=v;else hi=v;labRangePaint(field,lo,hi);labRangeCommit(field)});
 
 function labCategories(value){return Array.isArray(value)?value.filter(Boolean):value?[value]:[]}
 function labCategoryMatch(category,value){const cs=labCategories(value);return !cs.length||cs.includes(category)}
+function labChoiceLabel(k,opts,v){
+ const cats=labCategories(v);
+ return k==='category'?(cats.length===0?tr('전체','すべて'):cats.length===1?catLabel(cats[0]):tr(cats.length+'개 분류 선택',cats.length+'区分を選択')):(opts.find(([id])=>String(id)===String(v))||opts[0]||[])[1]||tr('선택','選択');
+}
 function labSelect(k,l,opts,v=''){
  if(k==='max'||k==='crown')return labRange(k,l,v);
  const full=false;
  labChoices.set(k,{label:l,opts,full});
- const cats=labCategories(v);
- const label=k==='category'?(cats.length===0?tr('전체','すべて'):cats.length===1?catLabel(cats[0]):tr(cats.length+'개 분류 선택',cats.length+'区分を選択')):(opts.find(([id])=>String(id)===String(v))||opts[0]||[])[1]||tr('선택','選択');
+ const label=labChoiceLabel(k,opts,v);
  return '<div class="lab-field lab-choice-field'+(k==='category'?' lab-category-field':'')+'"><span>'+esc(l)+'</span><button type="button" class="lab-choice" data-lab-choose="'+esc(k)+'" aria-haspopup="'+(full?'dialog':'listbox')+'" aria-expanded="false"><strong>'+esc(label)+'</strong><span class="lab-chevron" aria-hidden="true"></span></button></div>'
 }
 let labInline=null;
@@ -128,7 +144,7 @@ function labInlineClose(){
 function labInlineDraw(){const s=labInline;if(!s)return;const {k,source,box,selected}=s;const multi=k==='category';
  const existing=box.querySelector('.lab-inline-options');
  if(existing&&multi){
-  for(const button of existing.querySelectorAll('[data-lab-inline-value]')){const key=button.dataset.labInlineValue,active=key?selected.has(key):!selected.size;button.classList.toggle('is-picked',active);button.setAttribute('aria-pressed',String(active));button.querySelector('i').textContent=active?'✓':''}
+  for(const button of existing.querySelectorAll('[data-lab-inline-value]')){const key=button.dataset.labInlineValue,active=key?selected.has(key):!selected.size;if(button.classList.contains('is-picked')===active)continue;button.classList.toggle('is-picked',active);button.setAttribute('aria-pressed',String(active));button.querySelector('i').textContent=active?'✓':''}
   const label=box.querySelector('.lab-inline-bottom>span');if(label)label.textContent=tr(selected.size?selected.size+'개 선택':'전체',selected.size?selected.size+'区分選択':'すべて');return;
  }
  box.innerHTML='<div class="lab-inline-options" role="group" aria-label="'+esc(source.label)+'">'+source.opts.map(([id,label])=>{const key=String(id),active=multi?(key?selected.has(key):!selected.size):selected.has(key);const pic=k==='category'&&id&&catAssets[id]?'<img src="'+esc(bootCategorySrc(catAssets[id]))+'" alt="">':'';return '<button type="button" class="lab-inline-option'+(active?' is-picked':'')+'" data-lab-inline-value="'+esc(key)+'" aria-pressed="'+active+'">'+pic+'<span>'+esc(label)+'</span><i aria-hidden="true">'+(active?'✓':'')+'</i></button>'}).join('')+'</div>'+(multi?'<div class="lab-inline-bottom"><span>'+esc(tr(selected.size?selected.size+'개 선택':'전체',selected.size?selected.size+'区分選択':'すべて'))+'</span><button class="lab-primary" type="button" data-lab-inline-apply>'+esc(tr('적용','適用'))+'</button></div>':'');
@@ -139,14 +155,35 @@ function labRefreshSelection(){
  const oldPanel=$('app').querySelector('.lab-detail-tools details');
  const wasOpen=oldPanel&&labPanelExpanded(oldPanel);
  ++filterSerial;if(pendingRegion)region=pendingRegion;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
- clearRenderCache();renderPreservingSearch();window.scrollTo({top:y,left:0,behavior:'instant'});
+ renderPreservingSearch();window.scrollTo({top:y,left:0,behavior:'instant'});
  const panel=$('app').querySelector('.lab-detail-tools details');
  if(wasOpen&&panel&&!panel.open&&!reducedMotion.matches){panel.open=true;labTogglePanel(panel,false)}
  labListAnimate(before);
 }
-function labInlineApply(){const s=labInline;if(!s)return;const f=labState(s.route);f[s.k]=s.k==='category'?[...s.selected]:[...s.selected][0]??'';f.limit=40;f.open=true;labInlineClose();labRefreshSelection()}
+function labInlineApply(){
+ const s=labInline;if(!s)return;
+ const {trigger,source,k,selected,route}=s,f=labState(route);
+ f[k]=k==='category'?[...selected]:[...selected][0]??'';
+ f.limit=40;f.open=true;
+ labInlineClose();
+ trigger.querySelector('strong').textContent=labChoiceLabel(k,source.opts,f[k]);
+ trigger.focus({preventScroll:true});
+ // Update only the affected list. Keep the open panel, search field and
+ // slider handles in place so a selection cannot flash the entire page.
+ if(route.view==='tools'){labResults(true);return}
+ if(route.view==='player'||route.view==='unit'){labDetail(route,true);return}
+ const host=$('app').querySelector(progressiveSelector);
+ if(!host||pendingRegion){labRefreshSelection();return}
+ const before=labListSnapshot();
+ const src=route.view==='decks'?stageRankSourceForPage():route.view==='units'?unitRankSourceForPage():playerRankSourceForPage();
+ resetProgressiveTable(host,src,route.view==='decks'?4:3);
+ if(route.view==='players')observePlayerAvatars(host);
+ const field=$('app').querySelector('input[data-query]');
+ if(field?.value)search(field);
+ labListAnimate(before);
+}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&labInline){const trigger=labInline.trigger;labInlineClose();trigger.focus();e.preventDefault()}});
-document.addEventListener('click',e=>{if(!labInline)return;const o=e.target.closest('[data-lab-inline-value]');if(o&&labInline.box.contains(o)){const s=labInline,k=o.dataset.labInlineValue;if(s.k==='category'){if(!k)s.selected.clear();else if(s.selected.has(k))s.selected.delete(k);else s.selected.add(k);labInlineDraw();labPositionMenu(s.box,s.trigger)}else{s.selected=new Set([k]);labInlineApply()}return}if(e.target.closest('[data-lab-inline-apply]')){labInlineApply();return}if(!labInline.box.contains(e.target)&&!labInline.trigger.contains(e.target))labInlineClose()});
+document.addEventListener('click',e=>{if(!labInline)return;const o=e.target.closest('[data-lab-inline-value]');if(o&&labInline.box.contains(o)){const s=labInline,k=o.dataset.labInlineValue;if(s.k==='category'){if(!k)s.selected.clear();else if(s.selected.has(k))s.selected.delete(k);else s.selected.add(k);labInlineDraw()}else{s.selected=new Set([k]);labInlineApply()}return}if(e.target.closest('[data-lab-inline-apply]')){labInlineApply();return}if(!labInline.box.contains(e.target)&&!labInline.trigger.contains(e.target))labInlineClose()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-lab-choose]');if(b){labInlineOpen(b.dataset.labChoose,b)}});
 
 function labInput(k,l,t,v=''){return '<label class="lab-field"><span>'+esc(l)+'</span><input data-lab-field="'+k+'" type="'+t+'" value="'+esc(v)+'"></label>'}
@@ -156,7 +193,7 @@ const labNav=(k,l)=>'<a class="lab-action" href="'+esc(href('tools',k))+'">'+esc
 const labPanel=(t,b,o=false)=>'<details class="lab-panel"'+(o?' open':'')+'><summary>'+esc(t)+'</summary><div class="lab-body-clip"><div class="lab-body">'+b+'</div></div></details>';
 function labState(r=locationRoute()){const k=labKey(r);if(!labFilters.has(k))labFilters.set(k,{});return labFilters.get(k)}
 // Start a clean visit; only a history traversal reapplies that visit's snapshot.
-function labResetPageState(){labInlineClose();labCancelListMotion();labDrag=null;labFilters.clear();labChoices.clear();region='all';clearRenderCache()}
+function labResetPageState(){labInlineClose();labCancelListMotion();labDrag=null;labFilters.clear();labChoices.clear();region='all'}
 function labTrack(r){if(!['stage','unit','player','category','map'].includes(r.view))return;const label=$('app').querySelector('h1')?.textContent;if(!label)return;const link=href(r.view,r.key,r.star);labWrite('recent',[{link,label,view:r.view,key:r.key,star:r.star},...labRead('recent',[]).filter(x=>x.link!==link)].slice(0,20))}
 function labHistoryItem(x){let v=x.view,k=x.key,star=x.star;try{if(!v){[v,k,star]=x.link.slice(2).split('/').map(decodeURIComponent)}}catch(_){}let label=x.label,meta=[],pic='';
  if(v==='stage'){const g=stages.get(k);if(g){const r=g.row;label=stageLabel(r);meta=[catLabel(r.category),mapLabel(r)];if(g.crowns.size>1||Number(star)>1)meta.push(crownLabel(Number(star)||[...g.crowns.keys()].sort((a,b)=>a-b)[0]));pic=stageIcon(r)}}
@@ -173,8 +210,27 @@ function labStageRanking(){const cats=labCategories(labState({view:'decks',key:'
 let labChanged=new Set(),labHasPrevious=false;
 function labRecordId(r){return String(r.id||JSON.stringify([r.category,r.map,r.stage,r.crown,r.player,r.url]))}
 function labSignature(r){return JSON.stringify([r.category,r.map,r.stage,r.crown,r.slots,r.player,r.date,r.url,r.units])}
-function labSnapshot(data){const previous=labRead('snapshot',null),next={stamp:data.updated,rows:Object.fromEntries(data.records.map(r=>[labRecordId(r),labSignature(r)]))};if(previous&&previous.stamp!==next.stamp){labHasPrevious=true;labChanged=new Set(Object.keys(next.rows).filter(k=>previous.rows?.[k]!==next.rows[k]));labWrite('changes',{stamp:next.stamp,ids:[...labChanged]})}else{const old=labRead('changes',null);labHasPrevious=!!old&&old.stamp===next.stamp;labChanged=new Set(labHasPrevious?old.ids:[])}labWrite('snapshot',next)}
-function labMatches(r,f){return labCategoryMatch(r.category,f.category)&&labRangeMatch(r,f)&&(!f.proven||labProven(r))}
+function labSnapshot(data){
+ const previous=labRead('snapshot',null);
+ const next=previous?.stamp===data.updated?null:Object.fromEntries(data.records.map(r=>[labRecordId(r),labSignature(r)]));
+ if(previous&&previous.stamp!==data.updated){
+  labHasPrevious=true;
+  labChanged=new Set(Object.keys(next).filter(id=>previous.rows?.[id]!==next[id]));
+  labWrite('changes',{stamp:data.updated,ids:[...labChanged]});
+ }else{
+  const old=labRead('changes',null);
+  labHasPrevious=!!old&&old.stamp===data.updated;labChanged=new Set(labHasPrevious?old.ids:[]);
+ }
+ if(next){
+  labWrite('snapshot',{stamp:data.updated,rows:next});
+ }
+}
+function labPredicate(f){
+ const cats=labCategories(f.category),[lo,hi]=labRangeValues('max',f.max),[cl,ch]=labRangeValues('crown',f.crown);
+ return r=>(!cats.length||cats.includes(r.category))&&r.slots>=lo&&r.slots<=hi&&
+  crownCount(r)>=cl&&crownCount(r)<=ch&&(!f.proven||labProven(r));
+}
+function labMatches(r,f){return labPredicate(f)(r)}
 function labSort(rs,s){const a=[...rs];if(s==='recent')a.sort((x,y)=>labDate(y)-labDate(x));if(s==='old')a.sort((x,y)=>(labDate(x)||Infinity)-(labDate(y)||Infinity));if(s==='slots')a.sort((x,y)=>Number(x.slots)-Number(y.slots));if(s==='slotsDesc')a.sort((x,y)=>Number(y.slots)-Number(x.slots));return a}
 function labCheck(k,l,v){return '<label class="lab-check"><input type="checkbox" data-lab-field="'+k+'"'+(v?' checked':'')+'>'+esc(l)+'</label>'}
 function labControls(r){const f=labState(r),v=r.view;let s=labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category);
@@ -194,7 +250,7 @@ function labUnitRanking(){
  let last=-1,rank=0;
  return [...units.keys()].map(u=>[u,m.get(u)||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([id,count],i)=>{if(count!==last){last=count;rank=i+1}return {id,entry:{count},rank:count?rank:null}});
 }
-function labPlayerPosts(p,f){return labSort(p.posts.filter(x=>labMatches(x,f)),f.sort||'recent')}
+function labPlayerPosts(p,f){return labSort(p.posts.filter(labPredicate(f)),f.sort||'recent')}
 function labInitialDetail(c,r){
  const host=c.querySelector(r.view==='player'?'.player-detail-table':'.unit-detail-table');
  if(!host)return;
@@ -225,7 +281,7 @@ function labEnhance(c,r){labInlineClose();const v=r.view,f=labState(r);labFitSta
  if(['unit','player'].includes(v)&&c.querySelector('.unit-detail-hero')){c.querySelector('.unit-detail-hero').insertAdjacentHTML('afterend','<div class="lab-detail-tools">'+labControls(r)+'</div>');labInitialDetail(c,r)}
  if(['players','units','decks'].includes(v)){const target=c.querySelector(v==='players'?'.player-ranking-table':v==='units'?'.unit-ranking-table':'.stage-ranking-table');target?.insertAdjacentHTML('beforebegin','<div class="lab-rank-filter'+(v==='players'?' lab-player-rank-filter':'')+'">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+'</div>');if(v==='players'){const tabs=c.querySelector('.player-tabs'),filter=c.querySelector('.lab-player-rank-filter');if(tabs&&filter)filter.append(tabs)}}
  labTrack(r);if(v==='tools'&&['combo','recent'].includes(r.key))labResults();if(v==='tools'&&r.key==='history')observePlayerAvatars(c);
- const footer=$('sync')?.parentElement;if(footer){footer.querySelector('.lab-footer')?.remove();footer.querySelector('.lab-footer-creator')?.remove();footer.insertAdjacentHTML('beforeend','<div class="lab-footer">'+labFooterControls()+'</div><div class="lab-footer-creator"><a href="https://www.youtube.com/channel/UC5ZOxYUst4kOWmI-EcBtrWQ" target="_blank" rel="noopener noreferrer"><svg class="lab-creator-youtube" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="4" fill="#ff0033"/><path d="M10 8.5 16 12 10 15.5Z" fill="#fff"/></svg><span>싱싱한뉴비</span></a></div>')}
+ const footer=$('sync')?.parentElement;if(footer&&footer.dataset.lang!==lang){footer.dataset.lang=lang;footer.querySelector('.lab-footer')?.remove();footer.querySelector('.lab-footer-creator')?.remove();footer.insertAdjacentHTML('beforeend','<div class="lab-footer">'+labFooterControls()+'</div><div class="lab-footer-creator"><a href="https://www.youtube.com/channel/UC5ZOxYUst4kOWmI-EcBtrWQ" target="_blank" rel="noopener noreferrer"><svg class="lab-creator-youtube" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="4" fill="#ff0033"/><path d="M10 8.5 16 12 10 15.5Z" fill="#fff"/></svg><span>싱싱한뉴비</span></a></div>')}
 }
 
 function labPage(k){const f=labState(),h=t=>back('','',title(''))+heading(t);
@@ -246,14 +302,43 @@ function labPage(k){const f=labState(),h=t=>back('','',title(''))+heading(t);
    section(tr('문의 및 정정 요청','お問い合わせ・訂正依頼'),para(tr('오류·누락, 출처, 프로필 이미지의 수정·삭제 요청은 제보 페이지에서 접수할 수 있습니다. GitHub 제보는 공개될 수 있으므로 개인정보를 적지 마세요.','誤り・不足、出典、プロフィール画像の修正・削除依頼は報告ページから受け付けます。GitHubの報告は公開される場合があるため、個人情報は記載しないでください。'))+'<div class="lab-actions">'+labNav('report',tr('오류·누락 제보','誤り・不足報告'))+'</div>');
  }
  return h(tr('도구','ツール'))}
-function labResults(animate=false){const box=$('lab-results');if(!box)return;const before=animate?labListSnapshot():null,f=labState(),recent=locationRoute().key==='recent';const changed=recent&&f.recentMode==='changed';if(changed&&!labHasPrevious){box.innerHTML='<div class="lab-panel lab-standard lab-history-empty"><span class="lab-tool-icon">'+labIcon('history')+'</span><strong>'+esc(tr('비교할 이전 데이터가 없습니다.','比較できる前回データがありません。'))+'</strong><small>'+esc(tr('다음 데이터 갱신 이후부터 변경된 기록을 확인할 수 있습니다.','次回のデータ更新以降、変更された記録を確認できます。'))+'</small></div>';labListAnimate(before);return}let rs=records.filter(r=>validRecord(r)&&labMatches(r,f)&&(recent?(labProven(r)&&(changed?labChanged.has(labRecordId(r)):labDate(r))):true));rs=labSort(rs,recent?'recent':(f.sort??''));const lim=f.limit||40;box.innerHTML='<p class="lab-muted" aria-live="polite">'+esc(tr('검색 결과 ','検索結果 '))+rs.length+'</p>'+rs.slice(0,lim).map(r=>'<article class="lab-panel lab-standard lab-result" data-lab-motion-key="'+esc(labRecordId(r))+'">'+stageMapLink(r,r)+'<div class="lab-muted">'+esc(r.slots)+tr('덱','枠')+' · '+esc(valueLabel(r.player))+' · '+esc(valueLabel(r.date))+' '+postLink(r.url)+'</div><div class="lab-result-units">'+recordUnitKeys(r.units).map(u=>isUnit(u)?anchor('unit',u,unitLabel(u)):esc(unitLabel(u))).join(' · ')+'</div>'+(!labProven(r)?'<small class="lab-muted">'+esc(tr('미확인 기록','未確認記録'))+'</small>':'')+'</article>').join('')+(rs.length>lim?labBtn('more',tr('더 보기','もっと見る')):'')+(!rs.length?'<div class="lab-panel lab-standard lab-empty">'+esc(none())+'</div>':'');labListAnimate(before)}
+const labResultLists=new WeakMap();
+function labResultCard(r){
+ return '<article class="lab-panel lab-standard lab-result" data-lab-motion-key="'+esc(labRecordId(r))+'">'+stageMapLink(r,r)+'<div class="lab-muted">'+esc(r.slots)+tr('덱','枠')+' · '+esc(valueLabel(r.player))+' · '+esc(valueLabel(r.date))+' '+postLink(r.url)+'</div><div class="lab-result-units">'+recordUnitKeys(r.units).map(u=>isUnit(u)?anchor('unit',u,unitLabel(u)):esc(unitLabel(u))).join(' · ')+'</div>'+(!labProven(r)?'<small class="lab-muted">'+esc(tr('미확인 기록','未確認記録'))+'</small>':'')+'</article>';
+}
+function labResults(animate=false){
+ const box=$('lab-results');if(!box)return;
+ const before=animate?labListSnapshot():null,f=labState(),recent=locationRoute().key==='recent';
+ const changed=recent&&f.recentMode==='changed';
+ if(changed&&!labHasPrevious){
+  labResultLists.delete(box);
+  box.innerHTML='<div class="lab-panel lab-standard lab-history-empty"><span class="lab-tool-icon">'+labIcon('history')+'</span><strong>'+esc(tr('비교할 이전 데이터가 없습니다.','比較できる前回データがありません。'))+'</strong><small>'+esc(tr('다음 데이터 갱신 이후부터 변경된 기록을 확인할 수 있습니다.','次回のデータ更新以降、変更された記録を確認できます。'))+'</small></div>';labListAnimate(before);return
+ }
+ const matches=labPredicate(f);
+ const matched=records.filter(r=>validRecord(r)&&matches(r)&&
+  (!recent||(labProven(r)&&(changed?labChanged.has(labRecordId(r)):labDate(r)))));
+ const rs=labSort(matched,recent?'recent':(f.sort??'')),lim=f.limit||40;
+ labResultLists.set(box,rs);
+ box.innerHTML='<p class="lab-muted" aria-live="polite">'+esc(tr('검색 결과 ','検索結果 '))+rs.length+'</p>'+
+  rs.slice(0,lim).map(labResultCard).join('')+
+  (rs.length>lim?labBtn('more',tr('더 보기','もっと見る')):'')+
+  (!rs.length?'<div class="lab-panel lab-standard lab-empty">'+esc(none())+'</div>':'');
+ labListAnimate(before);
+}
+function labAppendResults(button,f){
+ const box=button.closest('#lab-results'),rs=labResultLists.get(box),start=f.limit||40;
+ f.limit=start+40;
+ if(!rs){labResults(true);return}
+ button.insertAdjacentHTML('beforebegin',rs.slice(start,f.limit).map(labResultCard).join(''));
+ if(f.limit>=rs.length)button.remove();
+}
 async function labCopy(s){try{await navigator.clipboard.writeText(s);return true}catch(_){const t=document.createElement('textarea');t.value=s;document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}t.remove();return ok}}
 function labToast(s){let el=document.getElementById('lab-toast');if(!el){el=document.createElement('div');el.id='lab-toast';el.setAttribute('role','status');document.body.append(el)}el.textContent=s;el.hidden=false;clearTimeout(el.timer);el.timer=setTimeout(()=>el.hidden=true,2500)}
 let labInstall=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();labInstall=e});
 document.addEventListener('change',e=>{const el=e.target.closest('[data-lab-field]');if(!el)return;const r=locationRoute(),f=labState(r),k=el.dataset.labField;f[k]=el.type==='checkbox'?el.checked:el.value;f.limit=40;f.open=true;if(['player','unit'].includes(r.view))labDetail(r,true);else if(r.view==='tools'&&['recent','combo'].includes(r.key))labResults(true)});
 document.addEventListener('input',e=>{const el=e.target.closest('textarea[data-lab-field],input[type="url"][data-lab-field]');if(el)labState()[el.dataset.labField]=el.value});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-lab-action]');if(!b)return;const a=b.dataset.labAction,r=locationRoute(),f=labState(r);
- if(a==='retry'){refreshData();return}if(a==='reset'){labFilters.delete(labKey(r));labRefreshSelection();return}if(a==='search'){f.limit=40;labResults(true);document.getElementById('lab-results')?.scrollIntoView({behavior:reducedMotion.matches?'instant':'smooth',block:'start'});return}if(a==='more'){f.limit=(f.limit||40)+40;labResults(true);return}if(a==='clear'){labWrite('recent',[]);render();return}
+ if(a==='retry'){refreshData();return}if(a==='reset'){labFilters.delete(labKey(r));labRefreshSelection();return}if(a==='search'){f.limit=40;labResults(true);document.getElementById('lab-results')?.scrollIntoView({behavior:reducedMotion.matches?'instant':'smooth',block:'start'});return}if(a==='more'){labAppendResults(b,f);return}if(a==='clear'){labWrite('recent',[]);render();return}
  if(a==='submit'||a==='copy'){if(!String(f.message||'').trim()){labToast(tr('제보 내용을 입력하세요.','報告内容を入力してください。'));return}const title='[Nogacha] '+(f.type||'translation'),body='Page: '+(f.url||'')+'\n\n'+f.message;if(a==='copy'){labToast(await labCopy(title+'\n'+body)?tr('복사 완료','コピーしました'):tr('복사 실패','コピー失敗'));return}window.open('https://github.com/noobechan/nogacha/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body),'_blank','noopener');return}
  if(a==='install'){e.preventDefault();if(labInstall){labInstall.prompt();await labInstall.userChoice;labInstall=null}else labToast(tr('Safari: 공유 → 홈 화면에 추가 / Chrome: 메뉴 → 앱 설치','Safari: 共有 → ホーム画面に追加 / Chrome: メニュー → インストール'))}
 });

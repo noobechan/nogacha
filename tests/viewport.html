@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Nogacha 화면 너비 점검</title>
+<style>
+ *{box-sizing:border-box}
+ body{margin:0;background:#e8ebef;font:14px/1.4 system-ui,sans-serif;color:#222936}
+ header{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;padding:12px}
+ select{padding:6px;font:inherit}
+ iframe{display:block;border:0;margin:auto;background:white;box-shadow:0 2px 12px #18233320}
+ output{font-variant-numeric:tabular-nums}
+</style>
+<header>
+ <label>화면 너비
+  <select id="size">
+   <option>320</option><option>375</option><option selected>390</option>
+   <option>430</option><option>768</option><option>820</option><option>1024</option>
+   <option>1280</option>
+  </select> px
+ </label>
+ <output id="status" aria-live="polite">화면 확인 중</output>
+</header>
+<iframe title="Nogacha" src="../" width="390" height="844"></iframe>
+<script>
+const frame=document.querySelector('iframe'),size=document.querySelector('#size'),out=document.querySelector('#status');
+function inspect(){
+ const doc=frame.contentDocument;
+ if(!doc?.body||doc.body.hasAttribute('data-site-loading'))return;
+ const nav=doc.querySelector('#nav'),links=nav.querySelectorAll('a[data-view]'),labels=nav.querySelectorAll('.nav-label');
+ const errors=[];
+ if(doc.documentElement.scrollWidth>doc.documentElement.clientWidth+1)errors.push('가로 넘침');
+ if(links.length!==4||labels.length!==4)errors.push('메뉴 개수');
+ links.forEach((link,i)=>{
+  const a=link.getBoundingClientRect(),b=labels[i]?.getBoundingClientRect();
+  if(!b||Math.abs(a.left-b.left)>1||Math.abs(a.top-b.top)>1||Math.abs(a.width-b.width)>1||Math.abs(a.height-b.height)>1)errors.push(link.textContent+' 정렬');
+  if(a.left<0||a.right>frame.clientWidth+1)errors.push(link.textContent+' 위치');
+ });
+ const count=doc.querySelectorAll('.home-categories .card').length;
+ if(count&&count!==10)errors.push('스테이지 분류 수');
+ const summary=errors.length?errors.join(' · '):'메뉴 정렬 및 화면 폭 정상';
+ if(out.value!==summary)out.value=summary;
+}
+size.onchange=()=>{frame.width=size.value;requestAnimationFrame(inspect)};
+frame.addEventListener('load',()=>{
+ const doc=frame.contentDocument;
+ const watch=new ResizeObserver(inspect);
+ watch.observe(doc.body);
+ for(const a of doc.querySelectorAll('#nav a[data-view]'))watch.observe(a);
+ new MutationObserver(inspect).observe(doc.body,{attributeFilter:['data-site-loading']});
+ inspect();
+});
+</script>
+</html>

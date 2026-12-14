@@ -62,7 +62,7 @@ let updated='',loaded=false,loadError=false,region='all';
 
 // The current visit owns one complete snapshot. No page-navigation data requests.
 const bootAssetUrls=new Map(),bootAssetImages=new Map(),bootPlayerImages=new Map();
-let bootAssetsReady=false,startupPromise=null,refreshPromise=null;
+let bootAssetsReady=false,startupPromise=null,refreshPromise=null,startupSerial=0;
 const bootCacheFallbacks=new Set();
 let refreshNotice='';
 const bootBlankImage='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
@@ -74,20 +74,36 @@ function bootAvatarUrl(key){
  if(!trustedAvatarImage(url))return '';
  return /^https:\/\/(?:yt3\.googleusercontent\.com|yt3\.ggpht\.com)\//i.test(url)?url.replace(/=s\d+(?=-|$)/,'=s240'):url;
 }
-function bootAssetList(){
- const urls=new Set(Object.values(catAssets));
- for(const f of [...Object.values(unitCatalog()),...Object.values(jdbFamilies)]){
-  for(const locale of ['kr','ja']){const file=bootIconFile(f,locale);if(file)urls.add(unitIconRoot+file);}
- }
- return [...urls];
-}
+// The ten local category images are shared across every first view. Unit
+// thumbnails use browser lazy loading. Profiles have a separate visibility queue.
+function bootAssetList(){return Object.values(catAssets)}
 // One progress paint per frame; phase changes and error/completion remain immediate.
 let bootProgressPending=null,bootProgressFrame=0,bootProgressLabel='';
 let bootOverall=0,bootMediaAssets=0,bootMediaFonts=0;
 function bootResetOverall(){bootOverall=0;bootMediaAssets=0;bootMediaFonts=0;bootProgressLabel='';if(bootProgressFrame)cancelAnimationFrame(bootProgressFrame);bootProgressFrame=0;bootProgressPending=null}
 function bootOverallProgress(label,value){bootOverall=Math.max(bootOverall,Math.min(100,Math.floor(value)));bootStatus(label,bootOverall,100)}
 function bootStageProgress(label,start,end,done,total){bootOverallProgress(label,start+(end-start)*Math.min(1,Math.max(0,done/Math.max(1,total))))}
-function bootMediaProgress(kind,done,total){const ratio=Math.min(1,Math.max(0,done/Math.max(1,total)));if(kind==='assets')bootMediaAssets=Math.max(bootMediaAssets,ratio);else bootMediaFonts=Math.max(bootMediaFonts,ratio);bootOverallProgress(tr('유닛 이미지와 프로필을 준비하는 중…','キャラ画像とプロフィールを準備中…'),25+65*bootMediaAssets+5*bootMediaFonts)}
+function bootMediaProgress(kind,done,total){const ratio=Math.min(1,Math.max(0,done/Math.max(1,total)));if(kind==='assets')bootMediaAssets=Math.max(bootMediaAssets,ratio);else bootMediaFonts=Math.max(bootMediaFonts,ratio);bootOverallProgress(tr('아이콘과 글꼴을 준비하는 중…','アイコンとフォントを準備中…'),68+18*bootMediaAssets+9*bootMediaFonts)}
+// Smooth the visible counter against the same target as the compositor bar.
+// The native progress value and screen-reader status always reflect real work.
+let meterFrame=0,meterValue=0;
+function bootCounter(ratio,error){
+ const count=$('boot-count');
+ const write=n=>{const label=error?'':(n>=1?100:Math.floor(Math.max(0,n)*100+1e-8))+'%';if(count.textContent!==label)count.textContent=label};
+ if(meterFrame)cancelAnimationFrame(meterFrame);
+ meterFrame=0;
+ if(!ratio||error||typeof requestAnimationFrame!=='function'||typeof reducedMotion==='undefined'||document.hidden||reducedMotion.matches){
+  meterValue=ratio;write(ratio);return;
+ }
+ const start=performance.now(),from=meterValue;
+ const step=now=>{
+  const part=Math.min(1,Math.max(0,(now-start)/180));
+  meterValue=part===1?ratio:from+(ratio-from)*part;
+  write(meterValue);
+  meterFrame=part<1?requestAnimationFrame(step):0;
+ };
+ meterFrame=requestAnimationFrame(step);
+}
 function paintBootStatus(){
  bootProgressFrame=0;
  const state=bootProgressPending;bootProgressPending=null;if(!state)return;
@@ -96,10 +112,11 @@ function paintBootStatus(){
  setText('boot-title',tr('접속 준비 중','接続準備中'));
  setText('boot-status',label);
  const progress=$('boot-progress'),max=Math.max(1,total),value=Math.max(0,Math.min(done,max));
+ const aria=tr('접속 준비 진행률','接続準備の進捗');if(progress.getAttribute('aria-label')!==aria)progress.setAttribute('aria-label',aria);
  if(progress.max!==max)progress.max=max;if(progress.value!==value)progress.value=value;
  const fill=$('boot-progress-fill'),ratio=value/max,transform='scaleX('+ratio+')';
  if(fill&&fill.style.transform!==transform)fill.style.transform=transform;
- setText('boot-count',error?'':Math.floor(Math.min(1,Math.max(0,done/Math.max(1,total)))*100)+'%');
+ bootCounter(ratio,error);
  setText('boot-retry',tr('다시 시도','再試行'));
  if($('boot-retry').hidden===error)$('boot-retry').hidden=!error;
  if(screen.getAttribute('aria-busy')!==String(!error))screen.setAttribute('aria-busy',String(!error));
@@ -122,7 +139,6 @@ function bootYieldPaint(){
  });
 }
 function bootBegin(){
- for(const url of bootAssetUrls.values())if(url.startsWith('blob:'))URL.revokeObjectURL(url);
  bootAssetUrls.clear();bootAssetImages.clear();bootPlayerImages.clear();bootAssetsReady=false;
  document.body.setAttribute('data-site-loading','');
  const wrap=document.querySelector('.wrap');if(wrap)wrap.inert=true;
@@ -138,6 +154,7 @@ async function bootFinish(){
    let timer;try{await Promise.race([Promise.all(motion.map(animation=>animation.finished.catch(()=>{}))),new Promise(resolve=>{timer=setTimeout(resolve,360)})])}finally{clearTimeout(timer)}
   }
  }
+ if(meterFrame)cancelAnimationFrame(meterFrame);meterFrame=0;$('boot-count').textContent='100%';
  document.body.removeAttribute('data-site-loading');
  const wrap=document.querySelector('.wrap');if(wrap)wrap.inert=false;
  const screen=$('site-boot');if(screen){screen.setAttribute('aria-busy','false');screen.classList.add('is-finished');setTimeout(()=>{if(loaded)screen.hidden=true},260)}
@@ -151,10 +168,13 @@ function validSheetSnapshot(v){
 async function bootJson(path,validate,{allowCache=true,rawFirst=false}={}){
  const cacheName='nogacha-startup-data-v1';
  const readCache=async()=>{try{const cache=await caches.open(cacheName),r=await cache.match(path);if(r){const v=await r.json();if(validate(v))return v}}catch(_){}return null};
+ if(allowCache&&globalThis.navigator?.onLine===false){
+  const saved=await readCache();if(saved){bootCacheFallbacks.add(path);return saved}
+ }
  const raw='https://raw.githubusercontent.com/noobechan/nogacha/main/'+path;
  const nonce=Date.now()+'-'+Math.random().toString(36).slice(2);
  for(const url of (rawFirst?[raw,path]:[path,raw])){
-  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),10000);
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),path==='player-avatars.json'?2500:10000);
   try{
    const r=await fetch(url+'?fresh='+nonce,{cache:'no-store',signal:ctrl.signal});
    if(!r.ok)continue;
@@ -185,22 +205,7 @@ function bootDirectImage(url,signal){
   img.referrerPolicy='no-referrer';img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=url;
  });
 }
-async function bootLoadAsset(url,signal){
- if(signal.aborted)return false;
- const ctrl=new AbortController(),abort=()=>ctrl.abort(),timer=setTimeout(abort,4000);
- signal.addEventListener('abort',abort,{once:true});
- try{
-  const r=await fetch(url,{cache:'force-cache',signal:ctrl.signal,referrerPolicy:'no-referrer'});
-  if(r.ok){
-   const blob=await r.blob();
-   if(blob.size&&/^image\//i.test(blob.type)&&!signal.aborted){bootAssetUrls.set(url,URL.createObjectURL(blob));return true}
-  }
- }catch(_){}finally{clearTimeout(timer);signal.removeEventListener('abort',abort)}
- // Some avatar CDNs block CORS. Preload via the browser image cache instead.
- return bootDirectImage(url,signal);
-}
-// Keep profile downloads independent of the unit-image queue. Try the manifest,
-// then the original image URL and the existing public-post account resolver.
+// Prefer the verified manifest. Only try public account lookup if necessary.
 async function bootLoadPlayer(p,signal){
  const tryImage=async url=>{
   if(!url||signal.aborted)return false;
@@ -217,37 +222,25 @@ async function bootLoadPlayer(p,signal){
  return false;
 }
 async function bootPreloadAssets(){
- const urls=bootAssetList(),ctrl=new AbortController();let next=0,done=0,avatarDone=0;
- const total=urls.length+players.length;
- const progress=()=>bootMediaProgress('assets',done+avatarDone,total);
- const timer=setTimeout(()=>ctrl.abort(),25000);
- const avatarCtrl=new AbortController(),avatarTimer=setTimeout(()=>avatarCtrl.abort(),30000);
- // Manifest-backed profiles and missing profiles have separate worker pools:
- // a slow account lookup must not hold up the 161 already verified profiles.
- const pool=async(items,concurrency,signal,work)=>{let at=0;await Promise.all(Array.from({length:Math.min(concurrency,items.length)},async()=>{
-  while(at<items.length&&!signal.aborted){const item=items[at++];await work(item);}
- }))};
- const known=players.filter(p=>bootAvatarUrl(p.key)),missing=players.filter(p=>!bootAvatarUrl(p.key));
- const profile=async p=>{try{await bootLoadPlayer(p,avatarCtrl.signal)}catch(_){}finally{avatarDone++;progress()}};
- progress();
+ const urls=bootAssetList(),ctrl=new AbortController();
+ let done=0;
+ const timer=setTimeout(()=>ctrl.abort(),1800);
  try{
-  await Promise.all([
-   pool(urls,16,ctrl.signal,async url=>{try{await bootLoadAsset(url,ctrl.signal)}finally{done++;if(done%4===0||done===urls.length)progress()}}),
-   pool(known,12,avatarCtrl.signal,profile),
-   pool(missing,6,avatarCtrl.signal,profile)
-  ]);
- }finally{clearTimeout(timer);clearTimeout(avatarTimer);bootAssetsReady=true;bootMediaProgress('assets',1,1)}
- window.NogachaStartupAssets={requested:total,ready:urls.filter(url=>bootAssetUrls.has(url)).length+bootPlayerImages.size,profiles:{total:players.length,manifest:known.length,ready:bootPlayerImages.size,unavailable:players.length-bootPlayerImages.size}};
+  await Promise.all(urls.map(async url=>{
+   try{await bootDirectImage(url,ctrl.signal)}
+   finally{bootMediaProgress('assets',++done,urls.length)}
+  }));
+ }finally{clearTimeout(timer);bootAssetsReady=true}
+ window.NogachaStartupAssets={requested:urls.length,ready:urls.filter(url=>bootAssetUrls.has(url)).length};
 }
 async function bootPreloadFonts(){
-
  if(!document.fonts?.load)return;
- const tasks=[];
- for(const weight of [400,500,700]){
-  for(const family of ['Zen Maru Gothic','M PLUS Rounded 1c'])tasks.push(document.fonts.load(weight+' 16px "'+family+'"','日本語かな ABC').catch(()=>[]));
- }
- for(const weight of [400,700])tasks.push(document.fonts.load(weight+' 16px SquareRound','기캐플 ABC').catch(()=>[]));
- let timer;try{await Promise.race([Promise.all(tasks),new Promise(resolve=>{timer=setTimeout(resolve,7000)})])}finally{clearTimeout(timer)}
+ const load=(weight,family,sample)=>document.fonts.load(weight+' 16px "'+family+'"',sample).catch(()=>[]);
+ const tasks=[load(400,'SquareRound','기캐플'),load(700,'SquareRound','기캐플')];
+ if(lang==='jp')for(const weight of [500,700])tasks.push(load(weight,'Zen Maru Gothic','日本語かな'));
+ let timer;
+ try{await Promise.race([Promise.all(tasks),new Promise(resolve=>{timer=setTimeout(resolve,2200)})])}
+ finally{clearTimeout(timer)}
 }
 
 const tr=(kr,jp)=>lang==='kr'?kr:jp;
@@ -314,7 +307,7 @@ function stageLink(r,cls='link',showMap=false,record=null,crowns=null){
 const stageMapLink=(r,record=null,crowns=null)=>stageLink(r,'stage-map-link',true,record,crowns);
 const unitIconRoot='https://jarjarblink.github.io/JDB/static/img/unit_icon/';
 function unitIcon(u,eager=false){
-  const f=unitFamily(canonicalUnit(u)),file=bootIconFile(f,lang==='jp'?'ja':'kr'),src=file&&bootAssetSrc(unitIconRoot+file);
+  const f=unitFamily(canonicalUnit(u)),file=bootIconFile(f,lang==='jp'?'ja':'kr'),src=file&&unitIconRoot+file;
   return '<span class="unit-icon-frame" aria-hidden="true"><span class="unit-icon-placeholder">?</span>'+(src?'<img class="unit-icon" src="'+esc(src)+'" alt="" width="104" height="79" '+(eager?'loading="eager"':'loading="lazy"')+' decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true" onload="this.classList.add(\'is-loaded\')">':'')+'</span>';
 }
 function unitRarityMarkup(u){const rarity=unitRarity(u);return rarity?'<small class="unit-rarity">'+esc(rarity)+'</small>':''}
@@ -346,64 +339,86 @@ const normalize=s=>String(s??'').normalize('NFKC').toLowerCase().trim();
 const searchKey=s=>normalize(s).replace(/[\s\p{P}\p{S}]/gu,'').replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
 // Damerau-Levenshtein-style substring distance: insertion, deletion, substitution and adjacent swaps.
 // A free prefix/suffix permits a typo within a longer name.
-function substringDistance(query,target){
-  const a=Array.from(query),b=Array.from(target);
-  if(!a.length||!b.length)return a.length||b.length;
-  let older=null,prev=new Array(b.length+1).fill(0);
-  for(let i=1;i<=a.length;i++){
-    const next=[i];
-    for(let j=1;j<=b.length;j++){
-      let cost=Math.min(prev[j]+1,next[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
-      if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])cost=Math.min(cost,older[j-2]+1);
-      next[j]=cost;
+// Reuse three small rows across all candidates for a single query. Fall back
+// to code points for supplementary characters, preserving the original metric.
+function typoDistance(query,limit){
+  const letters=s=>/[\uD800-\uDBFF]/.test(s)?Array.from(s):s;
+  const a=letters(query);
+  let older=[],prev=[],next=[];
+  return target=>{
+    const b=letters(target);
+    if(!a.length||!b.length)return a.length||b.length;
+    for(let j=0;j<=b.length;j++)prev[j]=0;
+    let best=Infinity;
+    for(let i=1;i<=a.length;i++){
+      best=next[0]=i;
+      for(let j=1;j<=b.length;j++){
+        // Avoid allocating per-cell objects or spreading a large array.
+        let cost=prev[j-1]+(a[i-1]===b[j-1]?0:1);
+        if(prev[j]+1<cost)cost=prev[j]+1;
+        if(next[j-1]+1<cost)cost=next[j-1]+1;
+        if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]&&older[j-2]+1<cost)cost=older[j-2]+1;
+        next[j]=cost;
+        if(cost<best)best=cost;
+      }
+      const temp=older;older=prev;prev=next;next=temp;
+      if(best>limit)return Infinity;
     }
-    older=prev;prev=next;
-  }
-  return Math.min(...prev);
+    return best;
+  };
 }
-function searchScore(query,fields){
-  const keys=[...new Set(fields.map(searchKey).filter(Boolean))];
-  let direct=Infinity,similar=Infinity;
-  for(const key of keys){
-    if(key===query){direct=0;continue}
-    const at=key.indexOf(query);
-    if(at>=0){direct=Math.min(direct,1+Math.min(at,20)/100+Math.min(key.length-query.length,40)/1000);continue}
-  }
-  if(Number.isFinite(direct))return {direct,similar};
-  const length=Array.from(query).length;
-  // Keep short inputs precise; allow more edits only for longer queries.
-  const limit=length<3?0:length<6?1:length<10?2:3;
-  if(!limit||length>100)return {direct,similar};
-  for(const key of keys){
-    if(key.length<length-limit)continue;
-    const distance=substringDistance(query,key);
-    if(distance<=limit){
-      const score=distance/length+Math.min(Math.abs(key.length-length),20)/500;
-      similar=Math.min(similar,score);
+// One bounded index per search field. A new rank source, locale, scope or
+// category selection replaces that index without invalidating other fields.
+const searchIndexes=new Map();
+function searchIndex(kind){
+  const view=locationRoute().view;
+  const filtered=kind==='stage'&&view==='decks'||kind==='player'&&view==='players';
+  const scope=kind==='player'&&filtered?region:'all';
+  const cats=filtered?labCategories(labState().category):[];
+  const source=kind==='stage'?stages:kind==='unit'?units:players;
+  const key=JSON.stringify([lang,scope,cats]);
+  const prior=searchIndexes.get(kind);
+  if(prior&&prior.source===source&&prior.key===key)return prior.items;
+  const items=[];
+  const add=(id,label,fields,meta='',rank=null,korean=false)=>{
+    const keys=[...new Set([label,...fields].map(searchKey).filter(Boolean))];
+    items.push({item:{id,label,meta,rank,korean},keys});
+  };
+  if(kind==='stage'){
+    const ranks=new Map((filtered?labStageRanking():stageRanking()).map(({g,rank})=>[stageKey(g.row),rank]));
+    for(const [id,{row:r}] of stages){
+      if(cats.length&&!cats.includes(r.category))continue;
+      const map=mapLabel(r);
+      add(id,stageLabel(r),[r.stage,r.names?.kr,translated('stages',id),r.map,map,translated('maps',r.map)],map,ranks.get(id)??null);
     }
+  }else if(kind==='unit'){
+    for(const {id:u,rank} of unitRanking())add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja'),...unitAliases(u)],'',rank);
+  }else if(kind==='player'){
+    for(const p of playerRankingView(scope))add(p.key,p.name,[p.key,...p.raws],'',p.rank,KOREAN_PLAYERS.has(p.key));
   }
-  return {direct,similar};
+  searchIndexes.set(kind,{key,source,items});return items;
 }
 function searchResults(kind,input){
   const q=searchKey(input),direct=[],similar=[];
   if(!q)return {direct,similar};
-  const add=(id,label,fields,meta='',rank=null,korean=false)=>{
-
-    const score=searchScore(q,[label,...fields]);
-    const item={id,label,meta,rank,korean,score:Number.isFinite(score.direct)?score.direct:score.similar};
-    if(Number.isFinite(score.direct))direct.push(item);
-    else if(Number.isFinite(score.similar))similar.push(item);
-  };
-  if(kind==='stage'){
-    const ranks=new Map((locationRoute().view==='decks'?labStageRanking():stageRanking()).map(({g,rank})=>[stageKey(g.row),rank]));
-    for(const [id,{row:r}] of stages){if(locationRoute().view==='decks'&&!labCategoryMatch(r.category,labState().category))continue;
-      add(id,stageLabel(r),[r.stage,r.names?.kr,translated('stages',id),r.map,mapLabel(r),translated('maps',r.map)],mapLabel(r),ranks.get(id)??null);
+  const length=Array.from(q).length;
+  const limit=length<3||length>100?0:length<6?1:length<10?2:3;
+  const distance=limit&&typoDistance(q,limit);
+  for(const {item,keys} of searchIndex(kind)){
+    let score=Infinity;
+    for(const key of keys){
+      if(key===q){score=0;break}
+      const at=key.indexOf(q);
+      if(at>=0)score=Math.min(score,1+Math.min(at,20)/100+Math.min(key.length-q.length,40)/1000);
     }
-  } else if(kind==='unit') for(const {id:u,rank} of unitRanking()){
-    add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja'),...unitAliases(u)],'',rank);
-  } else if(kind==='player') {
-    const scope=locationRoute().view==='players'?region:'all';
-    for(const p of playerRankingView(scope))add(p.key,p.name,[p.key,...p.raws],'',p.rank,KOREAN_PLAYERS.has(p.key));
+    if(score<Infinity){direct.push({...item,score});continue}
+    if(!limit)continue;
+    for(const key of keys){
+      if(key.length<length-limit)continue;
+      const d=distance(key);
+      if(d<=limit)score=Math.min(score,d/length+Math.min(Math.abs(key.length-length),20)/500);
+    }
+    if(score<Infinity)similar.push({...item,score});
   }
   // Relevance first, then rank; preserve Korean-first ordering among tied ranks.
   const order=(a,b)=>a.score-b.score||(a.rank??Infinity)-(b.rank??Infinity)||Number(b.korean)-Number(a.korean)||a.label.localeCompare(b.label,lang==='jp'?'ja':'ko');
@@ -635,10 +650,11 @@ function unitDetail(u){
     (()=>{const source=unitDetailSource(u,labState({view:'unit',key:routeKey,star:''}));return progressiveTable('unit-detail-table',[tr('맵','マップ'),stageText()],source,source.length)})();
 }
 // Resolve public profile pictures only from the player's recorded post links.
-const avatarCache=new Map(),avatarPending=new Map(),avatarFailures=new Map();
+const avatarPending=new Map(),avatarFailures=new Map();
 let avatarManifest={};
 const trustedAvatarImage=url=>{try{const u=new URL(url);return u.protocol==='https:'&&(['yt3.googleusercontent.com','yt3.ggpht.com','pbs.twimg.com'].includes(u.hostname)||/^i[0-9]+\.hdslb\.com$/.test(u.hostname));}catch(_){return false}};
-let avatarObserver=null,avatarActive=0,avatarQueue=[];
+let avatarObserver=null;
+const profileQueue={active:0,limit:6,items:[]},lookupQueue={active:0,limit:2,items:[]};
 const avatarNameKey=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');
 function avatarCandidates(p){
   const names=new Set([p.name,p.key,...p.raws].map(avatarNameKey).filter(Boolean));
@@ -708,58 +724,54 @@ function playerAvatar(p,lazy=false){
  const url=bootAssetsReady&&bootPlayerImages.get(p.key);
  return '<span class="player-avatar'+(url?' has-avatar':'')+'" data-avatar-player="'+esc(p.key)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>'+(url?'<img src="'+esc(url)+'" alt="" width="96" height="96" '+(lazy?'loading="lazy" ':'')+'decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove(&quot;has-avatar&quot;);this.remove();">':'')+'</span>';
 }
-function sizedAvatar(url,el){
-  // Avoid downloading 900px YouTube thumbnails for 30px ranking icons.
-  return /^https:\/\/(?:yt3\.googleusercontent\.com|yt3\.ggpht\.com)\//i.test(url)?url.replace(/=s\d+(?=-|$)/,'=s'+(el.closest('.player-detail-hero')?240:96)):url;
+// Share a single lookup between ranking rows, suggestions, history and details.
+// A disconnected row must never be painted after a filter or navigation change.
+function showProfile(el,url){
+ if(!el.isConnected||!url||el.querySelector('img'))return;
+ const img=new Image(96,96);
+ img.alt='';img.decoding='async';img.referrerPolicy='no-referrer';
+ img.onload=()=>el.classList.add('has-avatar');
+ img.onerror=()=>img.remove();
+ el.appendChild(img);img.src=url;
 }
-function paintAvatar(el,urls){
-  if(!el.isConnected||!urls?.length||el.querySelector('img'))return;
-  const candidates=urls.filter(url=>(avatarFailures.get(url)||0)<Date.now());
-  const next=()=>{
-    if(!el.isConnected||!candidates.length)return;
-    const url=candidates.shift(),img=document.createElement('img');
-    img.alt='';img.width=96;img.height=96;img.decoding='async';img.referrerPolicy='no-referrer';
-    img.onload=()=>el.classList.add('has-avatar');
-    img.onerror=()=>{
-      avatarFailures.set(url,Date.now()+5*60000);img.remove();el.classList.remove('has-avatar');
-      if(candidates.length){next();return;}
-      if(trustedAvatarImage(url)&&!el.dataset.avatarRetried){
-        el.dataset.avatarRetried='1';const p=players.find(q=>q.key===el.dataset.avatarPlayer);
-        if(p)resolvePlayerAvatar(p,true).then(fallback=>paintAvatar(el,fallback)).catch(()=>{});
-      }
-    };
-    el.appendChild(img);img.src=sizedAvatar(url,el);
-  };next();
-}
-function drainAvatarQueue(){
-  while(avatarActive<4&&avatarQueue.length){
-    const el=avatarQueue.shift();if(!el.isConnected)continue;
-    const p=players.find(q=>q.key===el.dataset.avatarPlayer);if(!p)continue;
-    const key=p.key,direct=avatarManifest[key]?.image;
-    if(trustedAvatarImage(direct)&&(avatarFailures.get(direct)||0)<Date.now()){paintAvatar(el,[direct,...(avatarCache.get(key)?.urls||[])]);continue;}
-    const cached=avatarCache.get(key);
-    if(cached&&cached.until>Date.now()){paintAvatar(el,cached.urls);continue;}
-    if(avatarPending.has(key)){avatarPending.get(key).then(urls=>paintAvatar(el,urls));continue;}
-    avatarActive++;
-    const promise=resolvePlayerAvatar(p).catch(()=>[]).then(urls=>{
-      avatarCache.set(key,{urls,until:Date.now()+(urls.length?30:2)*60000});avatarPending.delete(key);return urls;
-    });
-    avatarPending.set(key,promise);
-    promise.then(urls=>paintAvatar(el,urls)).finally(()=>{avatarActive--;drainAvatarQueue()});
+function drainProfiles(queue){
+ while(queue.active<queue.limit&&queue.items.length){
+  const el=queue.items.shift();if(!el.isConnected)continue;
+  const key=el.dataset.avatarPlayer,ready=bootPlayerImages.get(key);
+  if(ready){showProfile(el,ready);continue}
+  if((avatarFailures.get(key)||0)>Date.now())continue;
+  let task=avatarPending.get(key);
+  if(!task){
+   const p=players.find(p=>p.key===key);if(!p)continue;
+   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
+   queue.active++;
+   task=bootLoadPlayer(p,ctrl.signal).catch(()=>false).then(ok=>{
+    if(!ok)avatarFailures.set(key,Date.now()+120000);
+    return bootPlayerImages.get(key);
+   }).finally(()=>{
+    clearTimeout(timer);avatarPending.delete(key);queue.active--;drainProfiles(queue);
+   });
+   avatarPending.set(key,task);
   }
+  task.then(url=>showProfile(el,url));
+ }
+}
+function queueProfile(el){
+ const queue=bootAvatarUrl(el.dataset.avatarPlayer)?profileQueue:lookupQueue;
+ queue.items.push(el);drainProfiles(queue);
 }
 function observePlayerAvatars(root,append=false){
-  if(!loaded||bootAssetsReady)return;
-  if(!append){avatarObserver?.disconnect();avatarObserver=null;avatarQueue=[];}
-  else avatarQueue=avatarQueue.filter(el=>el.isConnected);
-  const els=[...(root?.querySelectorAll('.player-avatar[data-avatar-player]')||[])].filter(el=>!el.querySelector('img'));
-  if(!els.length)return;
-  if(typeof IntersectionObserver!=='function'){avatarQueue.push(...els);drainAvatarQueue();return;}
-  if(!avatarObserver)avatarObserver=new IntersectionObserver(entries=>{
-    for(const e of entries)if(e.isIntersecting){avatarObserver?.unobserve(e.target);if(e.target.isConnected)avatarQueue.push(e.target);}
-    drainAvatarQueue();
-  },{rootMargin:'100px 0px'});
-  for(const el of els)avatarObserver.observe(el);
+ if(!loaded)return;
+ if(!append){avatarObserver?.disconnect();avatarObserver=null}
+ for(const queue of [profileQueue,lookupQueue])queue.items=queue.items.filter(el=>el.isConnected);
+ if(!root)return;
+ const els=Array.from(root.querySelectorAll('.player-avatar[data-avatar-player]')).filter(el=>!el.querySelector('img'));
+ if(!els.length)return;
+ if(typeof IntersectionObserver!=='function'){els.forEach(queueProfile);return}
+ if(!avatarObserver)avatarObserver=new IntersectionObserver(entries=>{
+  for(const e of entries)if(e.isIntersecting&&e.target.isConnected){avatarObserver?.unobserve(e.target);queueProfile(e.target)}
+ },{rootMargin:'220px 0px'});
+ for(const el of els)avatarObserver.observe(el);
 }
 function playerRankingLink(p){
   const name=valueLabel(p.name);
@@ -820,7 +832,7 @@ let renderedRoute={view:'',key:'',star:''};
 const historyPageCache=new Map();
 let pendingPageSnapshot=null,activePageKey=null,activePageEntry=null,pageSaveTimer=0,pageReady=false;
 const historyPageKey=id=>'nogacha:visit-state:v3:'+id;
-let pageEntrySequence=0;
+let pageEntrySequence=0,lastSavedEntry=null,lastSavedPage='';
 function newPageEntry(){return Date.now().toString(36)+'-'+(++pageEntrySequence).toString(36)+'-'+Math.random().toString(36).slice(2);}
 function readHistoryPage(id){
   if(historyPageCache.has(id))return historyPageCache.get(id);
@@ -838,6 +850,8 @@ function saveHistoryPage(){
     scroll:window.scrollY
   };
   const copy=JSON.stringify(snapshot);
+  if(lastSavedEntry===activePageEntry&&lastSavedPage===copy)return;
+  lastSavedEntry=activePageEntry;lastSavedPage=copy;
   historyPageCache.set(activePageEntry,JSON.parse(copy));
   try{sessionStorage.setItem(historyPageKey(activePageEntry),copy)}catch(_){}
 }
@@ -877,37 +891,50 @@ function restoreHistoryPage(route){
   }
   window.scrollTo({top:Number(s.scroll)||0,left:0,behavior:'instant'});
 }
-let navFrame=0,navSettleTimer=0,previousNavView=null;
+// A single rounded clip reveals the high-contrast labels exactly under the
+// moving selection. No timer, background hand-off or layout transitions.
+let navFrame=0,previousNavView=null;
 function moveNavIndicator(){
+  navFrame=0;
   const nav=$('nav'),active=nav.querySelector('[aria-current="page"]'),indicator=nav.querySelector('.nav-indicator');
   if(!active||!indicator){
-    clearTimeout(navSettleTimer);nav.classList.remove('nav-ready','nav-moving');previousNavView=null;return;
+    nav.classList.remove('nav-ready');previousNavView=null;return;
   }
-  const view=active.dataset.view;
-  const changed=previousNavView!==null&&previousNavView!==view&&nav.classList.contains('nav-ready');
-  if(changed&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    clearTimeout(navSettleTimer);nav.classList.add('nav-moving');
-    navSettleTimer=setTimeout(()=>nav.classList.remove('nav-moving'),360);
+  const box=indicator.getBoundingClientRect(),link=active.getBoundingClientRect();
+  if(!box.width||!box.height)return;
+  const x=value=>100*value/box.width+'%',y=value=>100*value/box.height+'%';
+  const clip='inset('+[y(link.top-box.top),x(box.right-link.right),y(box.bottom-link.bottom),x(link.left-box.left)].join(' ')+' round 10px)';
+  if(indicator.dataset.clip!==clip){
+    indicator.style.transitionDuration=previousNavView!==null&&previousNavView!==active.dataset.view?'':'0s';
+    indicator.style.clipPath=clip;
+    indicator.dataset.clip=clip;
   }
-  previousNavView=view;
-  const width=active.offsetWidth+'px',height=active.offsetHeight+'px',transform='translate('+active.offsetLeft+'px,'+active.offsetTop+'px)';
-  if(indicator.style.width!==width)indicator.style.width=width;if(indicator.style.height!==height)indicator.style.height=height;
-  if(indicator.style.transform!==transform)indicator.style.transform=transform;
-  indicator.style.opacity='1';nav.classList.add('nav-ready');
+  previousNavView=active.dataset.view;
+  nav.classList.add('nav-ready');
+}
+function scheduleNavIndicator(){
+  if(!navFrame)navFrame=requestAnimationFrame(moveNavIndicator);
 }
 function updateNav(active){
-  const nav=$('nav'),items=navItems();
-  if(!nav.querySelector('.nav-indicator')||nav.querySelectorAll('a[data-view]').length!==items.length){
-    nav.innerHTML='<i class="nav-indicator" aria-hidden="true"></i>'+items.map(([view])=>'<a data-view="'+esc(view)+'" href="'+href(view)+'"></a>').join('');
-  }
+  const nav=$('nav'),items=navItems(),indicator=nav.querySelector('.nav-indicator');
   const links=nav.querySelectorAll('a[data-view]');
-  if(previousNavView!==null&&previousNavView!==active&&nav.classList.contains('nav-ready')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)nav.classList.add('nav-moving');
-  items.forEach(([view,name],i)=>{const a=links[i],label=navLabel(view,name),current=active===view?'page':'false';if(a.textContent!==label)a.textContent=label;if(a.getAttribute('aria-label')!==name)a.setAttribute('aria-label',name);if(a.getAttribute('aria-current')!==current)a.setAttribute('aria-current',current);});
-  cancelAnimationFrame(navFrame);navFrame=requestAnimationFrame(moveNavIndicator);
+  if(indicator.children.length!==items.length){
+    indicator.replaceChildren(...items.map(()=>{
+      const label=document.createElement('span');label.className='nav-label';return label;
+    }));
+  }
+  items.forEach(([view,name],i)=>{
+    const a=links[i],label=navLabel(view,name),current=active===view?'page':'false';
+    if(a.textContent!==label)a.textContent=label;
+    if(indicator.children[i].textContent!==label)indicator.children[i].textContent=label;
+    if(a.getAttribute('aria-label')!==name)a.setAttribute('aria-label',name);
+    if(a.getAttribute('aria-current')!==current)a.setAttribute('aria-current',current);
+  });
+  scheduleNavIndicator();
 }
 // Cache bounded, locale-specific markup; invalidate on any data/translation change.
 const pageMarkupCache=new Map();
-function clearRenderCache(){pageMarkupCache.clear();smartNameCache.clear()}
+function clearRenderCache(){pageMarkupCache.clear();smartNameCache.clear();searchIndexes.clear()}
 function cachedPageMarkup(route,build){
   const filters=['player','unit'].includes(route.view)?labState(route):null;
   const key=JSON.stringify([lang,route.view,route.key,route.star,filters?[labCategories(filters.category),filters.sort||'recent',filters.max,filters.crown,!!filters.proven]:['players','decks','units','catalog'].includes(route.view)?[route.view==='players'?region:'',labCategories(labState(route).category)]:'']);
@@ -956,7 +983,7 @@ function render(){
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){
   const theme=resolveSiteTheme(manualTheme,systemTheme.matches);
-  document.documentElement.dataset.theme=theme;
+  if(document.documentElement.dataset.theme!==theme)document.documentElement.dataset.theme=theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#000000':'#ffffff');
   $('theme-toggle').dataset.active=theme==='dark'?'second':'first';
   for(const [id,label] of [['light',tr('라이트 모드','ライトモード')],['dark',tr('다크 모드','ダークモード')]]){
@@ -965,7 +992,26 @@ function applyTheme(){
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let pageAnimations=[],filterSerial=0,pendingRegion=null,filterAnimations=[];
-const ease='cubic-bezier(.20,.70,.25,1)';
+const ease='cubic-bezier(.2,.75,.25,1)';
+let themeTransition=null;
+function switchTheme(){
+  const root=document.documentElement,theme=resolveSiteTheme(manualTheme,systemTheme.matches);
+  themeTransition?.skipTransition();
+  if(root.dataset.theme===theme||!loaded||reducedMotion.matches||document.hidden||!document.startViewTransition){
+    applyTheme();return;
+  }
+  // Fade a single viewport snapshot. Animating inherited colors on every
+  // table link separately can leave dark text on a dark background.
+  const change=document.startViewTransition(()=>{
+    root.classList.add('theme-crossfade');applyTheme();
+  });
+  themeTransition=change;
+  const finish=()=>{
+    if(themeTransition!==change)return;
+    root.classList.remove('theme-crossfade');themeTransition=null;
+  };
+  change.finished.then(finish,finish);
+}
 function clearPageMotion(){
   labCancelListMotion();
   pageAnimations.forEach(animation=>animation.cancel());pageAnimations=[];
@@ -974,42 +1020,43 @@ function animatePage(reason='route'){
   const app=$('app');
   ++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   clearPageMotion();
+  themeTransition?.skipTransition();
   if(reason==='language'){renderPreservingSearch();return;}
+  const kind=transitionKind(renderedRoute,locationRoute(),reason);
   const animate=!reducedMotion.matches&&typeof app.animate==='function'&&!!app.firstElementChild;
   const restoring=!!pendingPageSnapshot;
   render();
   if(reason==='route'&&!restoring)window.scrollTo({top:0,left:0,behavior:'instant'});
-  if(!animate)return;
+  if(!animate||(restoring&&window.scrollY>0))return;
   const content=app.firstElementChild;
-  // Read layout once, then animate a small set of visible, non-overlapping targets.
-  const targets=[],viewport=window.innerHeight,limit=14;
-  const collect=el=>{if(!el||targets.length>=limit||el.matches('.stage-rank-more'))return;const r=el.getBoundingClientRect();if(r.height&&r.bottom>0&&r.top<viewport)targets.push(el)};
-  for(const section of content.children){
-    if(targets.length>=limit)break;
-    const rect=section.getBoundingClientRect();
-    if(!rect.height||rect.bottom<=0||rect.top>=viewport)continue;
-    const rows=section.matches('.directory,.stage-record-cards,.lab-history-list,#lab-results')?section.children:
-      section.querySelector('tbody')?.rows||section.querySelector('.grid')?.children;
-    if(rows){
-      collect(section.querySelector('thead'));
+  // Keep rows, their dividing lines and the table background on one layer.
+  // Short lists and multi-card layouts use a few coherent section motions.
+  const targets=[],viewport=window.innerHeight;
+  for(const el of content.children){
+    const rect=el.getBoundingClientRect();
+    if(rect.top>=viewport)break;
+    if(!rect.height||rect.bottom<=0)continue;
+    if(rect.height>viewport*4){
+      // Never composite a long restored list just to move it a few pixels.
+      const rows=el.querySelector('tbody')?.rows||el.children;
       for(const item of rows){
-        if(targets.length>=limit)break;
-        const r=item.getBoundingClientRect();if(r.top>=viewport)break;
-        if(r.height&&r.bottom>0&&!item.matches('.stage-rank-more'))targets.push(item);
+        if(targets.length>=14||item.getBoundingClientRect().top>=viewport)break;
+        targets.push(item);
       }
-    }else collect(section);
+    }else targets.push(el);
+    if(targets.length>=14)break;
   }
-  // Small coordinated translations preserve readable text; no large transparent table layer.
+  const x=kind==='next'?5:kind==='prev'?-5:0,y=kind==='fade'?3:7;
   pageAnimations=targets.map((el,i)=>el.animate([
-    {transform:'translateY('+ (reason==='route'?8:3) +'px)',opacity:el.matches('tr,thead')?1:.96},
-    {transform:'translateY(0)',opacity:1}
-  ],{duration:reason==='route'?300:180,delay:Math.min(i,5)*5,easing:ease,fill:'backwards'}));
-
+    {transform:'translate3d('+x+'px,'+y+'px,0)',opacity:el.matches('tr,thead')?1:.96},
+    {transform:'translate3d(0,0,0)',opacity:1}
+  ],{duration:kind==='fade'?180:285,delay:Math.min(i,5)*5,easing:ease,fill:'backwards'}));
 }
 function transitionPage(reason='route'){animatePage(reason);}
 function transitionPlayerFilter(next){
   if(!['all','kr'].includes(next)||next===(pendingRegion??region))return;
   const serial=++filterSerial;
+  clearPageMotion();
   const app=$('app'),body=app.querySelector('.player-ranking-table tbody'),toggle=app.querySelector('.player-tabs');
   const viewport=window.innerHeight,buffer=160,nearViewport=top=>top>=-buffer&&top<=viewport+buffer;
   // Snapshot the visual position before cancelling an interrupted filter animation.
@@ -1031,10 +1078,10 @@ function transitionPlayerFilter(next){
     region=next;
     resetProgressiveTable(body.closest(progressiveSelector),playerRankSourceForPage(),3);
     observePlayerAvatars(body);
-    const nextPositions=[];for(const r of body.querySelectorAll('tr')){const before=positions.get(r.dataset.player),after=r.getBoundingClientRect().top;if(after>viewport+buffer&&before===undefined)break;if(nearViewport(after)||before!==undefined)nextPositions.push({r,before,after})}
-    for(const {r,before,after} of nextPositions){
+    const nextPositions=[];for(const r of body.querySelectorAll('tr')){const before=positions.get(r.dataset.player),rect=r.getBoundingClientRect(),after=rect.top;if(after>viewport+buffer&&before===undefined)break;if(nearViewport(after)||before!==undefined)nextPositions.push({r,before,after,scale:r.offsetHeight?rect.height/r.offsetHeight:1})}
+    for(const {r,before,after,scale} of nextPositions){
       if(!nearViewport(after)&&!(before!==undefined&&nearViewport(before)))continue;
-      const delta=before===undefined?10:Math.max(-800,Math.min(800,before-after));
+      const delta=before===undefined?8:Math.max(-320,Math.min(320,(before-after)/(scale||1)));
       if(delta===0&&before!==undefined)continue;
       filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?.94:1},{transform:'translateY(0)',opacity:1}],{duration:300,easing:ease}));
     }
@@ -1056,7 +1103,7 @@ $('app').addEventListener('touchend',event=>{
   if(i>=0&&next>=0&&next<mainPages.length)navigateSiteHash(href(mainPages[next]));
 },{passive:true});
 const topButton=$('to-top');
-function updateTopButton(){topButton.hidden=window.scrollY<window.innerHeight;}
+function updateTopButton(){const hide=window.scrollY<window.innerHeight;if(hide!==topButton.hidden)topButton.hidden=hide}
 window.addEventListener('scroll',updateTopButton,{passive:true});
 window.addEventListener('resize',updateTopButton);
 topButton.onclick=()=>{
@@ -1078,27 +1125,31 @@ $('app').addEventListener('keydown',e=>{
   if(e.key==='ArrowUp'&&index===0){field.focus();return}
   links[e.key==='ArrowDown'?Math.min(index+1,links.length-1):index<0?links.length-1:index-1].focus();
 });
-window.addEventListener('resize',moveNavIndicator);
+window.addEventListener('resize',scheduleNavIndicator,{passive:true});
+if(typeof ResizeObserver==='function'){
+  const observer=new ResizeObserver(scheduleNavIndicator);
+  for(const a of $('nav').querySelectorAll('a[data-view]'))observer.observe(a);
+}
 window.addEventListener('pageshow',event=>{
   // A BFCache return already has its live DOM and settings; do not rebuild it.
   if(event.persisted){labInlineClose();syncHistoryRoute();updateTopButton();}
-  clearTimeout(navSettleTimer);$('nav').classList.remove('nav-moving');moveNavIndicator();
+  scheduleNavIndicator();
 });
-if(document.fonts?.ready)document.fonts.ready.then(moveNavIndicator);
+if(document.fonts?.ready)document.fonts.ready.then(scheduleNavIndicator);
 
 // Keep tap feedback on the viewport when navigation replaces the original control.
 document.addEventListener('click',event=>{
   const control=event.target.closest('a,button,input[type="search"]');
-  if(!control||reducedMotion.matches||control.closest('#nav,.controls,.star-selector'))return;
-  const rect=control.getBoundingClientRect(), pulse=document.createElement('i');
+  if(!control||!event.detail||reducedMotion.matches||!control.animate||control.closest('#nav,.controls,.star-selector,.lab-dual-track,.player-tabs'))return;
+  const pulse=document.createElement('i');
   pulse.className='tap-pulse';pulse.setAttribute('aria-hidden','true');
-  pulse.style.left=(event.detail?event.clientX:rect.left+rect.width/2)+'px';
-  pulse.style.top=(event.detail?event.clientY:rect.top+rect.height/2)+'px';
+  pulse.style.left=event.clientX+'px';
+  pulse.style.top=event.clientY+'px';
   document.body.append(pulse);
-  pulse.animate([{opacity:.6,transform:'translate(-50%,-50%) scale(.3)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.7)'}],
-    {duration:360,easing:'ease-out'}).finished.then(()=>pulse.remove());
+  pulse.animate([{opacity:.34,transform:'translate(-50%,-50%) scale(.45)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.4)'}],
+    {duration:240,easing:'ease-out'}).finished.then(()=>pulse.remove(),()=>pulse.remove());
 },true);
-systemTheme.addEventListener('change',applyTheme);
+systemTheme.addEventListener('change',switchTheme);
 for(const l of ['kr','jp']) $(l).onclick=()=>{
   if((pendingLanguage??lang)===l)return;
   if(languageFrame)cancelAnimationFrame(languageFrame);
@@ -1115,9 +1166,25 @@ for(const l of ['kr','jp']) $(l).onclick=()=>{
   else languageFrame=requestAnimationFrame(()=>{languageFrame=requestAnimationFrame(commit)});
 };
 for(const id of ['light','dark']) $(id).onclick=()=>{
-  manualTheme=id;applyTheme();
+  manualTheme=id;switchTheme();
 };
-$('app').addEventListener('input',e=>{if(e.target.dataset.query)search(e.target);});
+// Focus normally precedes the first IME input by several frames.
+$('app').addEventListener('focusin',e=>{
+  const field=e.target;
+  if(!field.dataset.query)return;
+  requestAnimationFrame(()=>{if(field.isConnected&&field===document.activeElement)searchIndex(field.dataset.query)});
+});
+let searchFrame=0;
+$('app').addEventListener('input',e=>{
+  const field=e.target;if(!field.dataset.query)return;
+  if(searchFrame)cancelAnimationFrame(searchFrame);
+  const value=field.value;
+  if(!value){searchFrame=0;search(field);return}
+  searchFrame=requestAnimationFrame(()=>{
+    searchFrame=0;
+    if(field.isConnected&&field.value===value)search(field);
+  });
+});
 $('app').addEventListener('click',e=>{
   const previous=e.target.closest('a[data-previous-page]');
   if(previous){
@@ -1254,8 +1321,8 @@ function load(){
  loadError=false;bootCacheFallbacks.clear();bootBegin();render();
  startupPromise=(async()=>{
   try{
-   let done=0;
-   const get=(path,validate,optional=false)=>bootJson(path,validate).catch(err=>{if(optional)return {};throw err}).then(v=>{done++;bootStageProgress(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),0,15,done,5);return v});
+   let done=0;const serial=++startupSerial;
+   const get=(path,validate,optional=false)=>bootJson(path,validate).catch(err=>{if(optional)return {};throw err}).then(v=>{if(serial!==startupSerial||loadError)return v;done++;bootStageProgress(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),0,52,done,5);return v});
    const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
    const [data,labels,seed,overlay,avatars]=await Promise.all([
     get('data.json',validSheetSnapshot),
@@ -1264,19 +1331,21 @@ function load(){
     get('jdb-translations.json',v=>object(v?.translations?.maps)&&object(v?.unitFamilies)),
     get('player-avatars.json',v=>object(v?.players),true)
    ]);
-   bootOverallProgress(tr('공략 데이터를 정리하는 중…','攻略データを整理中…'),15);
+   bootOverallProgress(tr('공략 데이터를 정리하는 중…','攻略データを整理中…'),52);
    await bootYieldPaint();
    curated=labels;jdb=overlay.translations;jdbFamilies=bootMergeFamilies(seed,overlay.unitFamilies);
    window.NogachaJDBResult={...overlay,unitFamilies:jdbFamilies};
    avatarManifest=avatars.players||{};
-   labSnapshot(data);rebuild(data.records);updated=data.updated||'';
+   labSnapshot(data);
+   bootOverallProgress(tr('공략 데이터를 정리하는 중…','攻略データを整理中…'),60);
+   await bootYieldPaint();
+   rebuild(data.records);updated=data.updated||'';
    bootMediaProgress('assets',0,1);
    await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(()=>bootMediaProgress('fonts',1,1))]);
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),95);
    await bootYieldPaint();
    clearRenderCache();unitRanking();stageRanking();
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),98);
-   await bootYieldPaint();
    loaded=true;render();
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),100);
    await bootYieldPaint();await bootFinish();

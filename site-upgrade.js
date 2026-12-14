@@ -349,11 +349,17 @@ function rebuildUnitIndex(){
   }
   for(const u of Object.keys(unitCatalog())){const key=canonicalUnit(u);if(!units.has(key))units.set(key,{count:0,stages:new Set(),stageCrowns:new Map()});}
 }
+// Sorting and filtering repeatedly ask for the same sheet dates.
+const dateValues=new Map();
 function dateValue(r) {
+  const saved=dateValues.get(r.date);
+  if(saved!==undefined)return saved;
   const parts = /^(\d{2}|\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(r.date || '');
-  return parts ? Date.UTC(parts[1].length===2 ? 2000+Number(parts[1]) : Number(parts[1]),parts[2]-1,parts[3]) : Infinity;
+  const value=parts ? Date.UTC(parts[1].length===2 ? 2000+Number(parts[1]) : Number(parts[1]),parts[2]-1,parts[3]) : Infinity;
+  dateValues.set(r.date,value);return value;
 }
 function rebuild(rows) {
+  dateValues.clear();
   records = rows.filter(r=>r?.category && r.stage && Array.isArray(r.units)).map(r=>({...r,
     units:r.units.flatMap(u=>String(u).split(/[,，]/).map(x=>correctedUnitKey(x.trim())).filter(Boolean))}));
   stages=new Map(); maps=new Map(); units=new Map();
