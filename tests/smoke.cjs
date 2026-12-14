@@ -278,7 +278,7 @@ assert(!read('index.html').includes('fonts.googleapis.com'));
 for(const family of ['zen-maru-gothic','m-plus-rounded-1c'])for(const weight of [400,500,700])for(const subset of ['japanese','latin','latin-ext']){const f=family+'-'+subset+'-'+weight+'-normal.woff2';assert(read('style-upgrade.css').includes('./fonts/'+f));assert(require('fs').readFileSync('fonts/'+f).subarray(0,4).toString()==='wOF2')}
 
 // Filter motion is bounded, preserves row identity, and supports reduced motion.
-assert(uirun("labMotionFrames(null,{top:10,scale:1,text:'new'})[0].opacity===.85"));
+assert(uirun("labMotionFrames(null,{top:10,scale:1,text:'new'})[0].opacity===.94"));
 assert(uirun("labMotionFrames({top:10,text:'same'},{top:10,scale:1,text:'same'})===null"));
 assert(uirun("labMotionFrames({top:50,text:'a'},{top:20,scale:1,text:'a'})[0].transform==='translateY(30px)'"));
 assert(uirun("labPanelExpanded({open:true,dataset:{labExpanded:'false'}})===false&&labPanelExpanded({open:false,dataset:{labExpanded:'true'}})===true"));
@@ -397,3 +397,8 @@ assert(uirun(`(()=>{let html='';const s=unitRankSourceForPage(),host={isConnecte
 assert(read('app.js').includes('app.querySelector(progressiveSelector)?.dataset.stageRankCount')&&read('app.js').includes('appendStageRankRows(rankTable,s.rankCount-count)'));
 assert(read('lab.js').includes('resetProgressiveTable(host,source,2,n)')&&read('lab.js').includes('resetProgressiveTable(host,source,4,n)'));
 console.log('PASS: progressive unit/player rankings, detail rows, full data ordering, incremental append and history count');
+
+assert(read('app.js').includes('const remaining=listMotionRemaining()')&&read('app.js').includes('stageRankTimer=setTimeout(run,Math.ceil(remaining))'));
+assert(read('app.js').includes("section.matches('.directory,.stage-record-cards')")&&read('app.js').includes('if(targets.length>=14)break'));
+assert(!read('lab.css').includes('85% 0 round 10px'));
+console.log('PASS: coordinated visible-only motion and deferred automatic list insertion');

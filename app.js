@@ -85,7 +85,7 @@ function bootAssetList(){
 let bootProgressPending=null,bootProgressFrame=0,bootProgressLabel='';
 let bootOverall=0,bootMediaAssets=0,bootMediaFonts=0;
 function bootResetOverall(){bootOverall=0;bootMediaAssets=0;bootMediaFonts=0;bootProgressLabel='';if(bootProgressFrame)cancelAnimationFrame(bootProgressFrame);bootProgressFrame=0;bootProgressPending=null}
-function bootOverallProgress(label,value){bootOverall=Math.max(bootOverall,Math.min(100,Math.floor(value)));bootStatus(label,bootOverall,100)}
+function bootOverallProgress(label,value){bootOverall=Math.max(bootOverall,Math.min(100,value));bootStatus(label,bootOverall,100)}
 function bootStageProgress(label,start,end,done,total){bootOverallProgress(label,start+(end-start)*Math.min(1,Math.max(0,done/Math.max(1,total))))}
 function bootMediaProgress(kind,done,total){const ratio=Math.min(1,Math.max(0,done/Math.max(1,total)));if(kind==='assets')bootMediaAssets=Math.max(bootMediaAssets,ratio);else bootMediaFonts=Math.max(bootMediaFonts,ratio);bootOverallProgress(tr('유닛 이미지와 프로필을 준비하는 중…','キャラ画像とプロフィールを準備中…'),25+65*bootMediaAssets+5*bootMediaFonts)}
 function paintBootStatus(){
@@ -583,11 +583,15 @@ function rankPage(){
   return heading(title('decks'))+queryBox('stage')+progressiveTable('stage-ranking-table',['#',stageText(),countText(),dateText()],stageRankSourceForPage());
 }
 // Only materialize the next slice near the end of the displayed list.
-let stageRankObserver=null,stageRankFrame=0;
+let stageRankObserver=null,stageRankFrame=0,stageRankTimer=0;
+let listMotionDeadline=0;
+function reserveListMotion(ms){listMotionDeadline=Math.max(listMotionDeadline,performance.now()+ms)}
+function listMotionRemaining(){return Math.max(0,listMotionDeadline-performance.now())}
 function stopStageRankLoading(){
   stageRankObserver?.disconnect();stageRankObserver=null;
   if(stageRankFrame)cancelAnimationFrame(stageRankFrame);
   stageRankFrame=0;
+  clearTimeout(stageRankTimer);stageRankTimer=0;
 }
 function appendStageRankRows(container,count){
   if(!container?.isConnected)return;
@@ -608,14 +612,21 @@ function observeStageRanking(container){
   const more=container?.querySelector('.stage-rank-more');
   if(!more||typeof IntersectionObserver!=='function')return;
   const observer=new IntersectionObserver(entries=>{
-    if(!entries.some(e=>e.isIntersecting)||stageRankFrame||!container.isConnected)return;
-    stageRankFrame=requestAnimationFrame(()=>{
-      stageRankFrame=0;
+    if(!entries.some(e=>e.isIntersecting)||stageRankFrame||stageRankTimer||!container.isConnected)return;
+    const run=()=>{
+      stageRankTimer=0;
       if(stageRankObserver!==observer||!container.isConnected)return;
-      appendStageRankRows(container);
-      // Recheck after each bounded batch, even if the sentinel remains visible.
-      if(stageRankObserver===observer&&more.isConnected){observer.unobserve(more);observer.observe(more);}
-    });
+      stageRankFrame=requestAnimationFrame(()=>{
+        stageRankFrame=0;
+        if(stageRankObserver!==observer||!container.isConnected)return;
+        // Avoid changing table geometry during a visible transition.
+        const remaining=listMotionRemaining();
+        if(remaining>0){stageRankTimer=setTimeout(run,Math.ceil(remaining));return}
+        appendStageRankRows(container);
+        if(stageRankObserver===observer&&more.isConnected){observer.unobserve(more);observer.observe(more);}
+      });
+    };
+    run();
   },{rootMargin:'0px 0px 450px 0px'});
   stageRankObserver=observer;observer.observe(more);
 }
@@ -963,10 +974,11 @@ function applyTheme(){
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let pageAnimations=[],filterSerial=0,pendingRegion=null,filterAnimations=[];
-const ease='cubic-bezier(.22,.68,.28,1)';
+const ease='cubic-bezier(.24,.72,.32,1)';
 function clearPageMotion(){
   labCancelListMotion();
   pageAnimations.forEach(animation=>animation.cancel());pageAnimations=[];
+  listMotionDeadline=0;
 }
 function animatePage(reason='route'){
   const app=$('app');
@@ -980,25 +992,27 @@ function animatePage(reason='route'){
   if(!animate)return;
   const content=app.firstElementChild;
   // Animate only a bounded set of visible elements, even in long ranking tables.
-  const targets=[];
+  const targets=[],visible=el=>{const r=el.getBoundingClientRect();return r.height>0&&r.bottom>0&&r.top<innerHeight};
   for(const section of content.children){
-    const rect=section.getBoundingClientRect();
-    if(!rect.height||rect.bottom<=0||rect.top>=innerHeight)continue;
-    const rows=section.matches('.directory')?section.children:
+    if(targets.length>=14)break;
+    if(!visible(section))continue;
+    const rows=section.matches('.directory,.stage-record-cards')?section.children:
       section.querySelector('tbody')?.rows||section.querySelector('.grid')?.children;
     if(rows){
       const head=section.querySelector('thead');
-      if(head)targets.push(head);
+      if(head&&visible(head))targets.push(head);
       for(const item of rows){
         if(targets.length>=14||item.getBoundingClientRect().top>=innerHeight)break;
-        targets.push(item);
+        if(visible(item))targets.push(item);
       }
     }else targets.push(section);
   }
+  const duration=reason==='route'?300:200,distance=reason==='route'?8:4;
+  if(targets.length)reserveListMotion(duration+24);
   pageAnimations=targets.map((el,i)=>el.animate([
-    {transform:'translateY('+ (reason==='route'?12:4) +'px)',opacity:.88},
+    {transform:'translateY('+distance+'px)',opacity:.94},
     {transform:'translateY(0)',opacity:1}
-  ],{duration:reason==='route'?320:190,delay:Math.min(i,5)*10,easing:ease,fill:'backwards'}));
+  ],{duration,delay:Math.min(i,4)*6,easing:ease,fill:'backwards'}));
 
 }
 function transitionPage(reason='route'){animatePage(reason);}
@@ -1006,20 +1020,29 @@ function transitionPlayerFilter(next){
   if(!['all','kr'].includes(next)||next===(pendingRegion??region))return;
   const serial=++filterSerial;
   labCancelListMotion();
+  // Sample the current visible positions before cancelling a previous transition.
+  const interrupted=new Map([...$('app').querySelectorAll('.player-ranking-table tbody>tr')].map(r=>[r.dataset.player,{top:r.getBoundingClientRect().top,opacity:Number(getComputedStyle(r).opacity),transform:getComputedStyle(r).transform}]));
   filterAnimations.forEach(a=>a.cancel());filterAnimations=[];pendingRegion=null;
   const app=$('app'),body=app.querySelector('.player-ranking-table tbody'),toggle=app.querySelector('.player-tabs');
   if(toggle){toggle.dataset.active=next==='kr'?'second':'first';toggle.querySelectorAll('button[data-region]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.region===next)));}
-  if(next===region)return;
+  if(next===region){
+    if(body&&!reducedMotion.matches&&typeof body.animate==='function'){
+      for(const r of body.rows){const old=interrupted.get(r.dataset.player);if(!old)continue;const delta=old.top-r.getBoundingClientRect().top;if(Math.abs(delta)>.75||old.opacity<.99){filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:old.opacity},{transform:'translateY(0)',opacity:1}],{duration:220,easing:ease}));}}
+      if(filterAnimations.length)reserveListMotion(220);
+    }
+    return;
+  }
   if(!body||reducedMotion.matches||!body.animate){region=next;renderPreservingSearch();return}
   pendingRegion=next;
   const oldRows=[...body.querySelectorAll('tr')];
   // Read positions together before starting any animation; only animate rows near the viewport.
   const viewport=window.innerHeight,buffer=160;
-  const positions=new Map(oldRows.map(r=>[r.dataset.player,r.getBoundingClientRect().top]));
+  const positions=new Map(oldRows.map(r=>[r.dataset.player,interrupted.get(r.dataset.player)?.top??r.getBoundingClientRect().top]));
   const nearViewport=top=>top>=-buffer&&top<=viewport+buffer;
   const targetKeys=new Set(playerRankingView(next).map(p=>p.key));
   const leaving=oldRows.filter(r=>!targetKeys.has(r.dataset.player)&&nearViewport(positions.get(r.dataset.player)));
-  const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:150,easing:ease,fill:'forwards'}));
+  const exit=leaving.map(r=>{const old=interrupted.get(r.dataset.player);return r.animate([{opacity:old?.opacity??1,transform:old?.transform||'none'},{opacity:0,transform:'translateX(8px)'}],{duration:150,easing:ease,fill:'forwards'})});
+  if(exit.length)reserveListMotion(150);
   filterAnimations=exit;
   const finish=()=>{
     if(serial!==filterSerial||locationRoute().view!=='players'||!body.isConnected)return;
@@ -1027,6 +1050,7 @@ function transitionPlayerFilter(next){
     region=next;
     resetProgressiveTable(body.closest(progressiveSelector),playerRankSourceForPage(),3);
     observePlayerAvatars(body);
+    reserveListMotion(350);
     const nextPositions=[...body.querySelectorAll('tr')].map(r=>({r,before:positions.get(r.dataset.player),after:r.getBoundingClientRect().top}));
     for(const {r,before,after} of nextPositions){
       if(!nearViewport(after)&&!(before!==undefined&&nearViewport(before)))continue;
@@ -1085,7 +1109,7 @@ if(document.fonts?.ready)document.fonts.ready.then(moveNavIndicator);
 // Keep tap feedback on the viewport when navigation replaces the original control.
 document.addEventListener('click',event=>{
   const control=event.target.closest('a,button,input[type="search"]');
-  if(!control||reducedMotion.matches||control.closest('#nav,.controls,.star-selector'))return;
+  if(!control||reducedMotion.matches||control.closest('#nav,.controls,.star-selector,.lab-detail-tools,.lab-inline-menu,.lab-rank-filter,.lab-dual-track'))return;
   const rect=control.getBoundingClientRect(), pulse=document.createElement('i');
   pulse.className='tap-pulse';pulse.setAttribute('aria-hidden','true');
   pulse.style.left=(event.detail?event.clientX:rect.left+rect.width/2)+'px';

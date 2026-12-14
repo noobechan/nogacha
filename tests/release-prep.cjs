@@ -84,9 +84,9 @@ console.log('PASS: all four footer items use anchor layout, install preserves ke
  api.bootStatus('phase',50,100);api.bootStatus('phase',100,100);assert.equal(queued.size,0);assert.equal(nodes['boot-count'].textContent,'100%');
  api.bootStatus('failed',0,1,true);assert.equal(nodes['boot-retry'].hidden,false);assert.equal(nodes['site-boot'].attrs['aria-busy'],'false');
  api.bootStatus('retry',0,5);assert.equal(nodes['boot-retry'].hidden,true);
- api.bootResetOverall();api.bootOverallProgress('data',0);api.bootStageProgress('data',0,15,5,5);api.bootOverallProgress('index',25);api.bootMediaProgress('fonts',1,1);api.bootMediaProgress('assets',1,2);const last=[...queued.values()][0];queued.clear();if(last)last();assert.equal(nodes['boot-progress'].value,62);
+ api.bootResetOverall();api.bootOverallProgress('data',0);api.bootStageProgress('data',0,15,5,5);api.bootOverallProgress('index',25);api.bootMediaProgress('fonts',1,1);api.bootMediaProgress('assets',1,2);const last=[...queued.values()][0];queued.clear();if(last)last();assert.equal(nodes['boot-progress'].value,62.5);assert.equal(nodes['boot-count'].textContent,'62%');
  api.bootMediaProgress('assets',1,1);api.bootOverallProgress('render',98);assert.equal(nodes['boot-progress'].value,98);api.bootOverallProgress('render',95);assert.equal(nodes['boot-progress'].value,98);api.bootOverallProgress('render',100);assert.equal(nodes['boot-progress'].value,100);
- assert(read('index.html').includes('id="boot-progress-fill"'));assert(read('style-upgrade.css').includes('transition:transform .32s cubic-bezier(.22,.58,.35,1)'));
+ assert(read('index.html').includes('id="boot-progress-fill"'));assert(read('style-upgrade.css').includes('transition:transform .28s cubic-bezier(.30,.35,.48,1)'));
 }
 console.log('PASS: retained loading-bar progress, frame coalescing, completion and retry');
 
@@ -103,3 +103,8 @@ console.log('PASS: retained loading-bar progress, frame coalescing, completion a
  assert(app.includes('await bootYieldPaint();await bootFinish();'));assert(app.includes('animation.finished.catch(()=>{})'));
 }
 console.log('PASS: stable text during panel opening/reversal and smooth final loading transition');
+
+assert(app.includes('Math.min(100,value)'));
+assert(lab.includes('const computed=getComputedStyle(box),from={opacity:computed.opacity,transform:computed.transform}'));
+assert(lab.includes('Math.abs((next?height:0)-fromHeight)/Math.max(1,height)'));
+console.log('PASS: fractional loading targets and interruption-aware panel/menu motion');

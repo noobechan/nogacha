@@ -45,11 +45,11 @@ function labListSnapshot(){
  labCancelListMotion();return before;
 }
 function labMotionFrames(before,after){
- if(!before)return [{transform:'translateY(8px)',opacity:.85},{transform:'translateY(0)',opacity:1}];
+ if(!before)return [{transform:'translateY(6px)',opacity:.94},{transform:'translateY(0)',opacity:1}];
  const delta=Math.max(-240,Math.min(240,(before.top-after.top)/(after.scale||1)));
  const changed=before.text!==after.text;
  if(Math.abs(delta)<.75&&!changed)return null;
- return [{transform:'translateY('+delta+'px)',opacity:changed?.9:1},{transform:'translateY(0)',opacity:1}];
+ return [{transform:'translateY('+delta+'px)',opacity:changed?.96:1},{transform:'translateY(0)',opacity:1}];
 }
 function labListAnimate(before){
  if(!before||reducedMotion.matches)return;
@@ -57,8 +57,8 @@ function labListAnimate(before){
  for(const item of after){
   const frames=labMotionFrames(before.get(item.key),item);
   if(frames&&typeof item.el.animate==='function'){
-   const a=item.el.animate(frames,{duration:290,easing:'cubic-bezier(.22,.68,.28,1)'});
-   labListAnimations.push(a);
+   const a=item.el.animate(frames,{duration:280,easing:'cubic-bezier(.24,.72,.32,1)'});
+   labListAnimations.push(a);if(typeof reserveListMotion==='function')reserveListMotion(280);
   }
  }
 }
@@ -79,7 +79,9 @@ function labTogglePanel(panel,next=!labPanelExpanded(panel)){
  // The inner body retains its full natural size, padding and opacity throughout.
  const height=parseFloat(getComputedStyle(clip).height)||clip.scrollHeight;
  const frames=[{height:fromHeight+'px'},{height:(next?height:0)+'px'}];
- const animation=clip.animate(frames,{duration:next?300:260,easing:'cubic-bezier(.22,.68,.28,1)',fill:'both'});
+ const duration=Math.max(120,Math.round((next?300:260)*Math.min(1,Math.abs((next?height:0)-fromHeight)/Math.max(1,height))));
+ const animation=clip.animate(frames,{duration,easing:'cubic-bezier(.24,.72,.32,1)',fill:'both'});
+ if(typeof reserveListMotion==='function')reserveListMotion(duration);
  labPanelAnimations.set(panel,animation);
  queueHistoryPageSave();
  animation.finished.then(()=>{
@@ -115,7 +117,16 @@ function labSelect(k,l,opts,v=''){
  return '<div class="lab-field lab-choice-field'+(k==='category'?' lab-category-field':'')+'"><span>'+esc(l)+'</span><button type="button" class="lab-choice" data-lab-choose="'+esc(k)+'" aria-haspopup="'+(full?'dialog':'listbox')+'" aria-expanded="false"><strong>'+esc(label)+'</strong><span class="lab-chevron" aria-hidden="true"></span></button></div>'
 }
 let labInline=null;
-function labInlineClose(){if(!labInline)return;const {box,trigger}=labInline;labInline=null;trigger.setAttribute('aria-expanded','false');box.classList.add('is-closing');if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){box.remove();return}box.addEventListener('animationend',()=>box.remove(),{once:true});setTimeout(()=>box.remove(),180)}
+function labInlineClose(){
+ if(!labInline)return;const {box,trigger}=labInline;labInline=null;trigger.setAttribute('aria-expanded','false');
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){box.remove();return}
+ // Closing mid-entrance starts at the actual current pose, not a fresh full-opacity frame.
+ const computed=getComputedStyle(box),from={opacity:computed.opacity,transform:computed.transform};
+ box.style.animation='none';box.classList.add('is-closing');
+ if(typeof box.animate!=='function'){box.remove();return}
+ const motion=box.animate([from,{opacity:0,transform:'translateY(-4px)'}],{duration:170,easing:'cubic-bezier(.32,0,.68,1)',fill:'forwards'});
+ motion.finished.then(()=>box.remove(),()=>box.remove());setTimeout(()=>box.remove(),220);
+}
 function labInlineDraw(){const s=labInline;if(!s)return;const {k,source,box,selected}=s;const multi=k==='category';
  box.innerHTML='<div class="lab-inline-options" role="group" aria-label="'+esc(source.label)+'">'+source.opts.map(([id,label])=>{const key=String(id),active=multi?(key?selected.has(key):!selected.size):selected.has(key);const pic=k==='category'&&id&&catAssets[id]?'<img src="'+esc(bootCategorySrc(catAssets[id]))+'" alt="">':'';return '<button type="button" class="lab-inline-option'+(active?' is-picked':'')+'" data-lab-inline-value="'+esc(key)+'" aria-pressed="'+active+'">'+pic+'<span>'+esc(label)+'</span><i aria-hidden="true">'+(active?'✓':'')+'</i></button>'}).join('')+'</div>'+(multi?'<div class="lab-inline-bottom"><span>'+esc(tr(selected.size?selected.size+'개 선택':'전체',selected.size?selected.size+'区分選択':'すべて'))+'</span><button class="lab-primary" type="button" data-lab-inline-apply>'+esc(tr('적용','適用'))+'</button></div>':'');
 }
