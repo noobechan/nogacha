@@ -143,5 +143,10 @@ console.log('PASS: coordinated entrances, interruption-aware popup motion and st
 assert(app.includes('await bootPrepareVisibleImages(serial)')&&app.indexOf('await bootPrepareVisibleImages(serial)')<app.lastIndexOf("bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),100)"));
 assert(app.includes('img.decode().then(()=>finish(true)')&&app.includes('Math.min(8,jobs.length)'));
 assert(read('lab.css').includes('.wrap:has(.lab-home-tools) .footer{display:block}'));
-assert(lab.includes("href('tools','guide')")&&lab.includes('function labGuide()'));
-console.log('PASS: decoded first-view artwork gate, bounded prewarm, restored footer and guide link');
+assert(!lab.includes("href('tools','guide')")&&!lab.includes('function labGuide()')&&!lab.includes("k==='guide'"));
+assert(!read('lab.css').includes('.lab-guide-')&&!read('lab.css').includes('.lab-footer-guide'));
+const backCss=read('style-upgrade.css');
+assert(backCss.includes(':root .detail-back-nav>a.back{')&&backCss.includes(':root[data-theme="light"] .detail-back-nav>a.back{'));
+assert(/:root \.detail-back-nav>a\.back\{[^}]*background-clip:padding-box;[^}]*box-shadow:none;/.test(backCss));
+assert(/:root\[data-theme="light"\] \.detail-back-nav>a\.back\{[^}]*background-clip:padding-box;[^}]*box-shadow:none;/.test(backCss));
+console.log('PASS: decoded first-view artwork gate, restored footer, removed guide and clean back-link rims');

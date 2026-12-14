@@ -423,5 +423,3 @@ assert(read('app.js').includes('app.querySelector(progressiveSelector)?.dataset.
 assert(read('lab.js').includes('resetProgressiveTable(host,source,2,n)')&&read('lab.js').includes('resetProgressiveTable(host,source,4,n)'));
 console.log('PASS: progressive unit/player rankings, detail rows, full data ordering, incremental append and history count');
 
-assert(uirun("(()=>{const previous=lang;try{lang='kr';const kr=labPage('guide');lang='jp';const jp=labPage('guide');return kr.includes('사이트 사용법')&&jp.replace(/<[^>]+>/g,'').includes('サイトの使い方')&&(kr.match(/class=\"lab-panel lab-standard lab-guide-section\"/g)||[]).length===9&&(jp.match(/class=\"lab-panel lab-standard lab-guide-section\"/g)||[]).length===9&&kr.includes('#/tools/combo')&&jp.includes('#/tools/history')}finally{lang=previous}})()"));
-console.log('PASS: localized nine-section usage guide and internal navigation links');

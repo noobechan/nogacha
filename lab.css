@@ -422,17 +422,6 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-s
  .lab-choice>.lab-chevron,.lab-home-card>.lab-chevron,.lab-player-rank-filter>.player-tabs{margin-inline-end:4px}
 }
 /* The creator link always occupies its own centered line below the four controls. */
-.footer .lab-footer-guide{display:flex;justify-content:center;align-items:center;margin:0 0 2px;font-size:11px;color:var(--muted)}
-.footer .lab-footer-guide>a{padding:3px 8px;min-height:24px;text-align:center;white-space:nowrap}
-.footer .lab-footer-guide>a:is(:hover,:focus-visible){color:var(--ink);text-decoration:underline}
 .wrap:has(.lab-home-tools) .footer{display:block}
 .wrap:has(.lab-home-tools) .footer>.lab-footer-creator{width:100%;justify-content:center}
 .lab-result .stage-item-text>.stage-map-name+.stage-map-title{margin-block-start:1px}
-.lab-guide-intro{font-size:14px;color:var(--muted);margin-block:0 14px}
-.lab-guide-section{margin:10px 0;padding:15px 17px}
-.lab-guide-section h2{display:flex;align-items:center;gap:9px;font-size:16px;margin:0 0 8px;line-height:1.4}
-.lab-guide-number{font-size:11px;letter-spacing:.02em;color:var(--muted);font-variant-numeric:tabular-nums}
-.lab-guide-section p{font-size:13px;line-height:1.75;margin:0 0 9px;overflow-wrap:break-word;color:var(--ink)}
-.lab-guide-section .lab-guide-action{display:inline-flex;align-items:center;gap:10px;min-height:32px;margin:0 8px 2px 0;padding:4px 10px;border:1px solid var(--line);border-radius:10px;background:var(--raised);font-size:12px;font-weight:700}
-.lab-guide-action span{font-size:16px;line-height:1;color:var(--muted)}
-@media(max-width:800px){.lab-guide-section{padding:12px 13px}.lab-guide-section h2{font-size:15px}}

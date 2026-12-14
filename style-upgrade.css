@@ -1461,9 +1461,25 @@ body.quick-tucked{touch-action:manipulation}
 @media(min-width:801px){.unit-detail-hero:not(.stage-detail-hero)>.unit-icon-frame{width:clamp(82px,12.5vw,120px)}}
 /* Consistent press, focus, and color transitions across interactive controls. */
 @media(prefers-reduced-motion:no-preference){
- :is(a,button,input,textarea,select,summary,.lab-choice,.lab-inline-option,.lab-guide-action){transition-timing-function:cubic-bezier(.20,.70,.25,1)}
+ :is(a,button,input,textarea,select,summary,.lab-choice,.lab-inline-option){transition-timing-function:cubic-bezier(.20,.70,.25,1)}
  :is(.lab-panel,.lab-standard,.stage-record-card,.unit-detail-hero,.quick-bar,.quick-menu){transition:background-color .27s,color .27s,border-color .27s,box-shadow .27s}
- :is(.lab-action,.lab-primary,.lab-choice,.post-link,.lab-guide-action):active{transform:translateY(1px) scale(.98)}
+ :is(.lab-action,.lab-primary,.lab-choice,.post-link):active{transform:translateY(1px) scale(.98)}
  .quick-bar>:is(a,button),#quick-nav .quick-menu>a{transition:transform .21s cubic-bezier(.20,.70,.25,1),background-color .22s}
  .query input,.lab-field :is(input,textarea,select){transition:background-color .26s,color .26s,border-color .26s,box-shadow .26s}
+}
+
+/* Back links: a single clean rim without a second inset highlight at the top.
+   Preserve their original dimensions, typography, baseline and press motion. */
+:root .detail-back-nav>a.back{
+ background-image:linear-gradient(160deg,var(--surface-top),var(--surface-bottom));
+ background-clip:padding-box;
+ box-shadow:none;
+}
+:root[data-theme="light"] .detail-back-nav>a.back{
+ background-image:linear-gradient(160deg,var(--surface-top),var(--surface-bottom));
+ background-clip:padding-box;
+ box-shadow:none;
+}
+:root .detail-back-nav>a.back:active{
+ box-shadow:none;
 }
