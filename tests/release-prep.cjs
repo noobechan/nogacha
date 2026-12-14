@@ -160,8 +160,8 @@ console.log('PASS: decoded first-view artwork gate, restored footer, removed gui
  assert(css.includes('.player-detail-table .tablebox tr>:nth-child(4){text-align:center;text-indent:0}'));
  assert(css.includes('.stage-ranking-table .deck-reference-label{display:inline-block;transform:translateX(-7px)}'));
  assert(css.includes('.player-detail-table .deck-reference-label{display:inline-block;transform:translateX(-7.4px)}'));
- assert(css.includes('content:"00/00/00";grid-area:1/1;visibility:hidden'));
- assert(css.includes('.player-detail-table .date-reference-label>span{grid-area:1/1;justify-self:start;transform:translateX(var(--player-date-shift,0px))}'));
+ assert(css.includes('content:"00/00/00";display:block;height:0;visibility:hidden'));
+ assert(css.includes('.player-detail-table .date-reference-label>span{display:block;width:max-content;transform:translateX(var(--player-date-shift,0px))}'));
  assert(app.includes('class="date-reference-label"'));
  assert(app.includes('class="deck-reference-label"'));
  assert(!css.includes('justify-content:flex-end;text-align:end'));
