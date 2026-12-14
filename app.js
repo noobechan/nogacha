@@ -66,7 +66,11 @@ let bootAssetsReady=false,startupPromise=null,refreshPromise=null,startupSerial=
 const bootCacheFallbacks=new Set();
 let refreshNotice='';
 const bootBlankImage='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
-function bootAssetSrc(url){return bootAssetsReady?(bootAssetUrls.get(url)||''):url}
+function bootAssetSrc(url){
+ // Let the browser retry slow, same-site category art after the startup budget.
+ if(!bootAssetsReady)return url;
+ return bootAssetUrls.get(url)||(bootAssetList().includes(url)?url:'');
+}
 function bootCategorySrc(url){return bootAssetSrc(url)||bootBlankImage}
 function bootIconFile(f,locale){const file=f?.icons?.[locale]||f?.icons?.ja||f?.icons?.kr;return typeof file==='string'&&/^uni\d{3,}_[fcsu]00\.png$/.test(file)&&file.startsWith('uni'+String(f.id).padStart(3,'0')+'_')?file:''}
 function bootAvatarUrl(key){

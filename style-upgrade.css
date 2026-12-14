@@ -80,6 +80,9 @@ main{min-width:0;padding:26px 0 20px}h1,h2{line-height:1.24;letter-spacing:-.045
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @keyframes theme-exit{to{opacity:0}}
 @media(prefers-reduced-motion:no-preference){
+ /* Keep taps going to the live controls during the short viewport fade. */
+ html::view-transition,html::view-transition-group(root),html::view-transition-image-pair(root),
+ html::view-transition-old(root),html::view-transition-new(root){pointer-events:none}
  html.theme-crossfade::view-transition-old(root){animation:theme-exit .18s ease-out both;mix-blend-mode:normal;z-index:1}
  html.theme-crossfade::view-transition-new(root){animation:none;mix-blend-mode:normal}
  html.theme-crossfade :is(body,.top,a,button,input,.card,.hero,.tablebox,.directory,.seg-toggle,.record-crown){transition:none!important}
@@ -277,8 +280,8 @@ body{overflow-x:clip}
 .stage-unit-chips .unit-chip{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;gap:6px;padding:7px 5px;font-size:12px;min-height:0}
 .stage-unit-chips .unit-icon-frame{width:min(88px,100%)}
 .stage-unit-chips .unit-visual-label{width:100%;flex:1;display:flex;flex-direction:column;justify-content:center}
-.unit-ranking-table .tablebox table{min-width:0;table-layout:auto}
-.unit-ranking-table .tablebox td:nth-child(2){white-space:normal;min-width:0}
+:is(.unit-ranking-table,.player-ranking-table,.stage-ranking-table) .tablebox table{min-width:0;width:100%;table-layout:auto}
+:is(.unit-ranking-table,.player-ranking-table) .tablebox td:nth-child(2){white-space:normal;min-width:0}
 .unit-ranking-table .unit-ranking-link{display:flex;align-items:center;gap:11px;white-space:normal;min-width:0;max-width:100%}
 .unit-ranking-link .unit-icon-frame{width:65px}
 .unit-detail-hero{display:flex;align-items:center;gap:17px;margin:16px 0 20px;padding:15px;border-radius:14px;border:1px solid var(--line);border-top-color:var(--panel-rim);background:linear-gradient(150deg,var(--raised),var(--panel));box-shadow:var(--shadow)}

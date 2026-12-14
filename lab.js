@@ -346,13 +346,38 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-lab-
 document.addEventListener('keydown',e=>{if(e.key===' '&&e.target.matches?.('a.lab-footer-control[data-lab-action="install"]')){e.preventDefault();if(!e.repeat)e.target.click()}});
 if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
-// Fixed overlays follow their anchor without expanding page content.
-function labPositionMenu(box,anchor){if(!box||!anchor?.isConnected)return;const r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.visualViewport?.height||window.innerHeight,gap=5,above=r.top-8,below=vh-r.bottom-8,useAbove=below<Math.min(160,above)&&above>below,room=Math.max(48,useAbove?above:below);box.style.position='fixed';box.style.left=Math.max(8,Math.min(r.left,vw-8-Math.min(r.width,vw-16)))+'px';box.style.width=Math.min(r.width,vw-16)+'px';box.style.maxHeight=Math.min(340,room)+'px';box.style.top=useAbove?'auto':(r.bottom+gap)+'px';box.style.bottom=useAbove?(vh-r.top+gap)+'px':'auto';box.style.setProperty('--lab-menu-room',Math.min(340,room)+'px')}
+// The visual viewport can change while the mobile keyboard retracts.
+function labPositionMenu(box,anchor){
+ if(!box||!anchor?.isConnected)return;
+ const r=anchor.getBoundingClientRect(),v=window.visualViewport,gap=5;
+ const left=v?.offsetLeft||0,top=v?.offsetTop||0;
+ const vw=Math.min(document.documentElement.clientWidth,v?.width||innerWidth),vh=v?.height||innerHeight;
+ const above=r.top-top-8,below=top+vh-r.bottom-8,useAbove=below<Math.min(160,above)&&above>below;
+ const width=Math.min(r.width,vw-16),height=Math.min(340,Math.max(48,useAbove?above:below));
+ box.style.left=Math.max(left+8,Math.min(r.left,left+vw-8-width))+'px';
+ box.style.width=width+'px';
+ box.style.setProperty('--lab-menu-room',height+'px');
+ box.style.top=useAbove?'auto':(r.bottom+gap)+'px';
+ box.style.bottom=useAbove?(document.documentElement.clientHeight-r.top+gap)+'px':'auto';
+}
+let labMenuFrame=0;
+function labRepositionMenu(){
+ if(!labInline||labMenuFrame)return;
+ labMenuFrame=requestAnimationFrame(()=>{
+  labMenuFrame=0;
+  if(!labInline)return;
+  const {box,trigger}=labInline;
+  if(!trigger.isConnected||!trigger.getClientRects().length){labInlineClose();return}
+  labPositionMenu(box,trigger);
+ });
+}
 
 // Only condition menus float; the original search results remain in document flow.
-window.addEventListener('scroll',e=>{if(labInline&&!labInline.box.contains(e.target))labInlineClose()},{passive:true,capture:true});
-window.addEventListener('resize',labInlineClose);
-window.visualViewport?.addEventListener('resize',labInlineClose);
+window.addEventListener('scroll',e=>{
+ if(labInline&&(e.target===document||e.target===window||e.target.contains?.(labInline.trigger)))labInlineClose();
+},{passive:true,capture:true});
+window.addEventListener('resize',labRepositionMenu);
+window.visualViewport?.addEventListener('resize',labRepositionMenu);
 window.addEventListener('hashchange',labInlineClose);
 document.addEventListener('pointerdown',e=>{if(labInline&&!labInline.box.contains(e.target)&&!labInline.trigger.contains(e.target))labInlineClose()},{capture:true,passive:true});
 document.addEventListener('wheel',e=>{if(labInline&&!labInline.box.contains(e.target))labInlineClose()},{capture:true,passive:true});

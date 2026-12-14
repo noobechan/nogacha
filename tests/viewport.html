@@ -39,6 +39,16 @@ function inspect(){
  });
  const count=doc.querySelectorAll('.home-categories .card').length;
  if(count&&count!==10)errors.push('스테이지 분류 수');
+ for(const box of doc.querySelectorAll('[data-list-kind] .tablebox')){
+  const table=box.querySelector('table');
+  if(table&&table.getBoundingClientRect().width>box.getBoundingClientRect().width+1)errors.push('표 너비 초과');
+ }
+ const menu=doc.querySelector('.lab-inline-menu:not(.is-closing)'),trigger=doc.querySelector('.lab-choice[aria-expanded=true]');
+ if(menu&&trigger){
+  const r=menu.getBoundingClientRect(),t=trigger.getBoundingClientRect();
+  if(r.right>frame.clientWidth+1||r.left<0||r.top<0||r.bottom>frame.clientHeight+1)errors.push('메뉴 잘림');
+  if(Math.abs(r.width-t.width)>1)errors.push('메뉴 너비');
+ }
  const summary=errors.length?errors.join(' · '):'메뉴 정렬 및 화면 폭 정상';
  if(out.value!==summary)out.value=summary;
 }
@@ -49,6 +59,11 @@ frame.addEventListener('load',()=>{
  watch.observe(doc.body);
  for(const a of doc.querySelectorAll('#nav a[data-view]'))watch.observe(a);
  new MutationObserver(inspect).observe(doc.body,{attributeFilter:['data-site-loading']});
+ let id;
+ new MutationObserver(()=>{
+  cancelAnimationFrame(id);
+  id=requestAnimationFrame(inspect);
+ }).observe(doc.body,{childList:true,subtree:true});
  inspect();
 });
 </script>
