@@ -1021,7 +1021,13 @@ function transitionPlayerFilter(next){
   const serial=++filterSerial;
   labCancelListMotion();
   // Sample the current visible positions before cancelling a previous transition.
-  const interrupted=new Map([...$('app').querySelectorAll('.player-ranking-table tbody>tr')].map(r=>[r.dataset.player,{top:r.getBoundingClientRect().top,opacity:Number(getComputedStyle(r).opacity),transform:getComputedStyle(r).transform}]));
+  const interrupted=new Map();
+  for(const motion of filterAnimations){
+    const r=motion.effect?.target;if(!r?.isConnected||!r.dataset.player||interrupted.has(r.dataset.player))continue;
+    if(motion.playState==='finished'&&motion.effect.getTiming().fill!=='forwards')continue;
+    const style=getComputedStyle(r);
+    interrupted.set(r.dataset.player,{top:r.getBoundingClientRect().top,opacity:Number(style.opacity),transform:style.transform});
+  }
   filterAnimations.forEach(a=>a.cancel());filterAnimations=[];pendingRegion=null;
   const app=$('app'),body=app.querySelector('.player-ranking-table tbody'),toggle=app.querySelector('.player-tabs');
   if(toggle){toggle.dataset.active=next==='kr'?'second':'first';toggle.querySelectorAll('button[data-region]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.region===next)));}
