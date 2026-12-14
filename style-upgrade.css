@@ -1483,3 +1483,9 @@ body.quick-tucked{touch-action:manipulation}
 :root .detail-back-nav>a.back:active{
  box-shadow:none;
 }
+
+/* Shift only the deck-count headings; retain numeric alignment and table geometry. */
+:is(.stage-ranking-table,.player-detail-table) .tablebox th>.deck-count-heading{display:inline-block;position:relative;inset-inline-start:-4px}
+/* Keep the chevron on its original baseline; optically refine the label alone. */
+.detail-back-nav>a.back>.back-copy{line-height:inherit}
+.detail-back-nav .back-label{display:inline-block;position:relative;top:.5px;font-size:.96em;line-height:inherit}

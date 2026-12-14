@@ -171,8 +171,8 @@ assert(uirun("lang='jp';stageLabel({category:'他',map:'宇宙編3章ゾンビ',
 assert(uirun("mapLabel({map:'宇宙編3章ゾンビ'})==='宇宙編3章ゾンビ'"));
 assert(uirun("syncTimestamp('2026-12-05T15:00:00Z')==='2026-12-06 00:00:00'"));
 assert(uirun("syncTimestamp('2026-12-08T01:58:28.852494+00:00')==='2026-12-08 10:58:28'"));
-assert(uirun("back('units','',title('units')).includes('‹ 前へ')&&back('units','',title('units')).includes('data-previous-page')"));
-assert(uirun("lang='kr';back('units','',title('units')).includes('‹ 이전')"));
+assert(uirun("back('units','',title('units')).replace(/<[^>]+>/g,'').includes('‹ 前へ')&&back('units','',title('units')).includes('data-previous-page')"));
+assert(uirun("lang='kr';back('units','',title('units')).replace(/<[^>]+>/g,'').includes('‹ 이전')"));
 assert(uirun("Array.from(stages).every(([k,g])=>stagePage(k,g.best?.crown).includes('class=\"detail-back-nav\"'))"));
 assert(read('style-upgrade.css').includes('grid-template-columns:repeat(5,minmax(0,1fr))'));
 for(const family of ['Zen Maru Gothic','M PLUS Rounded 1c'])for(const weight of [400,500,700])assert(read('style-upgrade.css').includes('@font-face{font-family:"'+family+'";font-style:normal;font-weight:'+weight+';'));
@@ -423,3 +423,6 @@ assert(read('app.js').includes('app.querySelector(progressiveSelector)?.dataset.
 assert(read('lab.js').includes('resetProgressiveTable(host,source,2,n)')&&read('lab.js').includes('resetProgressiveTable(host,source,4,n)'));
 console.log('PASS: progressive unit/player rankings, detail rows, full data ordering, incremental append and history count');
 
+
+assert(uirun(`(()=>{const html=back('units','',title('units'));return (html.match(/class="back-chevron"/g)||[]).length===2&&(html.match(/class="back-label"/g)||[]).length===2&&rankPage().includes('class="deck-count-heading"')&&playerDetail(players[0].key).includes('class="deck-count-heading"')})()`));
+console.log('PASS: independently styled back labels and deck-count headings');

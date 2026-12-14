@@ -354,7 +354,7 @@ const unitText=()=>tr('유닛','キャラ');
 const countText=()=>tr('덱 수','枠数');
 const dateText=()=>tr('등록일','登録日');
 const heading=(s,wrap=false)=>`<h1>${wrap?wrapName(s):hanText(s)}</h1>`;
-const table=(heads,rows)=>`<div class="tablebox"><table><thead><tr>${heads.map(h=>`<th>${hanText(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${heads.length}">${none()}</td></tr>`}</tbody></table></div>`;
+const table=(heads,rows)=>`<div class="tablebox"><table><thead><tr>${heads.map(h=>`<th>${h===countText()?`<span class="deck-count-heading">${hanText(h)}</span>`:hanText(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${heads.length}">${none()}</td></tr>`}</tbody></table></div>`;
 const postLink=url=>/^https?:\/\//i.test(url)?`<a class="post-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${tr('게시물 열기','投稿を開く')}" title="${tr('게시물 열기','投稿を開く')}">🔗</a>`:'—';
 const row=(...cells)=>'<tr>'+cells.map(c=>`<td>${c}</td>`).join('')+'</tr>';
 const list=items=>`<div class="directory">${items.join('')||none()}</div>`;
@@ -424,7 +424,8 @@ function playerRankingView(scope=region){
   return subset.map((p,i)=>{if(p.count!==previous){previous=p.count;rank=i+1}return {...p,rank};});
 }
 const catLabel=c=>names[lang][c]||c;
-const back=(v,k,s)=>'<div class="detail-back-nav"><a class="back" href="'+esc(href(v,k))+'" data-previous-page>'+esc('‹ '+tr('이전','前へ'))+'</a>'+anchor(v,k,'‹ '+s,'back')+'</div>';
+const backCopy=label=>'<span class="back-copy"><span class="back-chevron">‹</span> <span class="back-label">'+hanText(label)+'</span></span>';
+const back=(v,k,s)=>'<div class="detail-back-nav"><a class="back" href="'+esc(href(v,k))+'" data-previous-page>'+backCopy(tr('이전','前へ'))+'</a><a class="back" href="'+esc(href(v,k))+'">'+backCopy(s)+'</a></div>';
 const queryLabel=k=>({stage:tr('스테이지 검색','ステージ検索'),unit:tr('유닛 검색','キャラ検索'),player:tr('플레이어 검색','プレイヤー検索')})[k];
 const queryBox=k=>`<label class="query"><span>${esc(queryLabel(k))}</span><input type="search" data-query="${k}" aria-label="${esc(queryLabel(k))}" placeholder="${esc(queryLabel(k))}" autocomplete="off"></label><div class="suggestions" id="results-${k}"></div>`;
 // Search ignores spacing, punctuation, case, width and hiragana/katakana differences.
