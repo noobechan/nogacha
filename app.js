@@ -980,7 +980,7 @@ function render(){
   observeStageRanking(content.querySelector(progressiveSelector));
   observePlayerAvatars(v==='players'||v==='player'?content:null);
   renderedRoute=route;
-  applyTheme();
+  if(!themeTransition||themeTransition.applied)applyTheme();
   if(loaded)labEnhance(content,route);
   restoreHistoryPage(route);
 }
@@ -998,23 +998,40 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let pageAnimations=[],filterSerial=0,pendingRegion=null,filterAnimations=[];
 const ease='cubic-bezier(.2,.75,.25,1)';
 let themeTransition=null;
-function switchTheme(){
+async function switchTheme(){
   const root=document.documentElement,theme=resolveSiteTheme(manualTheme,systemTheme.matches);
-  themeTransition?.skipTransition();
-  if(root.dataset.theme===theme||!loaded||reducedMotion.matches||document.hidden||!document.startViewTransition){
+  if(themeTransition?.theme===theme)return;
+  if(themeTransition){
+    themeTransition.motion.cancel();
+    themeTransition.layer.remove();
+    root.classList.remove('theme-crossfade');
+    themeTransition=null;
+  }
+  if(root.dataset.theme===theme||!loaded||reducedMotion.matches||document.hidden||!document.body.animate){
     applyTheme();return;
   }
-  // Fade a single viewport snapshot. Animating inherited colors on every
-  // table link separately can leave dark text on a dark background.
-  const change=document.startViewTransition(()=>{
-    root.classList.add('theme-crossfade');applyTheme();
-  });
-  themeTransition=change;
-  const finish=()=>{
+  // A document transition can swallow the next tap during snapshot capture.
+  // Fade a single passive layer and keep the live page interactive throughout.
+  const layer=document.createElement('div');
+  layer.className='theme-fade';layer.setAttribute('aria-hidden','true');
+  document.body.append(layer);
+  root.classList.add('theme-crossfade');
+  $('theme-toggle').dataset.active=theme==='dark'?'second':'first';
+  const change=themeTransition={theme,layer,applied:false,motion:null};
+  try{
+    change.motion=layer.animate([{opacity:0},{opacity:.9}],{duration:74,easing:'ease-in',fill:'forwards'});
+    await change.motion.finished;
     if(themeTransition!==change)return;
-    root.classList.remove('theme-crossfade');themeTransition=null;
-  };
-  change.finished.then(finish,finish);
+    applyTheme();change.applied=true;
+    change.motion=layer.animate([{opacity:.9},{opacity:0}],{duration:126,easing:'cubic-bezier(.16,.65,.35,1)',fill:'both'});
+    await change.motion.finished;
+  }catch{
+    if(themeTransition===change&&!change.applied)applyTheme();
+  }finally{
+    if(themeTransition===change){
+      layer.remove();root.classList.remove('theme-crossfade');themeTransition=null;
+    }
+  }
 }
 function clearPageMotion(){
   labCancelListMotion();
@@ -1024,7 +1041,6 @@ function animatePage(reason='route'){
   const app=$('app');
   ++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   clearPageMotion();
-  themeTransition?.skipTransition();
   if(reason==='language'){renderPreservingSearch();return;}
   const kind=transitionKind(renderedRoute,locationRoute(),reason);
   const animate=!reducedMotion.matches&&typeof app.animate==='function'&&!!app.firstElementChild;

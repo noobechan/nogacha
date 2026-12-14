@@ -78,15 +78,10 @@ main{min-width:0;padding:26px 0 20px}h1,h2{line-height:1.24;letter-spacing:-.045
 }
 @media(max-width:540px){.hero h1{max-width:100%;min-height:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@keyframes theme-exit{to{opacity:0}}
+.theme-fade{position:fixed;inset:0;z-index:9999;pointer-events:none;user-select:none;background:#808286;opacity:0}
 @media(prefers-reduced-motion:no-preference){
- /* Keep taps going to the live controls during the short viewport fade. */
- html::view-transition,html::view-transition-group(root),html::view-transition-image-pair(root),
- html::view-transition-old(root),html::view-transition-new(root){pointer-events:none}
- html.theme-crossfade::view-transition-old(root){animation:theme-exit .18s ease-out both;mix-blend-mode:normal;z-index:1}
- html.theme-crossfade::view-transition-new(root){animation:none;mix-blend-mode:normal}
  html.theme-crossfade :is(body,.top,a,button,input,.card,.hero,.tablebox,.directory,.seg-toggle,.record-crown){transition:none!important}
- html.theme-crossfade .seg-toggle::before{transition:none!important}
+ html.theme-crossfade .seg-toggle::before{transition-property:transform!important}
 }
 .theme button{display:grid;place-items:center}.theme svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
