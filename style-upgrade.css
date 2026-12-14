@@ -1456,7 +1456,7 @@ body.quick-tucked{touch-action:manipulation}
 }
 
 /* Fine optical alignment; no changes to the search box or hero dimensions. */
-.hero-copy>h1{position:relative;inset-inline-start:1px;top:.8px}
+.hero-copy>h1{position:relative;inset-inline-start:2px;top:1.3px}
 @media(max-width:800px){.unit-detail-hero:not(.stage-detail-hero)>.unit-icon-frame{width:clamp(96px,15.5vw,150px)}}
 @media(min-width:801px){.unit-detail-hero:not(.stage-detail-hero)>.unit-icon-frame{width:clamp(82px,12.5vw,120px)}}
 /* Consistent press, focus, and color transitions across interactive controls. */
