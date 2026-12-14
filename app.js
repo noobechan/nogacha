@@ -478,14 +478,17 @@ function home(){
   return `<div class="hero"><div class="hero-copy">${heading(tr('기캐플 공략 기록','無課金攻略記録'))}${['stage','unit','player'].map(queryBox).join('')}</div></div>
     <section class="home-categories"><div class="grid">${cards.join('')}</div></section>`;
 }
-function categoryPage(c){
-  return back('','',title(''))+heading(catLabel(c),true)+list([...maps].filter(([,ids])=>stages.get(ids[0]).row.category===c)
-    .map(([key,ids])=>anchor('map',key,mapLabel(stages.get(ids[0]).row),'entry')));
+function categoryDirectorySource(c){return listSource([...maps].filter(([,ids])=>stages.get(ids[0]).row.category===c),([key,ids])=>anchor('map',key,mapLabel(stages.get(ids[0]).row),'entry'))}
+function mapDirectorySource(key){return listSource(maps.get(key)||[],id=>anchor('stage',id,stageLabel(stages.get(id).row),'entry'))}
+function progressiveDirectory(kind,source){
+ const first=source.rows(0,source.batch);
+ return '<div class="directory" data-list-kind="'+kind+'" data-stage-rank-count="'+first.length+'">'+(first.join('')||none())+(source.length>first.length?moreListMarkup():'')+'</div>';
 }
+function categoryPage(c){return back('','',title(''))+heading(catLabel(c),true)+progressiveDirectory('category-directory',categoryDirectorySource(c))}
 function mapPage(key){
-  const ids=maps.get(key)||[];if(!ids.length)return none();
-  const r=stages.get(ids[0]).row;
-  return back('category',r.category,catLabel(r.category))+heading(mapLabel(r),true)+list(ids.map(id=>anchor('stage',id,stageLabel(stages.get(id).row),'entry')));
+ const ids=maps.get(key)||[];if(!ids.length)return none();
+ const r=stages.get(ids[0]).row;
+ return back('category',r.category,catLabel(r.category))+heading(mapLabel(r),true)+progressiveDirectory('map-directory',mapDirectorySource(key));
 }
 function starSelector(key,stars,selected){
   if(stars.length===1&&stars[0]===1)return '';
@@ -497,13 +500,15 @@ function starSelector(key,stars,selected){
     return '<a class="'+cls+'" href="'+esc(href('stage',key,n))+'" aria-current="'+(n===selected?'true':'false')+'" aria-label="'+esc(label(n))+'" title="'+esc(label(n))+'">'+crownIcon+'</a>';
   }).join('')+'</div>';
 }
-function stagePage(key,requested){
-  if(!stages.has(key) && key.split('|').length===4){requested=key.split('|').pop();key=key.slice(0,key.lastIndexOf('|'));}
-  const g=stages.get(key);if(!g)return none();
-  const r=g.row,stars=[...g.crowns.keys()].sort((a,b)=>a-b);
-  const selected=g.crowns.has(Number(requested))?Number(requested):stars[0];
-  const starTabs=starSelector(key,stars,selected);
-  const entries=g.crowns.get(selected).map(record=>{
+function stageSelection(key,requested){
+ if(!stages.has(key)&&key.split('|').length===4){requested=key.split('|').pop();key=key.slice(0,key.lastIndexOf('|'))}
+ const g=stages.get(key);if(!g)return null;
+ const stars=[...g.crowns.keys()].sort((a,b)=>a-b),selected=g.crowns.has(Number(requested))?Number(requested):stars[0];
+ return {key,g,stars,selected};
+}
+function stageCardsSource(key,requested){
+ const selection=stageSelection(key,requested);
+ return listSource(selection?.g.crowns.get(selection.selected)||[],record=>{
     const p=playerKey(record.player);
     const name=p&&p!=='__unknown__'?anchor('player',p,valueLabel(record.player)):hanText(valueLabel(record.player));
     const url=postLink(record.url);
@@ -512,12 +517,54 @@ function stagePage(key,requested){
     const lineup='<div class="stage-unit-chips">'+(chips||'<span class="stage-empty-units">—</span>')+'</div>';
     const slotLabel=/^\d+$/.test(String(record.slots))?slots+tr('덱','枠'):slots;
     return '<article class="stage-record-card"><div class="stage-record-head"><span class="stage-slot" aria-label="'+esc(countText()+': '+record.slots)+'">'+slotLabel+'</span><span class="stage-record-player" aria-label="'+esc(playerText()+': '+valueLabel(record.player))+'">'+name+'</span><span class="stage-record-date" aria-label="'+esc(dateText()+': '+valueLabel(record.date))+'">'+date+'</span><span class="stage-record-post">'+url+'</span></div>'+lineup+'</article>';
-  });
-  const cards='<div class="stage-record-cards">'+(entries.length?entries.join(''):'<div class="stage-record-card">'+esc(none())+'</div>')+'</div>';
+  },12);
+}
+function stagePage(key,requested){
+ const selection=stageSelection(key,requested);if(!selection)return none();
+ const {g,stars,selected}=selection,r=g.row,starTabs=starSelector(selection.key,stars,selected),source=stageCardsSource(key,requested),entries=source.rows(0,source.batch);
+ const cards='<div class="stage-record-cards" data-list-kind="stage-record-cards" data-stage-rank-count="'+entries.length+'">'+(entries.length?entries.join(''):'<div class="stage-record-card">'+esc(none())+'</div>')+(source.length>entries.length?moreListMarkup():'')+'</div>';
   return back('map',mapKey(r),mapLabel(r))+`<div class="unit-detail-hero stage-detail-hero"><span class="stage-detail-icon" aria-hidden="true">${stageIcon(r)}</span><div class="unit-detail-copy stage-detail-title">${heading(stageLabel(r),true)}</div>${starTabs}</div>`+
     cards+'<p class="stage-evolution-note">'+esc(tr('진화 형태는 고려하지 않습니다.','進化形態は考慮しません。'))+'</p>';
 }
 const STAGE_RANK_BATCH=40;
+const progressiveSelector='[data-list-kind]';
+const progressiveSources=new WeakMap();
+function listSource(items,render,batch=STAGE_RANK_BATCH){
+ return {length:items.length,batch,rows:(start,count)=>items.slice(start,start+count).map((item,i)=>render(item,start+i,items))};
+}
+function moreListMarkup(){return '<div class="stage-rank-more"><button type="button" data-stage-rank-more>'+esc(tr('더 보기','もっと見る'))+'</button></div>'}
+function progressiveTable(kind,heads,source,recordCount=null,tail=''){
+ const first=source.rows(0,source.batch);
+ return '<div class="'+kind+'" data-list-kind="'+kind+'" data-stage-rank-count="'+first.length+'"'+(recordCount===null?'':' data-record-count="'+recordCount+'"')+'>'+table(heads,first)+(source.length>first.length?moreListMarkup():'')+tail+'</div>';
+}
+function stageRankSource(){const ranked=labStageRanking();return {length:ranked.length,batch:STAGE_RANK_BATCH,rows:(start,count)=>stageRankRows(ranked,start,count)}}
+function progressiveSource(container){
+ const saved=progressiveSources.get(container);if(saved)return saved;
+ const r=locationRoute();let source;
+ switch(container.dataset.listKind){
+  case 'unit-ranking-table':source=unitRankSourceForPage();break;
+  case 'player-ranking-table':source=playerRankSourceForPage();break;
+  case 'unit-detail-table':source=unitDetailSource(r.key,labState(r));break;
+  case 'player-detail-table':source=playerDetailSource(r.key,labState(r)).source;break;
+  case 'stage-record-cards':source=stageCardsSource(r.key,r.star);break;
+  case 'category-directory':source=categoryDirectorySource(r.key);break;
+  case 'map-directory':source=mapDirectorySource(r.key);break;
+  default:source=stageRankSource();
+ }
+ if(source)progressiveSources.set(container,source);return source;
+}
+function resetProgressiveTable(host,source,columns,recordCount=null){
+ stopStageRankLoading();
+ const count=Math.max(source.batch,Number(host.dataset.stageRankCount)||0),rows=source.rows(0,count);
+ host.querySelector('tbody').innerHTML=rows.join('')||'<tr><td colspan="'+columns+'">'+none()+'</td></tr>';
+ host.dataset.stageRankCount=String(rows.length);
+ if(recordCount!==null)host.dataset.recordCount=String(recordCount);
+ progressiveSources.set(host,source);
+ host.querySelector('.stage-rank-more')?.remove();
+ if(rows.length<source.length)host.querySelector('.tablebox').insertAdjacentHTML('afterend',moreListMarkup());
+ observeStageRanking(host);
+}
+
 function stageRankRows(ranked,start=0,count=STAGE_RANK_BATCH){
   return ranked.slice(start,start+count).map(({g,rank},offset)=>{
     const i=start+offset;
@@ -525,9 +572,7 @@ function stageRankRows(ranked,start=0,count=STAGE_RANK_BATCH){
   });
 }
 function rankPage(){
-  const ranked=labStageRanking(),first=stageRankRows(ranked);
-  const more=ranked.length>first.length?'<div class="stage-rank-more"><button type="button" data-stage-rank-more>'+esc(tr('더 보기','もっと見る'))+'</button></div>':'';
-  return heading(title('decks'))+queryBox('stage')+'<div class="stage-ranking-table" data-stage-rank-count="'+first.length+'">'+table(['#',stageText(),countText(),dateText()],first)+more+'</div>';
+  return heading(title('decks'))+queryBox('stage')+progressiveTable('stage-ranking-table',['#',stageText(),countText(),dateText()],stageRankSource());
 }
 // Only materialize the next slice near the end of the displayed list.
 let stageRankObserver=null,stageRankFrame=0;
@@ -536,14 +581,19 @@ function stopStageRankLoading(){
   if(stageRankFrame)cancelAnimationFrame(stageRankFrame);
   stageRankFrame=0;
 }
-function appendStageRankRows(container,count=STAGE_RANK_BATCH){
+function appendStageRankRows(container,count){
   if(!container?.isConnected)return;
-  const ranked=labStageRanking(),start=Number(container.dataset.stageRankCount)||0;
-  const next=stageRankRows(ranked,start,count);
-  if(!next.length){container.querySelector('.stage-rank-more')?.remove();stopStageRankLoading();return}
-  container.querySelector('tbody').insertAdjacentHTML('beforeend',next.join(''));
+  const source=progressiveSource(container);if(!source)return;
+  const start=Number(container.dataset.stageRankCount)||0,next=source.rows(start,count??source.batch);
+  const more=container.querySelector('.stage-rank-more');
+  if(!next.length){more?.remove();stopStageRankLoading();return}
+  const body=container.querySelector('tbody');
+  if(body)body.insertAdjacentHTML('beforeend',next.join(''));
+  else if(more)more.insertAdjacentHTML('beforebegin',next.join(''));
+  else return;
   const end=start+next.length;container.dataset.stageRankCount=String(end);
-  if(end>=ranked.length){container.querySelector('.stage-rank-more')?.remove();stopStageRankLoading();}
+  if(container.dataset.listKind==='player-ranking-table')observePlayerAvatars(container,true);
+  if(end>=source.length){more?.remove();stopStageRankLoading();}
 }
 function observeStageRanking(container){
   stopStageRankLoading();
@@ -562,17 +612,19 @@ function observeStageRanking(container){
   stageRankObserver=observer;observer.observe(more);
 }
 function unitRankCell(rank,previous){return rank===null?(previous===null?'':'<span class="unit-unranked-mark">N/A</span>'):rankCell(rank,previous)}
-function unitPage(){
-  const ranked=labUnitRanking();
-  return heading(title('units'))+queryBox('unit')+'<div class="unit-ranking-table">'+table(['#',unitText(),tr('사용 횟수','使用回数')],ranked.map(({id,entry,rank},i)=>
-    row(unitRankCell(rank,i?ranked[i-1].rank:undefined),unitLink(id,'unit-ranking-link'),entry.count)))+'</div>';
+function unitRankSourceForPage(){return listSource(labUnitRanking(),({id,entry,rank},i,ranked)=>row(unitRankCell(rank,ranked[i-1]?.rank),unitLink(id,'unit-ranking-link'),entry.count))}
+function unitPage(){return heading(title('units'))+queryBox('unit')+progressiveTable('unit-ranking-table',['#',unitText(),tr('사용 횟수','使用回数')],unitRankSourceForPage())}
+function unitDetailSource(u,f){
+ const info=units.get(canonicalUnit(u));if(!info)return listSource([],()=> '');
+ const keys=[...info.stages].filter(key=>labCategoryMatch(stages.get(key)?.row.category,f.category));
+ return listSource(keys,key=>{const r=stages.get(key).row;return row('<div class="map-scroll" tabindex="0" aria-label="'+esc(tr('맵 이름 가로 스크롤','マップ名の横スクロール'))+'">'+anchor('map',mapKey(r),mapLabel(r))+'</div>',stageLink(r,'link',false,null,info.stageCrowns.get(key)))});
 }
 function unitDetail(u){
-  u=canonicalUnit(u);
+  const routeKey=u;u=canonicalUnit(u);
   const info=units.get(u);if(!info)return none();
   return back('units','',title('units'))+'<div class="unit-detail-hero">'+unitIcon(u,true)+'<div class="unit-detail-copy">'+heading(unitDisplayLabel(u),true)+
     `<p>${tr('사용 기록','使用記録')} ${info.count} · ${stageText()} ${info.stages.size}</p></div></div>`+
-    '<div class="unit-detail-table" data-record-count="'+info.stages.size+'">'+table([tr('맵','マップ'),stageText()],Array.from(info.stages,key=>{const r=stages.get(key).row;return row('<div class="map-scroll" tabindex="0" aria-label="'+esc(tr('맵 이름 가로 스크롤','マップ名の横スクロール'))+'">'+anchor('map',mapKey(r),mapLabel(r))+'</div>',stageLink(r,'link',false,null,info.stageCrowns.get(key)));}))+'</div>';
+    (()=>{const source=unitDetailSource(u,labState({view:'unit',key:routeKey,star:''}));return progressiveTable('unit-detail-table',[tr('맵','マップ'),stageText()],source,source.length)})();
 }
 // Resolve public profile pictures only from the player's recorded post links.
 const avatarCache=new Map(),avatarPending=new Map(),avatarFailures=new Map();
@@ -706,15 +758,14 @@ function playerRankingLink(p){
   const koMetrics=lang==='jp'&&/[\p{Script=Hangul}A-Za-z0-9]/u.test(name)&&!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(name);
   return '<a class="link player-ranking-link'+(koMetrics?' ko-player-metrics':'')+'" href="'+esc(href('player',p.key))+'">'+playerAvatar(p,true)+'<span class="player-ranking-name">'+wrapName(name)+'</span></a>';
 }
-function playerRows(scope=region){
-  const ranked=playerRankingView(scope);
-  return ranked.map((p,i)=>'<tr data-player="'+esc(p.key)+'">'+[rankCell(p.rank,ranked[i-1]?.rank),playerRankingLink(p),p.count].map(c=>'<td>'+c+'</td>').join('')+'</tr>');
-}
+function playerRankSourceForPage(scope=region){return listSource(playerRankingView(scope),(p,i,ranked)=>'<tr data-player="'+esc(p.key)+'">'+[rankCell(p.rank,ranked[i-1]?.rank),playerRankingLink(p),p.count].map(c=>'<td>'+c+'</td>').join('')+'</tr>')}
+function playerRows(scope=region){const source=playerRankSourceForPage(scope);return source.rows(0,source.length)}
+const avatarAttribution='<p class="avatar-attribution"><a href="https://unavatar.io" target="_blank" rel="noopener">Avatars provided by Unavatar</a></p>';
 function playerPage(){
   const tabs='<div class="seg-toggle player-tabs" role="group" aria-label="'+esc(tr('플레이어 분류','プレイヤー区分'))+'" data-active="'+(region==='kr'?'second':'first')+'">'+[['all',tr('전체','全体')],['kr',tr('한국','韓国')]].map(([k,label])=>'<button type="button" data-region="'+k+'" aria-pressed="'+(k===region)+'">'+esc(label)+'</button>').join('')+'</div>';
-  return heading(title('players'))+queryBox('player')+tabs+'<div class="player-ranking-table">'+table(['#',playerText(),tr('기록 수','記録数')],playerRows())+'<p class="avatar-attribution"><a href="https://unavatar.io" target="_blank" rel="noopener">Avatars provided by Unavatar</a></p></div>';
+  return heading(title('players'))+queryBox('player')+tabs+progressiveTable('player-ranking-table',['#',playerText(),tr('기록 수','記録数')],playerRankSourceForPage(),null,avatarAttribution);
 }
-function playerRecordRows(posts){
+function playerRecordSource(posts){
   // Exactly one display row per stage and slot count, regardless of lineup or post.
   // Keep all distinct date/link pairs in matching order inside that row.
   const groups=new Map();
@@ -726,18 +777,23 @@ function playerRecordRows(posts){
     if(!g.entries.has(entryKey))g.entries.set(entryKey,{r,crowns:new Set()});
     g.entries.get(entryKey).crowns.add(crown);
   }
-  return [...groups.values()].map(g=>{
+  return listSource([...groups.values()],g=>{
     const entries=[...g.entries.values()];
     const dateList=entries.map(({r})=>'<span class="player-record-line">'+esc(valueLabel(r.date))+'</span>').join('');
     const linkList=entries.map(({r,crowns})=>'<span class="player-record-line"'+(hasCrowns(g.r)?' title="'+esc(crownRangeLabel(crownRange(crowns)))+'"':'')+'>'+postLink(r.url)+'</span>').join('');
     return '<tr class="player-stage-start"><td class="player-record-stage">'+stageMapLink(g.r,null,g.crowns)+'</td><td>'+esc(g.r.slots)+'</td><td><div class="player-record-lines">'+dateList+'</div></td><td><div class="player-record-lines">'+linkList+'</div></td></tr>';
   });
 }
+function playerRecordRows(posts){const source=playerRecordSource(posts);return source.rows(0,source.length)}
+function playerDetailSource(key,f){
+ const p=players.find(x=>x.key===key),posts=p?labPlayerPosts(p,f):[];
+ return {source:playerRecordSource(posts),count:posts.length};
+}
 function playerDetail(key){
   const p=players.find(x=>x.key===key);if(!p)return none();
-  const posts=labPlayerPosts(p,labState({view:'player',key,star:''}));
+  const {source,count}=playerDetailSource(key,labState({view:'player',key,star:''}));
   return back('players','',title('players'))+'<div class="unit-detail-hero player-detail-hero">'+playerAvatar(p)+'<div class="unit-detail-copy">'+heading(valueLabel(p.name),true)+`<p>${tr('전체 순위','総合順位')} #${p.rank} · ${tr('기록','記録')} ${p.count}</p></div></div>`+
-    '<div class="player-detail-table" data-record-count="'+posts.length+'">'+table([stageText(),countText(),dateText(),tr('링크','リンク')],playerRecordRows(posts))+'<p class="avatar-attribution"><a href="https://unavatar.io" target="_blank" rel="noopener">Avatars provided by Unavatar</a></p></div>';
+    progressiveTable('player-detail-table',[stageText(),countText(),dateText(),tr('링크','リンク')],source,count,avatarAttribution);
 }
 const mainPages=['','decks','units','players'];
 function locationRoute(){
@@ -770,7 +826,7 @@ function saveHistoryPage(){
   const snapshot={
     route:activePageKey,filters,region:pendingRegion??region,
     queries:Array.from(app.querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value})),
-    rankCount:Number(app.querySelector('.stage-ranking-table')?.dataset.stageRankCount)||0,
+    rankCount:Number(app.querySelector(progressiveSelector)?.dataset.stageRankCount)||0,
     scroll:window.scrollY
   };
   const copy=JSON.stringify(snapshot);
@@ -804,7 +860,7 @@ function restoreHistoryPage(route){
   pendingPageSnapshot=null;
   pageReady=true;
   if(!s)return;
-  const app=$('app'),rankTable=app.querySelector('.stage-ranking-table');
+  const app=$('app'),rankTable=app.querySelector(progressiveSelector);
   const count=Number(rankTable?.dataset.stageRankCount)||0;
   if(rankTable&&s.rankCount>count)appendStageRankRows(rankTable,s.rankCount-count);
   for(const q of s.queries||[]){
@@ -843,7 +899,7 @@ function updateNav(active){
 const pageMarkupCache=new Map();
 function clearRenderCache(){pageMarkupCache.clear();smartNameCache.clear()}
 function cachedPageMarkup(route,build){
-  const filters=route.view==='player'?labState(route):null;
+  const filters=['player','unit'].includes(route.view)?labState(route):null;
   const key=JSON.stringify([lang,route.view,route.key,route.star,filters?[labCategories(filters.category),filters.sort||'recent',filters.max,filters.crown,!!filters.proven]:['players','decks','units','catalog'].includes(route.view)?[route.view==='players'?region:'',labCategories(labState(route).category)]:'']);
   if(pageMarkupCache.has(key)){
     const html=pageMarkupCache.get(key);pageMarkupCache.delete(key);pageMarkupCache.set(key,html);return html;
@@ -880,7 +936,7 @@ function render(){
   }
   stopStageRankLoading();
   $('app').replaceChildren(content);
-  if(v==='decks')observeStageRanking(content.querySelector('.stage-ranking-table'));
+  observeStageRanking(content.querySelector(progressiveSelector));
   observePlayerAvatars(v==='players'||v==='player'?content:null);
   renderedRoute=route;
   applyTheme();
@@ -961,7 +1017,7 @@ function transitionPlayerFilter(next){
     if(serial!==filterSerial||locationRoute().view!=='players'||!body.isConnected)return;
     pendingRegion=null;filterAnimations=[];
     region=next;
-    body.innerHTML=playerRows().join('')||'<tr><td colspan="3">'+esc(none())+'</td></tr>';
+    resetProgressiveTable(body.closest(progressiveSelector),playerRankSourceForPage(),3);
     observePlayerAvatars(body);
     const nextPositions=[...body.querySelectorAll('tr')].map(r=>({r,before:positions.get(r.dataset.player),after:r.getBoundingClientRect().top}));
     for(const {r,before,after} of nextPositions){
@@ -1062,7 +1118,7 @@ $('app').addEventListener('click',e=>{
   }
   const button=e.target.closest('button');
   if(button?.hasAttribute('data-stage-rank-more')){
-    const container=button.closest('.stage-ranking-table'),before=labListSnapshot();appendStageRankRows(container);labListAnimate(before);
+    const container=button.closest(progressiveSelector),before=labListSnapshot();appendStageRankRows(container);labListAnimate(before);
     if(container?.querySelector('.stage-rank-more'))observeStageRanking(container);
     return;
   }
@@ -1138,10 +1194,10 @@ function renderPreservingSearch(){
   if(labKey(locationRoute())!==labKey(renderedRoute)){syncHistoryRoute();return;}
   const app=$('app');
   const queries=Array.from(app.querySelectorAll('input[data-query]'),input=>({kind:input.dataset.query,value:input.value,focused:input===document.activeElement,start:input.selectionStart,end:input.selectionEnd}));
-  const priorCount=Number(app.querySelector('.stage-ranking-table')?.dataset.stageRankCount)||0,priorScroll=window.scrollY;
+  const priorCount=Number(app.querySelector(progressiveSelector)?.dataset.stageRankCount)||0,priorScroll=window.scrollY;
   render();
   // A background translation refresh must not collapse a list already scrolled through.
-  const rankTable=app.querySelector('.stage-ranking-table');
+  const rankTable=app.querySelector(progressiveSelector);
   const count=Number(rankTable?.dataset.stageRankCount)||0;
   if(rankTable&&priorCount>count){
     appendStageRankRows(rankTable,priorCount-count);

@@ -167,9 +167,8 @@ function labControls(r){const f=labState(r),v=r.view;let s=labSelect('category',
  return labPanel(tr('필터 및 정렬','絞り込み・並び替え'),'<div class="lab-fields">'+s+'</div><div class="lab-actions">'+labBtn('reset',tr('초기화','リセット'))+'<small data-lab-count aria-live="polite"></small></div>',f.open)}
 
 function labDetail(r=locationRoute(),animate=false){const before=animate?labListSnapshot():null,f=labState(r),a=$('app');let n=0;
-
- if(r.view==='player'){const p=players.find(x=>x.key===r.key),b=a.querySelector('.player-detail-table tbody');if(!p||!b)return;const rs=labPlayerPosts(p,f);n=rs.length;b.innerHTML=playerRecordRows(rs).join('')||'<tr><td colspan="4">'+esc(none())+'</td></tr>'}
- if(r.view==='unit'){const b=a.querySelector('.unit-detail-table tbody');if(!b)return;for(const row of [...b.rows]){let k='';try{k=decodeURIComponent(row.querySelector('a[href^="#/stage/"]')?.getAttribute('href').split('/')[2]||'')}catch(_){}if(!k){row.remove();continue}row.hidden=!labCategoryMatch(stages.get(k)?.row.category,f.category);if(!row.hidden)n++}if(!n)b.insertAdjacentHTML('beforeend','<tr class="lab-empty"><td colspan="2">'+esc(none())+'</td></tr>')}
+ if(r.view==='player'){const host=a.querySelector('.player-detail-table');if(!host)return;const {source,count}=playerDetailSource(r.key,f);n=count;resetProgressiveTable(host,source,4,n)}
+ if(r.view==='unit'){const host=a.querySelector('.unit-detail-table');if(!host)return;const source=unitDetailSource(r.key,f);n=source.length;resetProgressiveTable(host,source,2,n)}
  const o=a.querySelector('[data-lab-count]');if(o)o.textContent=tr('표시 기록: ','表示件数: ')+n;labListAnimate(before)}
 // Apply category selection before generating the table, not by replacing it after mount.
 function labUnitRanking(){
@@ -184,8 +183,7 @@ function labPlayerPosts(p,f){return labSort(p.posts.filter(x=>labMatches(x,f)),f
 function labInitialDetail(c,r){
  const host=c.querySelector(r.view==='player'?'.player-detail-table':'.unit-detail-table');
  if(!host)return;
- // Player records were filtered in playerDetail; default unit lists need no DOM scan.
- if(r.view==='unit'&&(labCategories(labState(r).category).length||Number(host.dataset.recordCount)===0)){labDetail(r);return}
+ // Both detail builders apply the complete filter before rendering the first batch.
  const count=c.querySelector('[data-lab-count]');
  if(count)count.textContent=tr('표시 기록: ','表示件数: ')+host.dataset.recordCount;
 }

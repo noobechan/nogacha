@@ -1265,3 +1265,6 @@ html[lang="ko"] .han-glyph{
 @supports(content-visibility:auto){
  .unit-ranking-table .unit-icon-frame,.player-ranking-table .player-avatar,.stage-record-cards .unit-icon-frame{content-visibility:auto}
 }
+
+/* Keep progressive controls in the existing list flow, with the same fallback button. */
+.directory>.stage-rank-more,.stage-record-cards>.stage-rank-more{grid-column:1/-1;margin:0}
