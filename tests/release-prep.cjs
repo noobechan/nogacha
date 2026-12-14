@@ -151,5 +151,12 @@ assert(/:root \.detail-back-nav>a\.back\{[^}]*background-clip:padding-box;[^}]*b
 assert(/:root\[data-theme="light"\] \.detail-back-nav>a\.back\{[^}]*background-clip:padding-box;[^}]*box-shadow:none;/.test(backCss));
 console.log('PASS: decoded first-view artwork gate, restored footer, removed guide and clean back-link rims');
 
-assert(read('style-upgrade.css').includes('th>.deck-count-heading{display:inline-block;position:relative;inset-inline-start:-4px}'));
+{
+ const css=read('style-upgrade.css');
+ assert(css.includes(".stage-ranking-table .tablebox thead tr>:nth-child(3),\n.player-detail-table .tablebox thead tr>:nth-child(2){text-align:start;text-indent:0}"));
+ assert(css.includes(".stage-ranking-table .tablebox tbody tr>:nth-child(3),\n.player-detail-table .tablebox tbody tr>:nth-child(2){text-align:end;text-indent:0}"));
+ assert(css.includes('.player-detail-table .tablebox thead tr>:nth-child(3){text-align:end;text-indent:0}'));
+ assert(css.includes('.player-detail-table .tablebox tbody tr>:nth-child(3) .player-record-line{justify-content:flex-end;text-align:end}'));
+ assert(!app.includes('deck-count-heading')&&!css.includes('deck-count-heading'));
+}
 assert(read('style-upgrade.css').includes('.back-label{display:inline-block;position:relative;top:.5px;font-size:.96em;line-height:inherit}'));
