@@ -153,10 +153,24 @@ console.log('PASS: decoded first-view artwork gate, restored footer, removed gui
 
 {
  const css=read('style-upgrade.css');
- assert(css.includes(".stage-ranking-table .tablebox thead tr>:nth-child(3),\n.player-detail-table .tablebox thead tr>:nth-child(2){text-align:start;text-indent:0}"));
- assert(css.includes(".stage-ranking-table .tablebox tbody tr>:nth-child(3),\n.player-detail-table .tablebox tbody tr>:nth-child(2){text-align:end;text-indent:0}"));
- assert(css.includes('.player-detail-table .tablebox thead tr>:nth-child(3){text-align:end;text-indent:0}'));
- assert(css.includes('.player-detail-table .tablebox tbody tr>:nth-child(3) .player-record-line{justify-content:flex-end;text-align:end}'));
- assert(!app.includes('deck-count-heading')&&!css.includes('deck-count-heading'));
+ assert(css.includes('.stage-ranking-table .tablebox tr>:nth-child(3){width:1%;text-align:center;text-indent:0;padding-inline:18px}'));
+ assert(css.includes('.player-detail-table .player-record-line{display:flex;align-items:center;justify-content:center;'));
+ assert(!css.includes('.player-detail-table .tablebox thead tr>:nth-child(3)')&&!css.includes('.player-detail-table .tablebox tbody tr>:nth-child(3)'));
+ assert(css.includes('.deck-count-heading{display:inline-block;vertical-align:baseline;transform:translateX(var(--deck-heading-shift,0%))}'));
+ const source=app.slice(app.indexOf('function alignDeckHeading(root)'),app.indexOf('function observeDeckHeading(root)'));
+ // Simulate original centered stage values and start-aligned player values,
+ // at both unscaled and zoomed layouts. Only the heading receives a style write.
+ for(const scale of [1,.85,.5])for(const target of [115,103]){
+  let shift='';const sample={colSpan:1,textContent:'3'},multi={colSpan:1,textContent:'11'};
+  const table={tBodies:[{rows:[{cells:[multi]},{cells:[sample]}]}]};
+  const head={cellIndex:0,closest:()=>table};
+  const label={closest:()=>head,style:{getPropertyValue:()=>shift,setProperty:(k,v)=>{assert.equal(k,'--deck-heading-shift');shift=v},removeProperty:()=>{shift=''}},getBoundingClientRect:()=>({width:30*scale,right:(130+(parseFloat(shift)||0)*.3)*scale})};
+  const document={createRange:()=>({selectNodeContents:cell=>assert.equal(cell,sample),getBoundingClientRect:()=>({right:target*scale,width:8*scale})})};
+  const align=new Function('document',source+';return alignDeckHeading')(document);
+  const root={querySelector:()=>label};align(root);
+  assert(Math.abs(label.getBoundingClientRect().right-target*scale)<.001);
+  const before=shift;align(root);assert.equal(shift,before);
+ }
 }
+console.log('PASS: original date and numeric styles; heading-only edge alignment at multiple zoom levels');
 assert(read('style-upgrade.css').includes('.back-label{display:inline-block;position:relative;top:.5px;font-size:.96em;line-height:inherit}'));
