@@ -354,7 +354,7 @@ const unitText=()=>tr('유닛','キャラ');
 const countText=()=>tr('덱 수','枠数');
 const dateText=()=>tr('등록일','登録日');
 const heading=(s,wrap=false)=>`<h1>${wrap?wrapName(s):hanText(s)}</h1>`;
-const table=(heads,rows)=>`<div class="tablebox"><table><thead><tr>${heads.map(h=>`<th>${h===countText()?`<span class="deck-count-heading">${hanText(h)}</span>`:hanText(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${heads.length}">${none()}</td></tr>`}</tbody></table></div>`;
+const table=(heads,rows)=>`<div class="tablebox"><table><thead><tr>${heads.map(h=>`<th>${hanText(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${heads.length}">${none()}</td></tr>`}</tbody></table></div>`;
 const postLink=url=>/^https?:\/\//i.test(url)?`<a class="post-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${tr('게시물 열기','投稿を開く')}" title="${tr('게시물 열기','投稿を開く')}">🔗</a>`:'—';
 const row=(...cells)=>'<tr>'+cells.map(c=>`<td>${c}</td>`).join('')+'</tr>';
 const list=items=>`<div class="directory">${items.join('')||none()}</div>`;
@@ -653,43 +653,6 @@ function listSource(items,render,batch=STAGE_RANK_BATCH){
  return {length:items.length,batch,rows:(start,count)=>items.slice(start,start+count).map((item,i)=>render(item,start+i,items))};
 }
 function moreListMarkup(){return '<div class="stage-rank-more"><button type="button" data-stage-rank-more>'+esc(tr('더 보기','もっと見る'))+'</button></div>'}
-// Match the heading's right edge to a real rendered one-digit count, without
-// changing a table cell's width, padding, text alignment, or the numeric position.
-// Percentage translation is independent of the responsive page zoom.
-let deckHeadingObserver=null;
-function alignDeckHeading(root){
- const label=root?.querySelector?.('.deck-count-heading');
- if(!label||typeof document.createRange!=='function')return;
- const head=label.closest('th'),table=head?.closest('table'),rows=table?.tBodies[0]?.rows;
- if(!rows)return;
- let sample=null;
- for(const row of rows){
-  const cell=row.cells[head.cellIndex];
-  if(!cell||cell.colSpan!==1)continue;
-  const value=cell.textContent.trim();
-  if(!/^\d+$/.test(value))continue;
-  if(!sample)sample=cell;
-  if(/^\d$/.test(value)){sample=cell;break}
- }
- if(!sample){label.style.removeProperty('--deck-heading-shift');return}
- const range=document.createRange();range.selectNodeContents(sample);
- const numeric=range.getBoundingClientRect(),heading=label.getBoundingClientRect();
- if(!numeric.width||!heading.width)return;
- const current=parseFloat(label.style.getPropertyValue('--deck-heading-shift'))||0;
- const delta=numeric.right-heading.right;
- if(Math.abs(delta)<.02)return;
- const shift=Math.round((current+delta/heading.width*100)*1000)/1000;
- label.style.setProperty('--deck-heading-shift',shift+'%');
-}
-function observeDeckHeading(root){
- deckHeadingObserver?.disconnect();deckHeadingObserver=null;
- alignDeckHeading(root);
- const head=root?.querySelector?.('.deck-count-heading')?.closest('th');
- const table=head?.closest('table');
- if(!table||typeof ResizeObserver!=='function')return;
- deckHeadingObserver=new ResizeObserver(()=>alignDeckHeading(root));
- deckHeadingObserver.observe(table);deckHeadingObserver.observe(head);
-}
 function progressiveTable(kind,heads,source,recordCount=null,tail=''){
  const first=source.rows(0,source.batch);
  return '<div class="'+kind+'" data-list-kind="'+kind+'" data-stage-rank-count="'+first.length+'"'+(recordCount===null?'':' data-record-count="'+recordCount+'"')+'>'+table(heads,first)+(source.length>first.length?moreListMarkup():'')+tail+'</div>';
@@ -719,7 +682,6 @@ function resetProgressiveTable(host,source,columns,recordCount=null){
  progressiveSources.set(host,source);
  host.querySelector('.stage-rank-more')?.remove();
  if(rows.length<source.length)host.querySelector('.tablebox').insertAdjacentHTML('afterend',moreListMarkup());
- alignDeckHeading(host);
  observeStageRanking(host);
 }
 
@@ -757,7 +719,6 @@ function appendStageRankRows(container,count){
   else if(more)more.insertAdjacentHTML('beforebegin',next.join(''));
   else return;
   const end=start+next.length;container.dataset.stageRankCount=String(end);
-  alignDeckHeading(container);
   if(count===undefined)animateFreshItems(Array.from((body||container).children||[]).slice(start,end));
   if(container.dataset.listKind==='player-ranking-table')observePlayerAvatars(container,true);
   if(end>=source.length){more?.remove();stopStageRankLoading();}
@@ -1138,7 +1099,6 @@ function render(){
   applyTheme();
   if(loaded)labEnhance(content,route);
   restoreHistoryPage(route);
-  observeDeckHeading(content);
 }
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){
@@ -1266,7 +1226,6 @@ $('app').addEventListener('keydown',e=>{
   links[e.key==='ArrowDown'?Math.min(index+1,links.length-1):index<0?links.length-1:index-1].focus();
 });
 window.addEventListener('resize',scheduleNavIndicator,{passive:true});
-window.addEventListener('resize',()=>alignDeckHeading($('app')),{passive:true});
 if(typeof ResizeObserver==='function'){
   const observer=new ResizeObserver(scheduleNavIndicator);
   for(const a of $('nav').querySelectorAll('a[data-view]'))observer.observe(a);
@@ -1276,7 +1235,7 @@ window.addEventListener('pageshow',event=>{
   if(event.persisted){labInlineClose();syncHistoryRoute();updateTopButton();}
   scheduleNavIndicator();
 });
-if(document.fonts?.ready)document.fonts.ready.then(()=>{scheduleNavIndicator();alignDeckHeading($('app'))});
+if(document.fonts?.ready)document.fonts.ready.then(scheduleNavIndicator);
 
 // Keep tap feedback on the viewport when navigation replaces the original control.
 document.addEventListener('click',event=>{

@@ -1488,6 +1488,10 @@ body.quick-tucked{touch-action:manipulation}
 .detail-back-nav>a.back>.back-copy{line-height:inherit}
 .detail-back-nav .back-label{display:inline-block;position:relative;top:.5px;font-size:.96em;line-height:inherit}
 
-/* Move the heading glyphs only. The inline box retains its original intrinsic width,
-   and every numeric/date cell keeps the original table layout and alignment. */
-.deck-count-heading{display:inline-block;vertical-align:baseline;transform:translateX(var(--deck-heading-shift,0%))}
+/* Stable semantic column alignment: deck counts and link icons centered,
+   stage-ranking dates right-aligned, player-detail dates centered as before.
+   Do not change column sizing, padding, or typography. */
+.stage-ranking-table .tablebox tr>:nth-child(3),
+.player-detail-table .tablebox tr>:nth-child(2){text-align:center;text-indent:0}
+.player-detail-table .tablebox tr>:nth-child(3),
+.player-detail-table .tablebox tr>:nth-child(4){text-align:center;text-indent:0}

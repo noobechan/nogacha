@@ -424,5 +424,5 @@ assert(read('lab.js').includes('resetProgressiveTable(host,source,2,n)')&&read('
 console.log('PASS: progressive unit/player rankings, detail rows, full data ordering, incremental append and history count');
 
 
-assert(uirun(`(()=>{const html=back('units','',title('units'));return (html.match(/class="back-chevron"/g)||[]).length===2&&(html.match(/class="back-label"/g)||[]).length===2&&rankPage().includes('<span class="deck-count-heading">'+hanText(countText())+'</span>')&&playerDetail(players[0].key).includes('<span class="deck-count-heading">'+hanText(countText())+'</span>')})()`));
+assert(uirun(`(()=>{const html=back('units','',title('units'));return (html.match(/class="back-chevron"/g)||[]).length===2&&(html.match(/class="back-label"/g)||[]).length===2&&rankPage().includes('<th>'+hanText(countText())+'</th>')&&playerDetail(players[0].key).includes('<th>'+hanText(countText())+'</th>')})()`));
 console.log('PASS: independently styled back labels and original intrinsic table headings');
