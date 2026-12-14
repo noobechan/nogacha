@@ -42,7 +42,9 @@
   restore.textContent=ja?'ナビを表示':'하단 바 다시 표시';
   for(const link of shortcuts){
    const source=document.querySelector('#nav a[data-view="'+link.dataset.page+'"]');
-   const label=source.getAttribute('aria-label')||source.textContent;
+   // Match the compact tab text on screen and the full title for screen readers.
+   const label=source.textContent||source.getAttribute('aria-label');
+   link.setAttribute('aria-label',source.getAttribute('aria-label')||label);
    link.setAttribute('href',source.getAttribute('href'));
    const span=link.querySelector('span');
    if(span.textContent!==label)span.textContent=label;
