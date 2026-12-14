@@ -1493,15 +1493,15 @@ body.quick-tucked{touch-action:manipulation}
 .player-detail-table .tablebox tr>:nth-child(2){text-align:center;text-indent:0}
 .stage-ranking-table .deck-reference-label{display:inline-block;transform:translateX(-7px)}
 .player-detail-table .deck-reference-label{display:inline-block;transform:translateX(-7.4px)}
-/* Center a date-width reference box in the same column as the centered dates.
-   Align the heading to the start of that box, not the start of the wider cell. */
+/* Keep the existing intrinsic column geometry. The rendered date itself,
+   measured in app.js, determines the heading's final horizontal position. */
 .player-detail-table .tablebox thead tr>:nth-child(3){text-align:center;text-indent:0}
 .player-detail-table .date-reference-label{display:inline-grid;grid-template-columns:max-content;vertical-align:baseline;text-align:start}
 .player-detail-table .date-reference-label::before{
  content:"00/00/00";grid-area:1/1;visibility:hidden;font-size:1rem;font-weight:400;line-height:0;font-variant-numeric:tabular-nums
 }
 html[lang="ja"] .player-detail-table .date-reference-label::before{font-weight:500}
-.player-detail-table .date-reference-label>span{grid-area:1/1;justify-self:start}
+.player-detail-table .date-reference-label>span{grid-area:1/1;justify-self:start;transform:translateX(var(--player-date-shift,0px))}
 @media(max-width:800px){
  .player-detail-table .date-reference-label::before{font-size:inherit}
 }

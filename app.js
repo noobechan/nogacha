@@ -721,10 +721,45 @@ function appendStageRankRows(container,count){
   const end=start+next.length;container.dataset.stageRankCount=String(end);
   if(count===undefined)animateFreshItems(Array.from((body||container).children||[]).slice(start,end));
   if(container.dataset.listKind==='player-ranking-table')observePlayerAvatars(container,true);
+  if(container.dataset.listKind==='player-detail-table')alignPlayerDateHeading(container);
   if(end>=source.length){more?.remove();stopStageRankLoading();}
+}
+// Align only the player date heading with the actual rendered date text.
+let playerDateObserver=null;
+function alignPlayerDateHeading(host){
+  const label=host?.querySelector('.date-reference-label>span');
+  const lines=host?.querySelectorAll('tbody td:nth-child(3) .player-record-line');
+  const date=lines&&Array.from(lines).find(line=>/\d/.test(line.textContent));
+  if(!label||!date||!document.createRange)return;
+  const range=document.createRange();
+  range.selectNodeContents(date);
+  const target=range.getBoundingClientRect();
+  range.selectNodeContents(label);
+  const current=range.getBoundingClientRect();
+  const box=label.getBoundingClientRect(),width=parseFloat(getComputedStyle(label).width);
+  if(!target.width||!current.width||!box.width||!width)return;
+  const scale=box.width/width;
+  const previous=parseFloat(label.style.getPropertyValue('--player-date-shift'))||0;
+  const shift=previous+(target.left-current.left)/scale;
+  if(Math.abs(shift-previous)>.05)label.style.setProperty('--player-date-shift',shift.toFixed(3)+'px');
+}
+function observePlayerDateHeading(host){
+  playerDateObserver?.disconnect();playerDateObserver=null;
+  if(host?.dataset.listKind!=='player-detail-table')return;
+  const align=()=>{if(host.isConnected)alignPlayerDateHeading(host)};
+  align();
+  if(typeof ResizeObserver==='function'){
+    playerDateObserver=new ResizeObserver(align);
+    const table=host.querySelector('table');
+    const header=host.querySelector('thead th:nth-child(3)');
+    const date=host.querySelector('tbody td:nth-child(3)');
+    for(const element of [table,header,date])if(element)playerDateObserver.observe(element);
+  }
+  if(document.fonts?.ready)document.fonts.ready.then(align);
 }
 function observeStageRanking(container){
   stopStageRankLoading();
+  observePlayerDateHeading(container);
   const more=container?.querySelector('.stage-rank-more');
   if(!more||typeof IntersectionObserver!=='function')return;
   const observer=new IntersectionObserver(entries=>{

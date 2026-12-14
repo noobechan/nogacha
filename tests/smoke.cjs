@@ -428,3 +428,6 @@ assert(uirun(`(()=>{const html=back('units','',title('units'));return (html.matc
 console.log('PASS: independently styled back labels and original intrinsic table headings');
 
 assert(uirun(`playerDetail(players[0].key).includes('<span class="date-reference-label"><span>'+hanText(dateText())+'</span></span>')`));
+
+// Verify that a zoomed date heading tracks the actual date, not a guessed width.
+assert(uirun(`(()=>{let shift=0,selected;const label={style:{getPropertyValue:()=>shift+'px',setProperty:(_,v)=>{shift=parseFloat(v)}},getBoundingClientRect:()=>({width:60})},date={textContent:'26/03/27'},host={querySelector:()=>label,querySelectorAll:()=>[date]};const prevRange=document.createRange,prevStyle=globalThis.getComputedStyle;document.createRange=()=>({selectNodeContents:n=>{selected=n},getBoundingClientRect:()=>({left:selected===date?400:375+shift*1.5,width:100})});globalThis.getComputedStyle=()=>({width:'40px'});try{alignPlayerDateHeading(host);const first=shift;alignPlayerDateHeading(host);return Math.abs(first-25/1.5)<.001&&first===shift}finally{document.createRange=prevRange;globalThis.getComputedStyle=prevStyle}})()`));
