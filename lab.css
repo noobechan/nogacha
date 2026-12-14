@@ -16,6 +16,9 @@
 .lab-chart{display:grid;grid-template-columns:64px minmax(0,1fr) 34px;align-items:center;gap:7px;font-size:11px;margin:5px 0}.lab-chart i{height:7px;background:var(--muted);border-radius:5px}
 .lab-footer{justify-content:center;margin-top:7px;gap:5px}.lab-footer .lab-action,.lab-footer button{font-size:11px;padding:4px 8px}
 #lab-toast{position:fixed;z-index:100;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:10px 14px;border-radius:12px;color:var(--selected-ink);background:var(--selected-bg);font-size:13px;box-shadow:var(--shadow);overflow-wrap:anywhere}
+/* Keep the installation instructions above the fixed quick navigation. */
+#lab-toast[data-kind="install"]{bottom:calc(var(--quick-clear,73px) + 8px);z-index:951}
+
 [hidden]{display:none!important}
 @media(max-width:800px){.lab-panel{padding:10px;margin:8px 0}.lab-fields{gap:7px}.lab-field select,.lab-field input,.lab-field textarea{font-size:16px;padding:6px;min-height:34px}.lab-action,.lab-actions button{font-size:12px;padding:6px 9px}.lab-detail-tools{margin:0 0 9px}.lab-rank-filter{max-width:190px}.lab-picker{grid-column:1/-1}}
 

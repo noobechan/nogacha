@@ -58,7 +58,7 @@ for(const locale of ['kr','jp']){
  assert.equal((html.match(/class="lab-footer-label"/g)||[]).length,4);
  assert.equal((html.match(/<a class="lab-footer-control"/g)||[]).length,4);
  assert(html.includes('href="#footer-install" role="button" data-lab-action="install"'));
- assert(html.includes(locale==='kr'?'홈 화면 추가':'ホーム画面に追加'));
+ assert(html.includes(locale==='kr'?'앱으로 추가':'アプリとして追加'));
 }
 const footerCss=read('lab.css');
 assert(footerCss.includes('.footer .lab-footer>.lab-footer-control{'));
@@ -169,3 +169,6 @@ console.log('PASS: decoded first-view artwork gate, restored footer, removed gui
 }
 console.log('PASS: screenshot-reference deck heading offset, original numeric and date geometry');
 assert(read('style-upgrade.css').includes('.back-label{display:inline-block;position:relative;top:.5px;font-size:.96em;line-height:inherit}'));
+
+assert(read('lab.css').includes('#lab-toast[data-kind="install"]{bottom:calc(var(--quick-clear,73px) + 8px);z-index:951}'));
+assert(read('lab.js').includes('el.dataset.kind=kind;el.textContent=s'));
