@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=n=>fs.readFileSync(path.join(__dirname,'..',n),'utf8');
 const app=read('app.js'),lab=read('lab.js'),sw=read('sw.js'),html=read('index.html');
-for(const f of ['app.js','lab.js','sw.js','site-upgrade.js'])new vm.Script(read(f),{filename:f});
+for(const f of ['app.js','lab.js','quick-nav.js','sw.js','site-upgrade.js'])new vm.Script(read(f),{filename:f});
 const core=JSON.parse(sw.match(/const CORE=(\[[^\n]+\]);/)[1]);
 for(const m of html.matchAll(/(?:href|src)="([^"]+)"/g)){
  const url=m[1];if(/^(?:fonts\/.+\.woff2|[\w.-]+\.(?:css|js|png|webmanifest)(?:\?v=[\w.]+)?)$/.test(url))assert(core.includes(url),url+' missing from SW CORE');
@@ -86,19 +86,22 @@ console.log('PASS: all four footer items use anchor layout, install preserves ke
  api.bootStatus('retry',0,5);assert.equal(nodes['boot-retry'].hidden,true);
  api.bootResetOverall();api.bootOverallProgress('data',0);api.bootStageProgress('data',0,52,5,5);api.bootOverallProgress('index',68);api.bootMediaProgress('fonts',1,1);api.bootMediaProgress('assets',1,2);const last=[...queued.values()][0];queued.clear();if(last)last();assert.equal(nodes['boot-progress'].value,86);
  api.bootMediaProgress('assets',1,1);api.bootOverallProgress('render',98);assert.equal(nodes['boot-progress'].value,98);api.bootOverallProgress('render',95);assert.equal(nodes['boot-progress'].value,98);api.bootOverallProgress('render',100);assert.equal(nodes['boot-progress'].value,100);
- assert(read('index.html').includes('id="boot-progress-fill"'));assert(read('style-upgrade.css').includes('transition:transform .18s linear'));
+ assert(read('index.html').includes('id="boot-progress-fill"'));assert(read('style-upgrade.css').includes('transition:transform .196s linear'));
 }
 console.log('PASS: retained loading-bar progress, frame coalescing, completion and retry');
 
 /* Panel motion clips the unchanged inner text instead of fading or resizing it. */
 {
  const source=lab.slice(lab.indexOf('const labPanelAnimations='),lab.indexOf("document.addEventListener('click'",lab.indexOf('const labPanelAnimations=')));
- let height=0,animations=[],saves=0;const state={};
- const clip={scrollHeight:120,animate(frames,options){let resolve;const finished=new Promise(r=>resolve=r);const animation={frames,options,finished,resolve,cancel(){}};animations.push(animation);return animation}};
+ let animations=[],saves=0,reversals=0;const state={},motion={matches:false};
+ const clip={animate(frames,options){let resolve;const finished=new Promise(r=>resolve=r);const animation={frames,options,finished,resolve,reverse(){reversals++},cancel(){}};animations.push(animation);return animation}};
  const panel={open:false,dataset:{},isConnected:true,querySelector(s){assert.equal(s,':scope > .lab-body-clip');return clip}};
- const toggle=new Function('getComputedStyle','labState','renderedRoute','reducedMotion','queueHistoryPageSave',source+';return labTogglePanel')(()=>({height:height+'px'}),()=>state,{}, {matches:false},()=>saves++);
- height=120;toggle(panel,true);assert.deepEqual(animations[0].frames,[{height:'0px'},{height:'120px'}]);assert.equal(state.open,true);assert.equal(panel.open,true);
- height=48;toggle(panel,false);assert.deepEqual(animations[1].frames,[{height:'48px'},{height:'0px'}]);assert.equal(state.open,false);assert.equal(panel.dataset.labExpanded,'false');assert(saves>=2);
+ const toggle=new Function('labState','renderedRoute','reducedMotion','queueHistoryPageSave',source+';return labTogglePanel')(()=>state,{},motion,()=>saves++);
+ toggle(panel,true);assert.deepEqual(animations[0].frames,[{gridTemplateRows:'0fr'},{gridTemplateRows:'1fr'}]);assert.equal(state.open,true);assert.equal(panel.open,true);
+ toggle(panel,false);assert.equal(animations.length,1);assert.equal(reversals,1);assert.equal(state.open,false);assert.equal(panel.dataset.labExpanded,'false');assert(saves>=2);
+ toggle(panel,true);assert.equal(reversals,2);assert.equal(panel.dataset.labExpanded,'true');
+ motion.matches=true;toggle(panel,false);assert.equal(panel.open,false);assert.equal(panel.dataset.labExpanded,undefined);
+ assert(read('lab.css').includes('.lab-body-clip{display:grid;grid-template-rows:1fr;'));
  assert(lab.includes('class="lab-body-clip"><div class="lab-body">'));assert(read('lab.css').includes('details[data-lab-expanded]>.lab-body-clip{overflow:hidden;overflow:clip}'));
  assert(app.includes('await bootYieldPaint();await bootFinish();'));assert(app.includes('animation.finished.catch(()=>{})'));
 }

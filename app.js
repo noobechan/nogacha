@@ -81,6 +81,23 @@ function bootAvatarUrl(key){
 // The ten local category images are shared across every first view. Unit
 // thumbnails use browser lazy loading. Profiles have a separate visibility queue.
 function bootAssetList(){return Object.values(catAssets)}
+// Warm a small working set only. A slow image must never hold the homepage open.
+function warmRankingArtwork(){
+ if(typeof Image!=='function'||document.hidden||locationRoute().view)return;
+ const network=navigator.connection;
+ if(network?.saveData||/2g/.test(network?.effectiveType||''))return;
+ const urls=new Set(unitRanking().slice(0,8).map(item=>unitArtwork(item.id)));
+ const ctrl=new AbortController();
+ for(const url of urls)if(url&&!bootAssetUrls.has(url))bootDirectImage(url,ctrl.signal,'low');
+ for(const p of players.slice(0,6)){
+  const url=bootAvatarUrl(p.key);
+  if(!url||bootPlayerImages.has(p.key)||avatarPending.has(p.key))continue;
+  const task=bootDirectImage(url,ctrl.signal,'low').then(ok=>{
+   if(ok){bootPlayerImages.set(p.key,url);return url}
+  }).finally(()=>avatarPending.delete(p.key));
+  avatarPending.set(p.key,task);
+ }
+}
 // One progress paint per frame; phase changes and error/completion remain immediate.
 let bootProgressPending=null,bootProgressFrame=0,bootProgressLabel='';
 let bootOverall=0,bootMediaAssets=0,bootMediaFonts=0;
@@ -101,7 +118,7 @@ function bootCounter(ratio,error){
  }
  const start=performance.now(),from=meterValue;
  const step=now=>{
-  const part=Math.min(1,Math.max(0,(now-start)/180));
+  const part=Math.min(1,Math.max(0,(now-start)/196));
   meterValue=part===1?ratio:from+(ratio-from)*part;
   write(meterValue);
   meterFrame=part<1?requestAnimationFrame(step):0;
@@ -161,7 +178,8 @@ async function bootFinish(){
  if(meterFrame)cancelAnimationFrame(meterFrame);meterFrame=0;$('boot-count').textContent='100%';
  document.body.removeAttribute('data-site-loading');
  const wrap=document.querySelector('.wrap');if(wrap)wrap.inert=false;
- const screen=$('site-boot');if(screen){screen.setAttribute('aria-busy','false');screen.classList.add('is-finished');setTimeout(()=>{if(loaded)screen.hidden=true},260)}
+ const screen=$('site-boot');if(screen){screen.setAttribute('aria-busy','false');screen.classList.add('is-finished');setTimeout(()=>{if(loaded)screen.hidden=true},290)}
+ enterVisiblePage();
 }
 function validSheetSnapshot(v){
  if(!v||!Number.isFinite(Date.parse(v.updated))||!Array.isArray(v.records)||v.records.length<1500)return false;
@@ -199,14 +217,14 @@ function bootMergeFamilies(seed,overlay){
  }
  return families;
 }
-function bootDirectImage(url,signal){
+function bootDirectImage(url,signal,priority='auto'){
  return new Promise(resolve=>{
   if(signal.aborted){resolve(false);return}
   const img=new Image();let settled=false;
   const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);signal.removeEventListener('abort',abort);img.onload=img.onerror=null;if(ok){bootAssetImages.set(url,img);bootAssetUrls.set(url,url)}else img.removeAttribute('src');resolve(ok)};
   const abort=()=>finish(false),timer=setTimeout(abort,3500);
   signal.addEventListener('abort',abort,{once:true});
-  img.referrerPolicy='no-referrer';img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=url;
+  img.referrerPolicy='no-referrer';img.fetchPriority=priority;img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=url;
  });
 }
 // Prefer the verified manifest. Only try public account lookup if necessary.
@@ -310,8 +328,12 @@ function stageLink(r,cls='link',showMap=false,record=null,crowns=null){
 }
 const stageMapLink=(r,record=null,crowns=null)=>stageLink(r,'stage-map-link',true,record,crowns);
 const unitIconRoot='https://jarjarblink.github.io/JDB/static/img/unit_icon/';
+function unitArtwork(u){
+  const f=unitFamily(canonicalUnit(u)),file=bootIconFile(f,lang==='jp'?'ja':'kr');
+  return file&&unitIconRoot+file;
+}
 function unitIcon(u,eager=false){
-  const f=unitFamily(canonicalUnit(u)),file=bootIconFile(f,lang==='jp'?'ja':'kr'),src=file&&unitIconRoot+file;
+  const src=unitArtwork(u);
   return '<span class="unit-icon-frame" aria-hidden="true"><span class="unit-icon-placeholder">?</span>'+(src?'<img class="unit-icon" src="'+esc(src)+'" alt="" width="104" height="79" '+(eager?'loading="eager"':'loading="lazy"')+' decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true" onload="this.classList.add(\'is-loaded\')">':'')+'</span>';
 }
 function unitRarityMarkup(u){const rarity=unitRarity(u);return rarity?'<small class="unit-rarity">'+esc(rarity)+'</small>':''}
@@ -744,6 +766,7 @@ function drainProfiles(queue){
   const key=el.dataset.avatarPlayer,ready=bootPlayerImages.get(key);
   if(ready){showProfile(el,ready);continue}
   if((avatarFailures.get(key)||0)>Date.now())continue;
+  avatarFailures.delete(key);
   let task=avatarPending.get(key);
   if(!task){
    const p=players.find(p=>p.key===key);if(!p)continue;
@@ -757,7 +780,10 @@ function drainProfiles(queue){
    });
    avatarPending.set(key,task);
   }
-  task.then(url=>showProfile(el,url));
+  task.then(url=>{
+   if(url)showProfile(el,url);
+   else if(el.isConnected&&!avatarFailures.has(key)&&!avatarPending.has(key))queueProfile(el);
+  });
  }
 }
 function queueProfile(el){
@@ -775,7 +801,10 @@ function observePlayerAvatars(root,append=false){
  if(!avatarObserver)avatarObserver=new IntersectionObserver(entries=>{
   for(const e of entries)if(e.isIntersecting&&e.target.isConnected){avatarObserver?.unobserve(e.target);queueProfile(e.target)}
  },{rootMargin:'220px 0px'});
- for(const el of els)avatarObserver.observe(el);
+ for(const el of els){
+  if(bootPlayerImages.has(el.dataset.avatarPlayer))showProfile(el,bootPlayerImages.get(el.dataset.avatarPlayer));
+  else avatarObserver.observe(el);
+ }
 }
 function playerRankingLink(p){
   const name=valueLabel(p.name);
@@ -968,6 +997,7 @@ function render(){
   if($('sync').textContent)$('sync').textContent='';
   updateLanguageToggle(pendingLanguage??lang);
   updateNav(active);
+  window.quickNavigation?.sync(view,lang);
   const pages={'':home,category:()=>categoryPage(key),map:()=>mapPage(key),stage:()=>stagePage(key,star),decks:rankPage,tools:()=>labPage(key),
     units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key)};
   const content=document.createElement('div');content.className='page-content';
@@ -977,10 +1007,15 @@ function render(){
   }
   stopStageRankLoading();
   $('app').replaceChildren(content);
+  // Promote only above-the-fold portraits on first navigation and direct links.
+  const priorityCount=v==='units'?8:v==='stage'?10:0;
+  if(priorityCount)for(const img of Array.from(content.querySelectorAll('img.unit-icon')).slice(0,priorityCount)){
+    img.loading='eager';img.fetchPriority='high';
+  }
   observeStageRanking(content.querySelector(progressiveSelector));
   observePlayerAvatars(v==='players'||v==='player'?content:null);
   renderedRoute=route;
-  if(!themeTransition||themeTransition.applied)applyTheme();
+  applyTheme();
   if(loaded)labEnhance(content,route);
   restoreHistoryPage(route);
 }
@@ -996,81 +1031,46 @@ function applyTheme(){
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let pageAnimations=[],filterSerial=0,pendingRegion=null,filterAnimations=[];
-const ease='cubic-bezier(.2,.75,.25,1)';
-let themeTransition=null;
-async function switchTheme(){
-  const root=document.documentElement,theme=resolveSiteTheme(manualTheme,systemTheme.matches);
-  if(themeTransition?.theme===theme)return;
-  if(themeTransition){
-    themeTransition.motion.cancel();
-    themeTransition.layer.remove();
-    root.classList.remove('theme-crossfade');
-    themeTransition=null;
-  }
-  if(root.dataset.theme===theme||!loaded||reducedMotion.matches||document.hidden||!document.body.animate){
-    applyTheme();return;
-  }
-  // A document transition can swallow the next tap during snapshot capture.
-  // Fade a single passive layer and keep the live page interactive throughout.
-  const layer=document.createElement('div');
-  layer.className='theme-fade';layer.setAttribute('aria-hidden','true');
-  document.body.append(layer);
-  root.classList.add('theme-crossfade');
-  $('theme-toggle').dataset.active=theme==='dark'?'second':'first';
-  const change=themeTransition={theme,layer,applied:false,motion:null};
-  try{
-    change.motion=layer.animate([{opacity:0},{opacity:.9}],{duration:74,easing:'ease-in',fill:'forwards'});
-    await change.motion.finished;
-    if(themeTransition!==change)return;
-    applyTheme();change.applied=true;
-    change.motion=layer.animate([{opacity:.9},{opacity:0}],{duration:126,easing:'cubic-bezier(.16,.65,.35,1)',fill:'both'});
-    await change.motion.finished;
-  }catch{
-    if(themeTransition===change&&!change.applied)applyTheme();
-  }finally{
-    if(themeTransition===change){
-      layer.remove();root.classList.remove('theme-crossfade');themeTransition=null;
-    }
-  }
-}
+const ease='cubic-bezier(.20,.70,.25,1)';
 function clearPageMotion(){
   labCancelListMotion();
   pageAnimations.forEach(animation=>animation.cancel());pageAnimations=[];
 }
 function animatePage(reason='route'){
-  const app=$('app');
   ++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   clearPageMotion();
   if(reason==='language'){renderPreservingSearch();return;}
-  const kind=transitionKind(renderedRoute,locationRoute(),reason);
-  const animate=!reducedMotion.matches&&typeof app.animate==='function'&&!!app.firstElementChild;
   const restoring=!!pendingPageSnapshot;
   render();
   if(reason==='route'&&!restoring)window.scrollTo({top:0,left:0,behavior:'instant'});
-  if(!animate||(restoring&&window.scrollY>0))return;
-  const content=app.firstElementChild;
-  // Keep rows, their dividing lines and the table background on one layer.
-  // Short lists and multi-card layouts use a few coherent section motions.
-  const targets=[],viewport=window.innerHeight;
-  for(const el of content.children){
+  if(!(restoring&&window.scrollY>0))enterVisiblePage();
+}
+// Start at the moment the loader lets the real page show. Keep one batch of
+// layout reads separate from compositor writes, even on a restored long list.
+function enterVisiblePage(){
+  const content=$('app').firstElementChild;
+  if(!content||reducedMotion.matches||document.hidden||typeof content.animate!=='function')return;
+  const targets=[],limit=20,viewport=window.innerHeight;
+  const collect=el=>{
+    if(!el||targets.length>=limit||el.matches('.stage-rank-more'))return;
     const rect=el.getBoundingClientRect();
-    if(rect.top>=viewport)break;
-    if(!rect.height||rect.bottom<=0)continue;
-    if(rect.height>viewport*4){
-      // Never composite a long restored list just to move it a few pixels.
-      const rows=el.querySelector('tbody')?.rows||el.children;
-      for(const item of rows){
-        if(targets.length>=14||item.getBoundingClientRect().top>=viewport)break;
-        targets.push(item);
-      }
-    }else targets.push(el);
-    if(targets.length>=14)break;
+    if(rect.height&&rect.bottom>0&&rect.top<viewport)targets.push(el);
+    return rect.top>=viewport;
+  };
+  for(const section of content.children){
+    if(targets.length>=limit)break;
+    const rect=section.getBoundingClientRect();
+    if(!rect.height||rect.bottom<=0||rect.top>=viewport)continue;
+    const rows=section.matches('.directory,.stage-record-cards,.lab-history-list,#lab-results')?section.children:
+      section.querySelector('tbody')?.rows||section.querySelector('.grid,.lab-home-grid')?.children;
+    if(!rows){collect(section);continue}
+    collect(section.querySelector('thead'));
+    for(const item of rows)if(targets.length>=limit||collect(item))break;
   }
-  const x=kind==='next'?5:kind==='prev'?-5:0,y=kind==='fade'?3:7;
   pageAnimations=targets.map((el,i)=>el.animate([
-    {transform:'translate3d('+x+'px,'+y+'px,0)',opacity:el.matches('tr,thead')?1:.96},
+    {transform:'translate3d(0,8px,0)',opacity:el.matches('tr,thead')?1:.96},
     {transform:'translate3d(0,0,0)',opacity:1}
-  ],{duration:kind==='fade'?180:285,delay:Math.min(i,5)*5,easing:ease,fill:'backwards'}));
+  ],{duration:326,delay:Math.min(i,5)*5,easing:ease,fill:'backwards'}));
 }
 function transitionPage(reason='route'){animatePage(reason);}
 function transitionPlayerFilter(next){
@@ -1085,12 +1085,12 @@ function transitionPlayerFilter(next){
   labCancelListMotion();
   filterAnimations.forEach(a=>a.cancel());filterAnimations=[];pendingRegion=null;
   if(toggle){toggle.dataset.active=next==='kr'?'second':'first';toggle.querySelectorAll('button[data-region]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.region===next)));}
-  if(next===region){if(!reducedMotion.matches)for(const row of oldRows){const before=positions.get(row.dataset.player);if(before===undefined||typeof row.animate!=='function')continue;const delta=before-row.getBoundingClientRect().top;if(Math.abs(delta)>.5)filterAnimations.push(row.animate([{transform:'translateY('+delta+'px)'},{transform:'translateY(0)'}],{duration:210,easing:ease}))}return}
+  if(next===region){if(!reducedMotion.matches)for(const row of oldRows){const before=positions.get(row.dataset.player);if(before===undefined||typeof row.animate!=='function')continue;const delta=before-row.getBoundingClientRect().top;if(Math.abs(delta)>.5)filterAnimations.push(row.animate([{transform:'translateY('+delta+'px)'},{transform:'translateY(0)'}],{duration:228,easing:ease}))}return}
   if(!body||reducedMotion.matches||!body.animate){region=next;renderPreservingSearch();return}
   pendingRegion=next;
   const targetKeys=new Set(playerRankingView(next).map(p=>p.key));
   const leaving=oldRows.filter(r=>!targetKeys.has(r.dataset.player)&&nearViewport(positions.get(r.dataset.player)));
-  const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:110,easing:ease,fill:'forwards'}));
+  const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:120,easing:ease,fill:'forwards'}));
   filterAnimations=exit;
   const finish=()=>{
     if(serial!==filterSerial||locationRoute().view!=='players'||!body.isConnected)return;
@@ -1103,7 +1103,7 @@ function transitionPlayerFilter(next){
       if(!nearViewport(after)&&!(before!==undefined&&nearViewport(before)))continue;
       const delta=before===undefined?8:Math.max(-320,Math.min(320,(before-after)/(scale||1)));
       if(delta===0&&before!==undefined)continue;
-      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?.94:1},{transform:'translateY(0)',opacity:1}],{duration:300,easing:ease}));
+      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?.94:1},{transform:'translateY(0)',opacity:1}],{duration:326,easing:ease}));
     }
     const input=app.querySelector('input[data-query="player"]');if(input?.value)search(input);
   };
@@ -1160,16 +1160,16 @@ if(document.fonts?.ready)document.fonts.ready.then(scheduleNavIndicator);
 // Keep tap feedback on the viewport when navigation replaces the original control.
 document.addEventListener('click',event=>{
   const control=event.target.closest('a,button,input[type="search"]');
-  if(!control||!event.detail||reducedMotion.matches||!control.animate||control.closest('#nav,.controls,.star-selector,.lab-dual-track,.player-tabs'))return;
+  if(!control||!event.detail||reducedMotion.matches||!control.animate||control.closest('#nav,#quick-nav,.controls,.star-selector,.lab-dual-track,.player-tabs'))return;
   const pulse=document.createElement('i');
   pulse.className='tap-pulse';pulse.setAttribute('aria-hidden','true');
   pulse.style.left=event.clientX+'px';
   pulse.style.top=event.clientY+'px';
   document.body.append(pulse);
-  pulse.animate([{opacity:.34,transform:'translate(-50%,-50%) scale(.45)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.4)'}],
-    {duration:240,easing:'ease-out'}).finished.then(()=>pulse.remove(),()=>pulse.remove());
+  pulse.animate([{opacity:.6,transform:'translate(-50%,-50%) scale(.3)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.7)'}],
+    {duration:268,easing:'ease-out'}).finished.then(()=>pulse.remove(),()=>pulse.remove());
 },true);
-systemTheme.addEventListener('change',switchTheme);
+systemTheme.addEventListener('change',applyTheme);
 for(const l of ['kr','jp']) $(l).onclick=()=>{
   if((pendingLanguage??lang)===l)return;
   if(languageFrame)cancelAnimationFrame(languageFrame);
@@ -1186,7 +1186,7 @@ for(const l of ['kr','jp']) $(l).onclick=()=>{
   else languageFrame=requestAnimationFrame(()=>{languageFrame=requestAnimationFrame(commit)});
 };
 for(const id of ['light','dark']) $(id).onclick=()=>{
-  manualTheme=id;switchTheme();
+  manualTheme=id;applyTheme();
 };
 // Focus normally precedes the first IME input by several frames.
 $('app').addEventListener('focusin',e=>{
@@ -1210,9 +1210,7 @@ $('app').addEventListener('click',e=>{
   if(previous){
     if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
     e.preventDefault();
-    saveHistoryPage();
-    if(routeDepth>0){history.back();}
-    else navigateSiteHash(previous.getAttribute('href'),true);
+    goPrevious(previous.getAttribute('href'));
     return;
   }
   const button=e.target.closest('button');
@@ -1253,6 +1251,13 @@ function syncHistoryRoute(){
   routeDepth=depth;
   prepareHistoryPage(route,id,restore);
   transitionPage('route');
+}
+function goPrevious(fallback){
+  if(!loaded)return;
+  if(routeDepth>0){saveHistoryPage();history.back();return}
+  if(fallback){navigateSiteHash(fallback,true);return}
+  if(history.length>1){saveHistoryPage();history.back();return}
+  if(locationRoute().view)navigateSiteHash('#/',true);
 }
 function navigateSiteHash(target,replace=false){
   if(!loaded)return;
@@ -1367,6 +1372,7 @@ function load(){
    clearRenderCache();unitRanking();stageRanking();
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),98);
    loaded=true;render();
+   warmRankingArtwork();
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),100);
    await bootYieldPaint();await bootFinish();
   }catch(err){

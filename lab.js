@@ -14,13 +14,30 @@ function labRangeValues(k,v){const [min,max]=labRangeBounds(k);if(!Array.isArray
 function labRangeText(k,lo,hi){const [min,max]=labRangeBounds(k);if(lo===min&&hi===max)return tr('전체','すべて');const label=n=>k==='max'?n+tr('덱','枠'):crownLabel(n);return lo===hi?label(lo):label(lo)+' ~ '+label(hi)}
 function labRange(k,l,v){const [min,max]=labRangeBounds(k),[lo,hi]=labRangeValues(k,v),pct=n=>(n-min)/(max-min)*100;return '<div class="lab-range-field" data-lab-dual="'+k+'" data-lo="'+lo+'" data-hi="'+hi+'"><div class="lab-range-head"><span>'+esc(l)+'</span><output aria-live="polite">'+esc(labRangeText(k,lo,hi))+'</output></div><div class="lab-dual-track" style="--lo:'+pct(lo)+'%;--hi:'+pct(hi)+'%"><div class="lab-dual-rail"><i></i></div><button type="button" class="lab-dual-thumb" data-edge="lo" role="slider" aria-label="'+esc(l+' '+tr('최소','最小'))+'" aria-valuemin="'+min+'" aria-valuemax="'+hi+'" aria-valuenow="'+lo+'"></button><button type="button" class="lab-dual-thumb" data-edge="hi" role="slider" aria-label="'+esc(l+' '+tr('최대','最大'))+'" aria-valuemin="'+lo+'" aria-valuemax="'+max+'" aria-valuenow="'+hi+'"></button></div><div class="lab-range-ticks">'+Array.from({length:max-min+1},(_,i)=>'<span>'+(min+i)+'</span>').join('')+'</div></div>'}
 let labDrag=null;
+const rangeMotions=new WeakMap();
+function labRangeOutput(output,value){
+ if(output.textContent===value)return;
+ const current=rangeMotions.get(output);
+ if(reducedMotion.matches||typeof output.animate!=='function'){
+  current?.forEach(a=>a.cancel());output.textContent=value;return;
+ }
+ const width=output.offsetWidth;
+ current?.forEach(a=>a.cancel());
+ const label=document.createElement('span');
+ label.textContent=value;output.replaceChildren(label);
+ const target=output.offsetWidth;
+ const options={duration:176,easing:'cubic-bezier(.2,.7,.25,1)'};
+ const motions=[label.animate([{opacity:.64,transform:'translateY(2px)'},{opacity:1,transform:'translateY(0)'}],options)];
+ if(Math.abs(width-target)>1)motions.push(output.animate([{width:width+'px'},{width:target+'px'}],options));
+ rangeMotions.set(output,motions);
+}
 function labRangePaint(field,lo,hi,visualLo=lo,visualHi=hi){
  const k=field.dataset.labDual,[min,max]=labRangeBounds(k),track=field.querySelector('.lab-dual-track');
  track.style.setProperty('--lo',((visualLo-min)/(max-min)*100)+'%');
  track.style.setProperty('--hi',((visualHi-min)/(max-min)*100)+'%');
  if(Number(field.dataset.lo)===lo&&Number(field.dataset.hi)===hi)return;
  field.dataset.lo=lo;field.dataset.hi=hi;
- field.querySelector('output').textContent=labRangeText(k,lo,hi);
+ labRangeOutput(field.querySelector('output'),labRangeText(k,lo,hi));
  const low=field.querySelector('[data-edge="lo"]'),high=field.querySelector('[data-edge="hi"]');
  low.setAttribute('aria-valuenow',lo);low.setAttribute('aria-valuemax',hi);
  high.setAttribute('aria-valuenow',hi);high.setAttribute('aria-valuemin',lo);
@@ -65,7 +82,7 @@ function labListAnimate(before){
  for(const item of after){
   const frames=labMotionFrames(before.get(item.key),item);
   if(frames&&typeof item.el.animate==='function'){
-   const a=item.el.animate(frames,{duration:260,easing:'cubic-bezier(.20,.70,.25,1)'});
+   const a=item.el.animate(frames,{duration:286,easing:'cubic-bezier(.20,.70,.25,1)'});
    labListAnimations.push(a);
   }
  }
@@ -73,27 +90,32 @@ function labListAnimate(before){
 const labPanelAnimations=new WeakMap();
 function labPanelExpanded(panel){return panel.dataset.labExpanded===undefined?panel.open:panel.dataset.labExpanded==='true'}
 function labTogglePanel(panel,next=!labPanelExpanded(panel)){
- const clip=panel.querySelector(':scope > .lab-body-clip');if(!clip)return;
+ const clip=panel.querySelector(':scope > .lab-body-clip');
+ if(!clip||next===labPanelExpanded(panel))return;
  const running=labPanelAnimations.get(panel);
- const fromHeight=panel.open?parseFloat(getComputedStyle(clip).height)||0:0;
- if(running)running.cancel();
- labPanelAnimations.delete(panel);
  labState(renderedRoute).open=next;
  if(reducedMotion.matches||typeof clip.animate!=='function'){
+  labPanelAnimations.delete(panel);running?.cancel();
   delete panel.dataset.labExpanded;panel.open=next;queueHistoryPageSave();return;
  }
  panel.dataset.labExpanded=String(next);
- panel.open=true;
- // The inner body retains its full natural size, padding and opacity throughout.
- const height=parseFloat(getComputedStyle(clip).height)||clip.scrollHeight;
- const frames=[{height:fromHeight+'px'},{height:(next?height:0)+'px'}];
- const distance=Math.abs((next?height:0)-fromHeight),duration=Math.round(Math.max(110,Math.min(next?300:260,(next?300:260)*Math.sqrt(distance/Math.max(1,height)))));
- const animation=clip.animate(frames,{duration,easing:'cubic-bezier(.20,.70,.25,1)',fill:'both'});
- labPanelAnimations.set(panel,animation);
  queueHistoryPageSave();
- animation.finished.then(()=>{
-  if(labPanelAnimations.get(panel)!==animation)return;
-  labPanelAnimations.delete(panel);panel.open=next;delete panel.dataset.labExpanded;animation.cancel();
+ if(running&&running.playState!=='finished'){running.reverse();return}
+ running?.cancel();
+ panel.open=true;
+ // Both endpoints use the identical grid track as the resting layout.
+ // No CSS-pixel conversion or margin change when the animation is removed.
+ const rows=next?['0fr','1fr']:['1fr','0fr'];
+ const motion=clip.animate(rows.map(gridTemplateRows=>({gridTemplateRows})),{
+  duration:next?326:282,easing:'cubic-bezier(.20,.70,.25,1)',fill:'both'
+ });
+ labPanelAnimations.set(panel,motion);
+ motion.finished.then(()=>{
+  if(labPanelAnimations.get(panel)!==motion)return;
+  labPanelAnimations.delete(panel);
+  panel.open=labPanelExpanded(panel);
+  delete panel.dataset.labExpanded;
+  motion.cancel();
   if(panel.isConnected)queueHistoryPageSave();
  }).catch(()=>{});
 }
@@ -138,7 +160,7 @@ function labInlineClose(){
  const style=getComputedStyle(box),from={transform:style.transform,opacity:Number(style.opacity)};
  motion?.cancel();
  const direction=box.style.top==='auto'?1:-1;
- const animation=box.animate([from,{transform:'translateY('+(direction*4)+'px)',opacity:0}],{duration:150,easing:'cubic-bezier(.40,0,1,1)',fill:'both'});
+ const animation=box.animate([from,{transform:'translateY('+(direction*4)+'px)',opacity:0}],{duration:164,easing:'cubic-bezier(.40,0,1,1)',fill:'both'});
  animation.finished.then(()=>box.remove(),()=>box.remove());setTimeout(()=>box.remove(),200);
 }
 function labInlineDraw(){const s=labInline;if(!s)return;const {k,source,box,selected}=s;const multi=k==='category';
@@ -149,7 +171,7 @@ function labInlineDraw(){const s=labInline;if(!s)return;const {k,source,box,sele
  }
  box.innerHTML='<div class="lab-inline-options" role="group" aria-label="'+esc(source.label)+'">'+source.opts.map(([id,label])=>{const key=String(id),active=multi?(key?selected.has(key):!selected.size):selected.has(key);const pic=k==='category'&&id&&catAssets[id]?'<img src="'+esc(bootCategorySrc(catAssets[id]))+'" alt="">':'';return '<button type="button" class="lab-inline-option'+(active?' is-picked':'')+'" data-lab-inline-value="'+esc(key)+'" aria-pressed="'+active+'">'+pic+'<span>'+esc(label)+'</span><i aria-hidden="true">'+(active?'✓':'')+'</i></button>'}).join('')+'</div>'+(multi?'<div class="lab-inline-bottom"><span>'+esc(tr(selected.size?selected.size+'개 선택':'전체',selected.size?selected.size+'区分選択':'すべて'))+'</span><button class="lab-primary" type="button" data-lab-inline-apply>'+esc(tr('적용','適用'))+'</button></div>':'');
 }
-function labInlineOpen(k,trigger){if(labInline?.trigger===trigger){labInlineClose();return}labInlineClose();const source=labChoices.get(k);if(!source)return;const r=locationRoute(),f=labState(r),box=document.createElement('div');box.className='lab-inline-menu'+(k==='category'?' lab-category-menu':'');document.body.append(box);trigger.setAttribute('aria-expanded','true');labInline={k,source,route:r,trigger,box,selected:new Set(k==='category'?labCategories(f.category):[String(f[k]??(k==='recentMode'?'date':source.opts[0]?.[0]??''))])};labInlineDraw();labPositionMenu(box,trigger);if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof box.animate==='function'){const direction=box.style.top==='auto'?1:-1;labInline.motion=box.animate([{opacity:.94,transform:'translateY('+(direction*6)+'px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'cubic-bezier(.20,.70,.25,1)',fill:'backwards'})}}
+function labInlineOpen(k,trigger){if(labInline?.trigger===trigger){labInlineClose();return}labInlineClose();const source=labChoices.get(k);if(!source)return;const r=locationRoute(),f=labState(r),box=document.createElement('div');box.className='lab-inline-menu'+(k==='category'?' lab-category-menu':'');document.body.append(box);trigger.setAttribute('aria-expanded','true');labInline={k,source,route:r,trigger,box,selected:new Set(k==='category'?labCategories(f.category):[String(f[k]??(k==='recentMode'?'date':source.opts[0]?.[0]??''))])};labInlineDraw();labPositionMenu(box,trigger);if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof box.animate==='function'){const direction=box.style.top==='auto'?1:-1;labInline.motion=box.animate([{opacity:.94,transform:'translateY('+(direction*6)+'px)'},{opacity:1,transform:'translateY(0)'}],{duration:240,easing:'cubic-bezier(.20,.70,.25,1)',fill:'backwards'})}}
 function labRefreshSelection(){
  const before=labListSnapshot(),y=scrollY;
  const oldPanel=$('app').querySelector('.lab-detail-tools details');

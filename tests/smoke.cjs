@@ -221,8 +221,8 @@ assert(read('style-upgrade.css').includes('.tablebox table:has(.stage-map-link){
 console.log('PASS: original stage table layout restored, progressive loading retained');
 console.log('PASS: 40-row initial ranking, complete ordered batches, tie continuity, full search and incremental append');
 
-assert(read('app.js').includes("transform:'translateX(8px)'")&&read('app.js').includes("duration:110,easing:ease,fill:'forwards'"));
-assert(read('app.js').includes("duration:300,easing:ease")&&read('app.js').includes("before-after"));
+assert(read('app.js').includes("transform:'translateX(8px)'")&&read('app.js').includes("duration:120,easing:ease,fill:'forwards'"));
+assert(read('app.js').includes("duration:326,easing:ease")&&read('app.js').includes("before-after"));
 assert(read('app.js').includes("nearViewport")&&read('app.js').includes("Promise.all(exit.map"));
 assert(uirun("lang='kr';playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))&&playerRankingView('all').length>=playerRankingView('kr').length"));
 assert(uirun("lang='jp';playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))"));
@@ -377,6 +377,10 @@ assert(iconHtml.includes('icon-book-256.png?v=1')&&fs.statSync(path.join(root,'i
 
 // Language labels retain a shared font/stroke and move their contrast boundary with the thumb.
 const languageCss=read('style-upgrade.css');
+assert(languageCss.includes('color:var(--muted);-webkit-text-stroke:var(--language-label-stroke)'));
+assert(!languageCss.includes('#language-toggle>button::before'));
+assert(!read('app.js').includes('startViewTransition')&&!languageCss.includes('theme-fade'));
+assert(read('app.js').includes('enterVisiblePage();')&&read('app.js').includes("translate3d(0,8px,0)"));
 assert(languageCss.includes('html[data-theme="dark"] #language-toggle{--language-label-stroke:.56px}'));
 assert(languageCss.includes('opacity:1;transition:none;animation:none;-webkit-tap-highlight-color:transparent;'));
 assert(languageCss.includes('transition:clip-path var(--language-slide)')&&languageCss.includes('#language-toggle::before{transition:transform var(--language-slide)}'));

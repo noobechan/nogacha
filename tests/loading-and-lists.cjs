@@ -55,29 +55,24 @@ const runScripts=async()=>{
  const tests=run(`['kr','jp'].every(l=>{lang=l;location.hash='#/decks';labState().category=[];const all=searchIndex('stage');labState().category=['塔'];const towers=searchIndex('stage');return towers.length<all.length&&towers.every(x=>stages.get(x.item.id).row.category==='塔')})`);
  assert(tests);
  console.log('PASS: no cross-category search leakage');
- const layers=new Set(),frames=[];
- const root=ctx.document.documentElement;
- root.dataset={theme:'light'};root.classList={add(){},remove(){}};
- ctx.document.body={append:el=>layers.add(el),animate(){}};
- ctx.document.createElement=()=>({
-  setAttribute(){},remove(){layers.delete(this)},
-  animate(){let done,fail;const finished=new Promise((r,j)=>{done=r;fail=j});frames.push(done);return {finished,cancel:fail}}
- });
- ctx.document.getElementById=()=>({dataset:{}});
+ const root=ctx.document.documentElement,buttons={};
+ root.dataset={theme:'light'};
+ ctx.document.getElementById=k=>buttons[k]??={dataset:{},setAttribute(k,v){this[k]=String(v)}};
+ ctx.document.querySelector=()=>null;
  const app=read('app.js');
- run(`loaded=true;const reducedMotion={matches:false},systemTheme={matches:false};
- function applyTheme(){document.documentElement.dataset.theme=manualTheme}
- `+app.slice(app.indexOf('let themeTransition='),app.indexOf('function clearPageMotion(')));
- const start=theme=>run(`manualTheme='${theme}';switchTheme()`);
- const interrupted=start('dark');
- await start('light');await interrupted;
- assert.equal(layers.size,0);assert.equal(root.dataset.theme,'light');
- const normal=start('dark');
- frames.at(-1)();await new Promise(setImmediate);
- assert.equal(root.dataset.theme,'dark');
- frames.at(-1)();await normal;assert.equal(layers.size,0);
- run('reducedMotion.matches=true');await start('light');
- assert.equal(root.dataset.theme,'light');assert.equal(layers.size,0);
- console.log('PASS: interrupted theme switch, cleanup and reduced motion');
+ run("const systemTheme={matches:false};"+app.slice(app.indexOf('function applyTheme()'),app.indexOf('const reducedMotion=')));
+ run("lang='kr';manualTheme='dark';applyTheme()");
+ assert.equal(root.dataset.theme,'dark');assert.equal(buttons.dark['aria-pressed'],'true');
+ run("lang='jp';manualTheme='light';applyTheme()");
+ assert.equal(root.dataset.theme,'light');assert.equal(buttons['theme-toggle'].dataset.active,'first');
+ assert.equal(buttons.light['aria-label'],'ライトモード');
+ console.log('PASS: immediate theme selection and localized toggle without a blocking overlay');
+ const requests=[];
+ ctx.Image=class{set src(url){requests.push(url);setTimeout(()=>this.onload?.(),1)}};
+ run("location.hash='#/';warmRankingArtwork()");
+ assert(requests.some(url=>url.includes('unit_icon/'))&&requests.length<=14);
+ await new Promise(resolve=>setTimeout(resolve,8));
+ requests.length=0;ctx.navigator.connection={saveData:true};run('warmRankingArtwork()');assert.equal(requests.length,0);
+ console.log('PASS: bounded first-screen image warmup respects data saver');
 };
 runScripts().catch(e=>{console.error(e);process.exitCode=1})
