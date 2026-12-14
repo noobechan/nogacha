@@ -89,7 +89,7 @@ console.log('PASS: all four footer items use anchor layout, install preserves ke
  assert.equal(nodes['boot-progress'].value,0);
  api.bootStageProgress('data',0,52,5,5);api.bootOverallProgress('index',68);api.bootMediaProgress('fonts',1,1);api.bootMediaProgress('assets',1,2);const last=[...queued.values()][0];queued.clear();if(last)last();assert.equal(nodes['boot-progress'].value,86);
  api.bootMediaProgress('assets',1,1);api.bootOverallProgress('render',98);assert.equal(nodes['boot-progress'].value,98);api.bootOverallProgress('render',95);assert.equal(nodes['boot-progress'].value,98);api.bootOverallProgress('render',100);assert.equal(nodes['boot-progress'].value,100);
- assert(read('index.html').includes('id="boot-progress-fill"'));assert(read('style-upgrade.css').includes('transition:transform .196s linear'));
+ assert(read('index.html').includes('id="boot-progress-fill"'));assert(read('style-upgrade.css').includes('transition:transform .230s linear'));
 }
 console.log('PASS: retained loading-bar progress, frame coalescing, completion and retry');
 
@@ -133,9 +133,15 @@ console.log('PASS: retained loading-bar progress, frame coalescing, completion a
 }
 console.log('PASS: stable text during panel opening/reversal and smooth final loading transition');
 
-assert(app.includes("el.matches('tr,thead')?1:.96"));
-assert(app.includes("delay:Math.min(i,5)*5"));
+assert(app.includes("reason==='language'||el.matches('tr,thead')?1:.92"));
+assert(app.includes("delay:Math.min(i,6)*8"));
 assert(lab.includes("const style=getComputedStyle(box),from={transform:style.transform,opacity:Number(style.opacity)}"));
 assert(lab.includes("const existing=box.querySelector('.lab-inline-options')"));
 assert(!read('lab.css').includes('@keyframes labMenuDrop'));
 console.log('PASS: coordinated entrances, interruption-aware popup motion and stable selection text');
+
+assert(app.includes('await bootPrepareVisibleImages(serial)')&&app.indexOf('await bootPrepareVisibleImages(serial)')<app.lastIndexOf("bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),100)"));
+assert(app.includes('img.decode().then(()=>finish(true)')&&app.includes('Math.min(8,jobs.length)'));
+assert(read('lab.css').includes('.wrap:has(.lab-home-tools) .footer{display:block}'));
+assert(lab.includes("href('tools','guide')")&&lab.includes('function labGuide()'));
+console.log('PASS: decoded first-view artwork gate, bounded prewarm, restored footer and guide link');

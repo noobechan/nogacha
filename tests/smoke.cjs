@@ -221,8 +221,8 @@ assert(read('style-upgrade.css').includes('.tablebox table:has(.stage-map-link){
 console.log('PASS: original stage table layout restored, progressive loading retained');
 console.log('PASS: 40-row initial ranking, complete ordered batches, tie continuity, full search and incremental append');
 
-assert(read('app.js').includes("transform:'translateX(8px)'")&&read('app.js').includes("duration:120,easing:ease,fill:'forwards'"));
-assert(read('app.js').includes("duration:336,easing:ease")&&read('app.js').includes("before-after"));
+assert(read('app.js').includes("transform:'translateX(8px)'")&&read('app.js').includes("duration:140,easing:ease,fill:'forwards'"));
+assert(read('app.js').includes("duration:376,easing:ease")&&read('app.js').includes("before-after"));
 assert(read('app.js').includes("nearViewport")&&read('app.js').includes("Promise.all(exit.map"));
 assert(uirun("lang='kr';playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))&&playerRankingView('all').length>=playerRankingView('kr').length"));
 assert(uirun("lang='jp';playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))"));
@@ -278,7 +278,7 @@ assert(!read('index.html').includes('fonts.googleapis.com'));
 for(const family of ['zen-maru-gothic','m-plus-rounded-1c'])for(const weight of [400,500,700])for(const subset of ['japanese','latin','latin-ext']){const f=family+'-'+subset+'-'+weight+'-normal.woff2';assert(read('style-upgrade.css').includes('./fonts/'+f));assert(require('fs').readFileSync('fonts/'+f).subarray(0,4).toString()==='wOF2')}
 
 // Filter motion is bounded, preserves row identity, and supports reduced motion.
-assert(uirun("labMotionFrames(null,{top:10,scale:1,text:'new'})[0].opacity===.95"));
+assert(uirun("labMotionFrames(null,{top:10,scale:1,text:'new'})[0].opacity===.9"));
 assert(uirun("labMotionFrames({top:10,text:'same'},{top:10,scale:1,text:'same'})===null"));
 assert(uirun("labMotionFrames({top:50,text:'a'},{top:20,scale:1,text:'a'})[0].transform==='translateY(30px)'"));
 assert(uirun("labPanelExpanded({open:true,dataset:{labExpanded:'false'}})===false&&labPanelExpanded({open:false,dataset:{labExpanded:'true'}})===true"));
@@ -325,7 +325,7 @@ assert(uirun("(()=>{const f=bootMergeFamilies({a:{id:1,rarity:0,final:{ja:'x'},i
 assert(uirun("(()=>{bootAssetsReady=true;bootAssetUrls.set('sample','blob:sample');try{return bootAssetSrc('sample')==='blob:sample'&&bootAssetSrc('missing')===''&&bootCategorySrc('missing').startsWith('data:image/')}finally{bootAssetsReady=false;bootAssetUrls.clear()}})()"));
 assert(uirun("bootAssetList().length===10&&bootAssetList().every(url=>url.startsWith('assets/categories/'))"));
 assert(read('app.js').includes('await media;')&&read('app.js').indexOf('await media;')<read('app.js').lastIndexOf('loaded=true;render();'));
-console.log('PASS: atomic data snapshot, only local icons on the critical path');
+console.log('PASS: atomic data snapshot and local category asset manifest');
 
 // Profile fallback is completed during startup, not when a player page opens.
 const profileFallbackTest=(async()=>{
@@ -347,11 +347,12 @@ assert(uirun("unitIcon('狂乱ゴム').includes('loading=\"lazy\"')&&unitIcon('�
  await profileFallbackTest;
  const sources=Object.fromEntries(['data.json','translations.json','unit-families.json','jdb-translations.json','player-avatars.json'].map(name=>[name,JSON.parse(read(name))]));
  ui.bootFixtureSources=sources;
- let releaseAssets,releaseData;
+ let releaseAssets,releaseData,releaseVisible;
  const assetsPending=new Promise(resolve=>{releaseAssets=resolve});
  const waitingForData=new Promise(resolve=>{releaseData=resolve});
- ui.bootTest={reads:[],renders:[],progress:[],finished:0,begin:0,images:0,fonts:0,waitingForData,assets(){this.images++;return assetsPending}};
- uirun("loaded=false;startupPromise=null;bootBegin=()=>{bootTest.begin++;bootResetOverall()};bootStatus=(label,done,total,error)=>bootTest.progress.push({label,done,total,error});bootFinish=()=>bootTest.finished++;render=()=>bootTest.renders.push(loaded);bootJson=async(path,validate)=>{bootTest.reads.push(path);await bootTest.waitingForData;const v=bootFixtureSources[path];if(!validate(v))throw Error(path);return v};bootPreloadAssets=()=>bootTest.assets();bootPreloadFonts=async()=>{bootTest.fonts++}");
+ const visiblePending=new Promise(resolve=>{releaseVisible=resolve});
+ ui.bootTest={reads:[],renders:[],progress:[],finished:0,begin:0,images:0,fonts:0,visible:0,waitingForData,visiblePending,assets(){this.images++;return assetsPending}};
+ uirun("loaded=false;startupPromise=null;bootBegin=()=>{bootTest.begin++;bootResetOverall()};bootStatus=(label,done,total,error)=>bootTest.progress.push({label,done,total,error});bootFinish=()=>bootTest.finished++;render=()=>bootTest.renders.push(loaded);bootJson=async(path,validate)=>{bootTest.reads.push(path);await bootTest.waitingForData;const v=bootFixtureSources[path];if(!validate(v))throw Error(path);return v};bootPreloadAssets=()=>bootTest.assets();bootPreloadFonts=async()=>{bootTest.fonts++};bootPrepareVisibleImages=()=>{bootTest.visible++;return bootTest.visiblePending}");
  const source=read('app.js');const start=source.lastIndexOf('function load(){');
  vm.runInContext(source.slice(start,source.lastIndexOf('\nload();')),ui);
  const one=uirun('load()'),two=uirun('load()');assert.equal(one,two);
@@ -362,7 +363,9 @@ assert(uirun("unitIcon('狂乱ゴム').includes('loading=\"lazy\"')&&unitIcon('�
  await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(ui.bootTest.renders,[false]);assert.equal(uirun('loaded'),false);
  assert.equal(ui.bootTest.reads.length,5);assert.equal(new Set(ui.bootTest.reads).size,5);
- releaseAssets();await one;
+ releaseAssets();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(ui.bootTest.visible,1);assert.equal(ui.bootTest.finished,0);assert(uirun('bootOverall')<100);
+ releaseVisible();await one;
  assert.equal(uirun('loaded'),true);assert.deepEqual(ui.bootTest.renders,[false,true]);assert.equal(ui.bootTest.finished,1);
  assert(ui.bootTest.progress.every((v,i,all)=>v.total===100&&(i===0||v.done>=all[i-1].done)));
  assert.equal(ui.bootTest.progress.at(-1).done,100);assert(ui.bootTest.progress.slice(0,-1).every(v=>v.done<100));
@@ -396,7 +399,7 @@ const languageCss=read('style-upgrade.css');
 assert(languageCss.includes('color:var(--muted);-webkit-text-stroke:var(--language-label-stroke)'));
 assert(!languageCss.includes('#language-toggle>button::before'));
 assert(!read('app.js').includes('startViewTransition')&&!languageCss.includes('theme-fade'));
-assert(read('app.js').includes('enterVisiblePage();')&&read('app.js').includes("translate3d(0,8px,0)"));
+assert(read('app.js').includes('enterVisiblePage();')&&read('app.js').includes("(reason==='language'?4:12)"));
 assert(languageCss.includes('html[data-theme="dark"] #language-toggle{--language-label-stroke:.56px}'));
 assert(languageCss.includes('opacity:1;transition:none;animation:none;-webkit-tap-highlight-color:transparent;'));
 assert(languageCss.includes('transition:clip-path var(--language-slide)')&&languageCss.includes('#language-toggle::before{transition:transform var(--language-slide)}'));
@@ -419,3 +422,6 @@ assert(uirun(`(()=>{let html='';const s=unitRankSourceForPage(),host={isConnecte
 assert(read('app.js').includes('app.querySelector(progressiveSelector)?.dataset.stageRankCount')&&read('app.js').includes('appendStageRankRows(rankTable,s.rankCount-count)'));
 assert(read('lab.js').includes('resetProgressiveTable(host,source,2,n)')&&read('lab.js').includes('resetProgressiveTable(host,source,4,n)'));
 console.log('PASS: progressive unit/player rankings, detail rows, full data ordering, incremental append and history count');
+
+assert(uirun("(()=>{const previous=lang;try{lang='kr';const kr=labPage('guide');lang='jp';const jp=labPage('guide');return kr.includes('사이트 사용법')&&jp.replace(/<[^>]+>/g,'').includes('サイトの使い方')&&(kr.match(/class=\"lab-panel lab-standard lab-guide-section\"/g)||[]).length===9&&(jp.match(/class=\"lab-panel lab-standard lab-guide-section\"/g)||[]).length===9&&kr.includes('#/tools/combo')&&jp.includes('#/tools/history')}finally{lang=previous}})()"));
+console.log('PASS: localized nine-section usage guide and internal navigation links');

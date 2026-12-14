@@ -113,7 +113,7 @@ html[lang="ja"] body{-webkit-text-stroke:var(--light-ink-boost, 0px) currentColo
 .controls{gap:7px;flex:none}
 .controls .seg-toggle{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,var(--segment-width));gap:1px;padding:2px;margin:0;border:1px solid var(--line);border-radius:24px;background:var(--soft);--segment-width:29px;--segment-height:29px;--segment-active:var(--raised)}
 .controls .language{--segment-width:36px;--segment-active:var(--wash)}
-.controls .seg-toggle::before{content:"";position:absolute;z-index:0;top:2px;left:2px;width:var(--segment-width);height:var(--segment-height);border-radius:22px;background:var(--segment-active);box-shadow:var(--shadow);transform:translateX(0);transition:transform .345s cubic-bezier(.20,.70,.25,1),background-color .24s,box-shadow .24s;pointer-events:none}
+.controls .seg-toggle::before{content:"";position:absolute;z-index:0;top:2px;left:2px;width:var(--segment-width);height:var(--segment-height);border-radius:22px;background:var(--segment-active);box-shadow:var(--shadow);transform:translateX(0);transition:transform .382s cubic-bezier(.20,.70,.25,1),background-color .24s,box-shadow .24s;pointer-events:none}
 .controls .seg-toggle[data-active="second"]::before{transform:translateX(calc(100% + 1px))}
 .controls .seg-toggle button,.controls .seg-toggle button[aria-pressed=true]{position:relative;z-index:1;display:grid;place-items:center;width:var(--segment-width);height:var(--segment-height);min-height:var(--segment-height);padding:0;border:0;border-radius:22px;background:transparent;box-shadow:none;color:var(--muted);transition:color .24s;transform:none}
 .controls .seg-toggle button[aria-pressed=true]{color:var(--ink)}
@@ -340,7 +340,7 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:Square
 html[lang="ja"] .player-detail-table .stage-map-title{font-weight:500;-webkit-text-stroke:calc(.12px + var(--light-ink-boost, 0px)) currentColor}
 .stage-ranking-table .tablebox,.unit-ranking-table .tablebox{margin-top:18px}
 .player-tabs.seg-toggle{position:relative;isolation:isolate;display:inline-grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;padding:2px;margin:8px 0 0;border:1px solid var(--line);border-radius:24px;background:var(--soft);max-width:100%}
-.player-tabs.seg-toggle::before{content:"";position:absolute;z-index:0;top:2px;bottom:2px;left:2px;width:calc((100% - 5px)/2);border-radius:22px;background:var(--raised);box-shadow:inset 0 1px 0 var(--edge),0 2px 4px var(--shade);transform:translateX(0);transition:transform .345s cubic-bezier(.20,.70,.25,1),background-color .24s,box-shadow .24s;pointer-events:none}
+.player-tabs.seg-toggle::before{content:"";position:absolute;z-index:0;top:2px;bottom:2px;left:2px;width:calc((100% - 5px)/2);border-radius:22px;background:var(--raised);box-shadow:inset 0 1px 0 var(--edge),0 2px 4px var(--shade);transform:translateX(0);transition:transform .382s cubic-bezier(.20,.70,.25,1),background-color .24s,box-shadow .24s;pointer-events:none}
 .player-tabs.seg-toggle[data-active="second"]::before{transform:translateX(calc(100% + 1px))}
 .player-tabs.seg-toggle button,.player-tabs.seg-toggle button[aria-pressed=true]{position:relative;z-index:1;min-height:29px;min-width:0;padding:5px 13px;border:0;border-radius:22px;background:transparent;box-shadow:none;color:var(--muted);font-size:13px;line-height:1.35;white-space:normal;transition:color .24s;transform:none}
 .player-tabs.seg-toggle button[aria-pressed=true]{color:var(--ink)}
@@ -877,7 +877,7 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
   flex-wrap:inherit;gap:inherit;padding:inherit;font-style:normal;
   pointer-events:none;user-select:none;visibility:hidden;
   clip-path:inset(0 100% 0 0 round 10px);
-  background:var(--selected-bg);transition:clip-path .332s cubic-bezier(.20,.70,.25,1)
+  background:var(--selected-bg);transition:clip-path .370s cubic-bezier(.20,.70,.25,1)
  }
  .site-nav.nav-ready .nav-indicator{visibility:visible}
  .site-nav.nav-ready a[aria-current=page]{
@@ -1192,14 +1192,14 @@ body[data-site-loading] .wrap{visibility:hidden;pointer-events:none}
 /* Keep the native progress semantics, but paint the moving bar without layout changes. */
 #boot-progress-track{position:relative;display:block;flex:none;width:min(100%,55vw);height:6px;border-radius:999px;overflow:hidden;background:var(--wash);margin-top:7px;isolation:isolate}
 #boot-progress{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;opacity:0;pointer-events:none}
-#boot-progress-fill{position:absolute;inset:0;background:linear-gradient(90deg,var(--accent),var(--ink));border-radius:999px;transform:scaleX(0);transform-origin:left center;transition:transform .196s linear;will-change:transform;pointer-events:none}
+#boot-progress-fill{position:absolute;inset:0;background:linear-gradient(90deg,var(--accent),var(--ink));border-radius:999px;transform:scaleX(0);transform-origin:left center;transition:transform .230s linear;will-change:transform;pointer-events:none}
 #boot-count{font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums;min-width:4ch;line-height:1.3}
 #boot-retry{margin-top:10px;padding:9px 18px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}
 @media(prefers-reduced-motion:reduce){#site-boot,#boot-progress-fill{transition:none}}
 
 /* Keep a real, permanently painted KR / JP label under a single ink mask.
    The thumb and its contrast edge share timing; the glyphs never crossfade. */
-#language-toggle{--language-label-stroke:calc(.12px + var(--light-ink-boost, 0px));--language-slide:.328s cubic-bezier(.20,.70,.25,1)}
+#language-toggle{--language-label-stroke:calc(.12px + var(--light-ink-boost, 0px));--language-slide:.365s cubic-bezier(.20,.70,.25,1)}
 html[data-theme="dark"] #language-toggle{--language-label-stroke:.56px}
 #language-toggle>button,#language-toggle>button[aria-pressed=true]{
  font:500 13px/1.55 SquareRound,system-ui,sans-serif;font-synthesis:none;letter-spacing:normal;
@@ -1265,7 +1265,7 @@ html[lang="ko"] .han-glyph{
 .query input::placeholder{opacity:1}
 .query input:focus{outline:none;border-color:var(--accent)}
 .hero-copy>.suggestions:not(:empty){margin-block:7px 10px}
-.suggestions:not(:empty){overscroll-behavior-y:contain;animation:arrive .19s cubic-bezier(.20,.70,.25,1)}
+.suggestions:not(:empty){overscroll-behavior-y:contain;animation:arrive .23s cubic-bezier(.20,.70,.25,1)}
 /* Preserve category order, including the final two items at tablet widths. */
 .home-categories{container-type:inline-size}
 .home-categories .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1337,7 +1337,7 @@ html[lang="ko"] .han-glyph{
  background:linear-gradient(145deg,var(--soft),var(--wash))
 }
 .unit-icon-frame:has(.unit-icon:not([hidden]):not(.is-loaded)) .unit-icon-placeholder{visibility:hidden}
-.unit-icon,.player-avatar img{transition:opacity .155s ease-out}
+.unit-icon,.player-avatar img{transition:opacity .19s ease-out}
 @media(forced-colors:active){.query input:focus{outline:2px solid Highlight}}
 
 /* The same script-specific faces and role weights in both languages. */
@@ -1388,8 +1388,8 @@ body[data-site-loading] #quick-nav{display:none}
 #quick-nav{
  --pull:0px;--flight:cubic-bezier(.19,.72,.23,1);
  position:fixed;z-index:950;inset:auto 0 var(--quick-edge);margin-inline:auto;
- width:min(196px,calc(100vw - 52px));isolation:isolate;color:var(--ink);
- transform:translate3d(0,var(--pull),0);transition:transform .34s var(--flight),opacity .22s ease-out;
+ width:min(224px,calc(100vw - 40px));isolation:isolate;color:var(--ink);
+ transform:translate3d(0,var(--pull),0);transition:transform .38s var(--flight),opacity .25s ease-out;
  -webkit-tap-highlight-color:transparent;pointer-events:none;
 }
 #quick-nav.is-dragging{transition:none}
@@ -1424,12 +1424,12 @@ body.quick-tucked{touch-action:manipulation}
  max-height:calc(100dvh - 86px - var(--quick-edge) - env(safe-area-inset-top,0px));
  overflow-y:auto;overscroll-behavior:contain;
  pointer-events:none;visibility:hidden;opacity:0;
- transform-origin:18% 100%;transform:translateY(9px) scale(.91,.62);
- transition:transform .21s ease-in,opacity .16s ease-in,visibility 0s .21s
+ transform-origin:18% 100%;transform:translateY(12px) scale(.96);
+ transition:transform .24s ease-in,opacity .20s ease-in,visibility 0s .24s
 }
 #quick-nav.is-open .quick-menu{
  visibility:visible;pointer-events:auto;opacity:1;transform:translateY(0) scale(1);
- transition:transform .34s var(--flight),opacity .18s ease-out,visibility 0s
+ transition:transform .38s var(--flight),opacity .24s ease-out,visibility 0s
 }
 #quick-nav .quick-menu>a{
  display:grid;grid-template-columns:20px 1fr 7px;align-items:center;gap:10px;
@@ -1447,10 +1447,23 @@ body.quick-tucked{touch-action:manipulation}
  .quick-bar>:is(a,button):hover,.quick-menu>a:hover{background-color:var(--hover)}
 }
 @media(max-width:360px){
- #quick-nav{width:176px}
+ #quick-nav{width:min(200px,calc(100vw - 40px))}
  body:not(.quick-tucked) #to-top{bottom:calc(var(--quick-edge) + 66px)}
  #quick-nav .quick-menu>a{font-size:12px;gap:7px}
 }
 @media(prefers-reduced-motion:reduce){
  #quick-nav,#quick-nav *{transition:none!important}
+}
+
+/* Fine optical alignment; no changes to the search box or hero dimensions. */
+.hero-copy>h1{position:relative;inset-inline-start:1px;top:.8px}
+@media(max-width:800px){.unit-detail-hero:not(.stage-detail-hero)>.unit-icon-frame{width:clamp(96px,15.5vw,150px)}}
+@media(min-width:801px){.unit-detail-hero:not(.stage-detail-hero)>.unit-icon-frame{width:clamp(82px,12.5vw,120px)}}
+/* Consistent press, focus, and color transitions across interactive controls. */
+@media(prefers-reduced-motion:no-preference){
+ :is(a,button,input,textarea,select,summary,.lab-choice,.lab-inline-option,.lab-guide-action){transition-timing-function:cubic-bezier(.20,.70,.25,1)}
+ :is(.lab-panel,.lab-standard,.stage-record-card,.unit-detail-hero,.quick-bar,.quick-menu){transition:background-color .27s,color .27s,border-color .27s,box-shadow .27s}
+ :is(.lab-action,.lab-primary,.lab-choice,.post-link,.lab-guide-action):active{transform:translateY(1px) scale(.98)}
+ .quick-bar>:is(a,button),#quick-nav .quick-menu>a{transition:transform .21s cubic-bezier(.20,.70,.25,1),background-color .22s}
+ .query input,.lab-field :is(input,textarea,select){transition:background-color .26s,color .26s,border-color .26s,box-shadow .26s}
 }

@@ -81,22 +81,70 @@ function bootAvatarUrl(key){
 // The ten local category images are shared across every first view. Unit
 // thumbnails use browser lazy loading. Profiles have a separate visibility queue.
 function bootAssetList(){return Object.values(catAssets)}
-// Warm a small working set only. A slow image must never hold the homepage open.
-function warmRankingArtwork(){
- if(typeof Image!=='function'||document.hidden||locationRoute().view)return;
- const network=navigator.connection;
- if(network?.saveData||/2g/.test(network?.effectiveType||''))return;
- const urls=new Set(unitRanking().slice(0,8).map(item=>unitArtwork(item.id)));
- const ctrl=new AbortController();
- for(const url of urls)if(url&&!bootAssetUrls.has(url))bootDirectImage(url,ctrl.signal,'low');
- for(const p of players.slice(0,6)){
-  const url=bootAvatarUrl(p.key);
-  if(!url||bootPlayerImages.has(p.key)||avatarPending.has(p.key))continue;
-  const task=bootDirectImage(url,ctrl.signal,'low').then(ok=>{
-   if(ok){bootPlayerImages.set(p.key,url);return url}
-  }).finally(()=>avatarPending.delete(p.key));
-  avatarPending.set(p.key,task);
+// Prepare the actual entry route first, then the common ranking artwork.
+// Keep external hosts bounded: a missing portrait must not prevent access.
+async function warmRankingArtwork(serial=startupSerial){
+ if(typeof Image!=='function'||document.hidden)return;
+ const route=locationRoute(),jobs=[],seen=new Set(),addUnit=(id,priority='auto')=>{
+  const url=unitArtwork(id);if(!url||seen.has(url))return;
+  seen.add(url);jobs.push({url,priority});
+ };
+ const addPlayer=(p,priority='auto')=>{
+  if(!p)return;const url=bootAvatarUrl(p.key);if(!url||seen.has(url))return;
+  seen.add(url);jobs.push({url,priority,key:p.key});
+ };
+ if(route.view==='unit')addUnit(route.key,'high');
+ if(route.view==='stage'){
+  const g=stages.get(route.key),crown=Number(route.star)||[...(g?.crowns.keys()||[])].sort((x,y)=>x-y)[0];
+  for(const row of (g?.crowns.get(crown)||[]).slice(0,12))for(const id of recordUnitKeys(row.units))if(isUnit(id))addUnit(id,'high');
  }
+ if(route.view==='player')addPlayer(players.find(p=>p.key===route.key),'high');
+ if(route.view==='tools'&&route.key==='history')for(const item of labRead('recent',[])){
+  if(item.view==='unit')addUnit(item.key,'high');
+  if(item.view==='player')addPlayer(players.find(p=>p.key===item.key),'high');
+ }
+ for(const entry of unitRanking().slice(0,40))addUnit(entry.id,route.view==='units'?'high':'auto');
+ for(const p of players.slice(0,32))addPlayer(p,route.view==='players'?'high':'auto');
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),6500);
+ let next=0,ready=0;
+ const worker=async()=>{
+  while(!ctrl.signal.aborted&&serial===startupSerial&&next<jobs.length){
+   const j=jobs[next++];
+   if(await bootDirectImage(j.url,ctrl.signal,j.priority)){
+    ready++;if(j.key)bootPlayerImages.set(j.key,bootAssetUrls.get(j.url)||j.url);
+   }
+  }
+ };
+ try{await Promise.allSettled(Array.from({length:Math.min(8,jobs.length)},worker))}
+ finally{clearTimeout(timer)}
+ if(serial===startupSerial)window.NogachaStartupArtwork={requested:jobs.length,ready};
+}
+function waitForDrawableImage(img){
+ img.loading='eager';img.fetchPriority='high';
+ const finish=()=>{if(img.naturalWidth&&img.classList.contains('unit-icon'))img.classList.add('is-loaded');return !!img.naturalWidth};
+ if(typeof img.decode==='function')return img.decode().then(finish,finish);
+ if(img.complete)return Promise.resolve(finish());
+ return new Promise(resolve=>{const done=()=>{img.removeEventListener('load',done);img.removeEventListener('error',done);resolve(finish())};img.addEventListener('load',done,{once:true});img.addEventListener('error',done,{once:true})});
+}
+// Wait for real pixels in the first viewport, including direct detail URLs.
+// Leave ordinary image fallback intact when a third-party host times out.
+async function bootPrepareVisibleImages(serial=startupSerial){
+ if(typeof Image!=='function'||document.hidden)return;
+ const root=$('app');if(!root)return;
+ const viewport=window.innerHeight||document.documentElement.clientHeight,visible=el=>{
+  const r=el.getBoundingClientRect();return r.height>0&&r.bottom>0&&r.top<viewport+120;
+ };
+ const ctrl=new AbortController();let timer;
+ const tasks=Array.from(root.querySelectorAll('img')).filter(visible).map(waitForDrawableImage);
+ const profiles=Array.from(root.querySelectorAll('.player-avatar[data-avatar-player]')).filter(el=>visible(el)&&!el.querySelector('img'));
+ for(const el of profiles){
+  const key=el.dataset.avatarPlayer,p=players.find(p=>p.key===key);if(!p)continue;
+  let task=avatarPending.get(key);
+  if(!task){task=bootLoadPlayer(p,ctrl.signal).then(()=>bootPlayerImages.get(key)).catch(()=>undefined).finally(()=>{if(avatarPending.get(key)===task)avatarPending.delete(key)});avatarPending.set(key,task)}
+  tasks.push(task.then(url=>{if(serial!==startupSerial||!url||!el.isConnected)return false;showProfile(el,url);const img=el.querySelector('img');return img?waitForDrawableImage(img):false}));
+ }
+ try{await Promise.race([Promise.allSettled(tasks),new Promise(resolve=>{timer=setTimeout(resolve,4200)})])}
+ finally{clearTimeout(timer);ctrl.abort()}
 }
 // One progress paint per frame; phase changes and error/completion remain immediate.
 let bootProgressPending=null,bootProgressFrame=0,bootProgressLabel='';
@@ -126,7 +174,7 @@ function bootCounter(ratio,error){
  }
  const start=performance.now(),from=meterValue;
  const step=now=>{
-  const part=Math.min(1,Math.max(0,(now-start)/196));
+  const part=Math.min(1,Math.max(0,(now-start)/230));
   meterValue=part===1?ratio:from+(ratio-from)*part;
   write(meterValue);
   meterFrame=part<1?requestAnimationFrame(step):0;
@@ -228,20 +276,20 @@ function bootMergeFamilies(seed,overlay){
 function bootDirectImage(url,signal,priority='auto'){
  return new Promise(resolve=>{
   if(signal.aborted){resolve(false);return}
+  if(bootAssetImages.has(url)&&bootAssetUrls.has(url)){resolve(true);return}
   const img=new Image(),serial=startupSerial;let settled=false;
   const finish=ok=>{
    if(settled)return;
    settled=true;clearTimeout(timer);signal.removeEventListener('abort',abort);img.onload=img.onerror=null;
    if(ok&&serial===startupSerial){
     bootAssetImages.set(url,img);bootAssetUrls.set(url,url);
-    // Let the browser prepare the pixels without gating the loading screen.
-    img.decode?.().catch(()=>{});
+
    }else img.removeAttribute('src');
    resolve(ok&&serial===startupSerial);
   };
-  const abort=()=>finish(false),timer=setTimeout(abort,3500);
+  const abort=()=>finish(false),timer=setTimeout(abort,priority==='high'?6200:4500);
   signal.addEventListener('abort',abort,{once:true});
-  img.decoding='async';img.referrerPolicy='no-referrer';img.fetchPriority=priority;img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=url;
+  img.decoding='async';img.referrerPolicy='no-referrer';img.fetchPriority=priority;img.onload=()=>{if(typeof img.decode==='function')img.decode().then(()=>finish(true),()=>finish(!!img.naturalWidth));else finish(true)};img.onerror=()=>finish(false);img.src=url;
  });
 }
 // Prefer the verified manifest. Only try public account lookup if necessary.
@@ -263,7 +311,7 @@ async function bootLoadPlayer(p,signal){
 async function bootPreloadAssets(serial=startupSerial){
  const urls=bootAssetList(),ctrl=new AbortController();
  let done=0;
- const timer=setTimeout(()=>ctrl.abort(),1800);
+ const timer=setTimeout(()=>ctrl.abort(),4500);
  try{
   await Promise.all(urls.map(async url=>{
    try{await bootDirectImage(url,ctrl.signal)}
@@ -526,7 +574,10 @@ function search(input){
     const meta=searchResultMeta(kind,item);
     return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+wrapName(item.label)+'</span>'+(meta?'<small class="search-meta">'+hanText(meta)+'</small>':'')+'</a>';
   }).join(''):'<span class="search-empty">'+esc(tr('검색 결과 없음','検索結果なし'))+'</span>')+'</div>';
-  box.innerHTML=group(tr('검색 결과','検索結果'),[...direct,...similar],'direct-results');
+  const markup=group(tr('검색 결과','検索結果'),[...direct,...similar],'direct-results');
+  if(box.innerHTML===markup)return;
+  const hadResults=!!box.firstElementChild;box.innerHTML=markup;
+  if(hadResults&&box.querySelectorAll)animateFreshItems(box.querySelectorAll('.search-result'),6);
   if(kind==='player')observePlayerAvatars(box,true);
 }
 const catAssets = {
@@ -649,6 +700,13 @@ function stopStageRankLoading(){
   if(stageRankFrame)cancelAnimationFrame(stageRankFrame);
   stageRankFrame=0;
 }
+// Extra result batches use the same visual language without animating offscreen rows.
+function animateFreshItems(nodes,limit=8){
+ if(typeof reducedMotion==='undefined'||reducedMotion.matches||document.hidden||document.body?.hasAttribute('data-site-loading'))return;
+ const targets=[];
+ for(const el of nodes||[]){if(targets.length>=limit)break;if(!el?.getBoundingClientRect||typeof el.animate!=='function')continue;const r=el.getBoundingClientRect();if(r.height&&r.bottom>0&&r.top<window.innerHeight+40)targets.push(el)}
+ for(const [i,el] of targets.entries())el.animate([{transform:'translate3d(0,7px,0)',opacity:el.matches('tr')?1:.92},{transform:'translate3d(0,0,0)',opacity:1}],{duration:300,delay:Math.min(i,4)*8,easing:'cubic-bezier(.20,.70,.25,1)',fill:'backwards'});
+}
 function appendStageRankRows(container,count){
   if(!container?.isConnected)return;
   const source=progressiveSource(container);if(!source)return;
@@ -660,6 +718,7 @@ function appendStageRankRows(container,count){
   else if(more)more.insertAdjacentHTML('beforebegin',next.join(''));
   else return;
   const end=start+next.length;container.dataset.stageRankCount=String(end);
+  if(count===undefined)animateFreshItems(Array.from((body||container).children||[]).slice(start,end));
   if(container.dataset.listKind==='player-ranking-table')observePlayerAvatars(container,true);
   if(end>=source.length){more?.remove();stopStageRankLoading();}
 }
@@ -1027,7 +1086,7 @@ function render(){
   stopStageRankLoading();
   $('app').replaceChildren(content);
   // Promote only above-the-fold portraits on first navigation and direct links.
-  const priorityCount=v==='units'?8:v==='stage'?10:0;
+  const priorityCount=v==='units'?16:v==='stage'?20:v==='unit'?1:0;
   if(priorityCount)for(const img of Array.from(content.querySelectorAll('img.unit-icon')).slice(0,priorityCount)){
     img.loading='eager';img.fetchPriority='high';
     // A cached portrait can already be drawable before its load event runs.
@@ -1060,7 +1119,7 @@ function clearPageMotion(){
 function animatePage(reason='route'){
   ++filterSerial;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   clearPageMotion();
-  if(reason==='language'){renderPreservingSearch();return;}
+  if(reason==='language'){renderPreservingSearch();enterVisiblePage('language');return;}
   const restoring=!!pendingPageSnapshot;
   render();
   if(reason==='route'&&!restoring)window.scrollTo({top:0,left:0,behavior:'instant'});
@@ -1068,7 +1127,7 @@ function animatePage(reason='route'){
 }
 // Start at the moment the loader lets the real page show. Keep one batch of
 // layout reads separate from compositor writes, even on a restored long list.
-function enterVisiblePage(){
+function enterVisiblePage(reason='route'){
   const content=$('app').firstElementChild;
   if(!content||reducedMotion.matches||document.hidden||typeof content.animate!=='function')return;
   const targets=[],limit=20,viewport=window.innerHeight;
@@ -1089,9 +1148,9 @@ function enterVisiblePage(){
     for(const item of rows)if(targets.length>=limit||collect(item))break;
   }
   pageAnimations=targets.map((el,i)=>el.animate([
-    {transform:'translate3d(0,8px,0)',opacity:el.matches('tr,thead')?1:.96},
+    {transform:'translate3d(0,'+(reason==='language'?4:12)+'px,0)',opacity:reason==='language'||el.matches('tr,thead')?1:.92},
     {transform:'translate3d(0,0,0)',opacity:1}
-  ],{duration:336,delay:Math.min(i,5)*5,easing:ease,fill:'backwards'}));
+  ],{duration:376,delay:Math.min(i,6)*8,easing:ease,fill:'backwards'}));
 }
 function transitionPage(reason='route'){animatePage(reason);}
 function transitionPlayerFilter(next){
@@ -1105,12 +1164,12 @@ function transitionPlayerFilter(next){
   clearPageMotion();
   filterAnimations.forEach(a=>a.cancel());filterAnimations=[];pendingRegion=null;
   if(toggle){toggle.dataset.active=next==='kr'?'second':'first';toggle.querySelectorAll('button[data-region]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.region===next)));}
-  if(next===region){if(!reducedMotion.matches)for(const row of oldRows){const before=positions.get(row.dataset.player);if(before===undefined||typeof row.animate!=='function')continue;const delta=before-row.getBoundingClientRect().top;if(Math.abs(delta)>.5)filterAnimations.push(row.animate([{transform:'translateY('+delta+'px)'},{transform:'translateY(0)'}],{duration:236,easing:ease}))}return}
+  if(next===region){if(!reducedMotion.matches)for(const row of oldRows){const before=positions.get(row.dataset.player);if(before===undefined||typeof row.animate!=='function')continue;const delta=before-row.getBoundingClientRect().top;if(Math.abs(delta)>.5)filterAnimations.push(row.animate([{transform:'translateY('+delta+'px)'},{transform:'translateY(0)'}],{duration:265,easing:ease}))}return}
   if(!body||reducedMotion.matches||!body.animate){region=next;renderPreservingSearch();return}
   pendingRegion=next;
   const targetKeys=new Set(playerRankingView(next).map(p=>p.key));
   const leaving=oldRows.filter(r=>!targetKeys.has(r.dataset.player)&&nearViewport(positions.get(r.dataset.player)));
-  const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:120,easing:ease,fill:'forwards'}));
+  const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:140,easing:ease,fill:'forwards'}));
   filterAnimations=exit;
   const finish=()=>{
     if(serial!==filterSerial||locationRoute().view!=='players'||!body.isConnected)return;
@@ -1123,7 +1182,7 @@ function transitionPlayerFilter(next){
       if(!nearViewport(after)&&!(before!==undefined&&nearViewport(before)))continue;
       const delta=before===undefined?8:Math.max(-320,Math.min(320,(before-after)/(scale||1)));
       if(delta===0&&before!==undefined)continue;
-      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?.94:1},{transform:'translateY(0)',opacity:1}],{duration:336,easing:ease}));
+      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?.9:1},{transform:'translateY(0)',opacity:1}],{duration:376,easing:ease}));
     }
     const input=app.querySelector('input[data-query="player"]');if(input?.value)search(input);
   };
@@ -1187,7 +1246,7 @@ document.addEventListener('click',event=>{
   pulse.style.top=event.clientY+'px';
   document.body.append(pulse);
   pulse.animate([{opacity:.6,transform:'translate(-50%,-50%) scale(.3)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.7)'}],
-    {duration:276,easing:'ease-out'}).finished.then(()=>pulse.remove(),()=>pulse.remove());
+    {duration:310,easing:'ease-out'}).finished.then(()=>pulse.remove(),()=>pulse.remove());
 },true);
 systemTheme.addEventListener('change',applyTheme);
 for(const l of ['kr','jp']) $(l).onclick=()=>{
@@ -1393,13 +1452,15 @@ function load(){
    rebuild(data.records);updated=data.updated||'';
    bootOverallProgress(tr('아이콘과 글꼴을 준비하는 중…','アイコンとフォントを準備中…'),68);
    bootMediaProgress('assets',0,1);
-   warmRankingArtwork();
+   const artwork=warmRankingArtwork(serial);
    await media;
-   bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),95);
+   bootOverallProgress(tr('유닛 이미지와 프로필을 준비하는 중…','キャラ画像とプロフィールを準備中…'),95);
+   await artwork;
    await bootYieldPaint();
    clearRenderCache();unitRanking();stageRanking();
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),98);
    loaded=true;render();
+   await bootPrepareVisibleImages(serial);
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),100);
    await bootYieldPaint();await bootFinish();
   }catch(err){
