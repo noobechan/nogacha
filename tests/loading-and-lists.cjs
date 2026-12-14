@@ -6,10 +6,11 @@ const runScripts=async()=>{
  ctx.source=Object.fromEntries(['data','jdb-translations','translations','unit-families','player-avatars'].map(k=>[k,JSON.parse(read(k+'.json'))]));
  const run=s=>vm.runInContext(s,ctx);run(['manual-review.js','unit-catalog.js','site-upgrade.js','lab.js','app.js'].map(read).join('\n').split('const systemTheme=')[0]);
  run(`jdb=source['jdb-translations'].translations;jdbFamilies=bootMergeFamilies(source['unit-families'],source['jdb-translations'].unitFamilies);curated=source.translations;avatarManifest=source['player-avatars'].players;rebuild(source.data.records);stageRanking();unitRanking();`);
- ctx.Image=class FakeImage{set src(url){this.url=url;setTimeout(()=>this.onload?.(),2)}};
+ let decoded=0;
+ ctx.Image=class FakeImage{async decode(){decoded++} set src(url){this.url=url;setTimeout(()=>this.onload?.(),2)}};
  run('bootStatus=()=>{};');
  await run('bootPreloadAssets()');
- assert.equal(ctx.window.NogachaStartupAssets.ready,10);
+ assert.equal(ctx.window.NogachaStartupAssets.ready,10);assert.equal(decoded,10);
  console.log('PASS: exactly 10 category icons gate startup');
  assert(run(`(()=>{const url=bootAssetList()[0];bootAssetUrls.delete(url);return bootCategorySrc(url)===url&&!bootAssetSrc('missing')})()`));
  console.log('PASS: timed-out local artwork can retry after startup');
@@ -30,6 +31,7 @@ const runScripts=async()=>{
  ctx.document.fonts={load:async(...args)=>fontLoads.push(args)};
  await run("lang='kr';bootPreloadFonts()");assert.equal(fontLoads.length,2);
  await run("lang='jp';bootPreloadFonts()");assert.equal(fontLoads.length,6);
+ assert.deepEqual(fontLoads.slice(-2).map(x=>x[0]),['400 16px "KRMixedJapanese"','700 16px "KRMixedJapanese"']);
  assert(!fontLoads.some(x=>x[0].includes('M PLUS')));
  console.log('PASS: KR/JP startup typefaces');
  const avatars=[];

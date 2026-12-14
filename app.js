@@ -104,7 +104,15 @@ let bootOverall=0,bootMediaAssets=0,bootMediaFonts=0;
 function bootResetOverall(){bootOverall=0;bootMediaAssets=0;bootMediaFonts=0;bootProgressLabel='';if(bootProgressFrame)cancelAnimationFrame(bootProgressFrame);bootProgressFrame=0;bootProgressPending=null}
 function bootOverallProgress(label,value){bootOverall=Math.max(bootOverall,Math.min(100,Math.floor(value)));bootStatus(label,bootOverall,100)}
 function bootStageProgress(label,start,end,done,total){bootOverallProgress(label,start+(end-start)*Math.min(1,Math.max(0,done/Math.max(1,total))))}
-function bootMediaProgress(kind,done,total){const ratio=Math.min(1,Math.max(0,done/Math.max(1,total)));if(kind==='assets')bootMediaAssets=Math.max(bootMediaAssets,ratio);else bootMediaFonts=Math.max(bootMediaFonts,ratio);bootOverallProgress(tr('아이콘과 글꼴을 준비하는 중…','アイコンとフォントを準備中…'),68+18*bootMediaAssets+9*bootMediaFonts)}
+function bootMediaProgress(kind,done,total,serial=startupSerial){
+ if(serial!==startupSerial||loadError)return;
+ const ratio=Math.min(1,Math.max(0,done/Math.max(1,total)));
+ if(kind==='assets')bootMediaAssets=Math.max(bootMediaAssets,ratio);
+ else bootMediaFonts=Math.max(bootMediaFonts,ratio);
+ // The local artwork may be ready before any sheet data. Keep the visible
+ // percentage on its current phase until the record index has been built.
+ if(bootOverall>=68)bootOverallProgress(tr('아이콘과 글꼴을 준비하는 중…','アイコンとフォントを準備中…'),68+18*bootMediaAssets+9*bootMediaFonts);
+}
 // Smooth the visible counter against the same target as the compositor bar.
 // The native progress value and screen-reader status always reflect real work.
 let meterFrame=0,meterValue=0;
@@ -220,11 +228,20 @@ function bootMergeFamilies(seed,overlay){
 function bootDirectImage(url,signal,priority='auto'){
  return new Promise(resolve=>{
   if(signal.aborted){resolve(false);return}
-  const img=new Image();let settled=false;
-  const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);signal.removeEventListener('abort',abort);img.onload=img.onerror=null;if(ok){bootAssetImages.set(url,img);bootAssetUrls.set(url,url)}else img.removeAttribute('src');resolve(ok)};
+  const img=new Image(),serial=startupSerial;let settled=false;
+  const finish=ok=>{
+   if(settled)return;
+   settled=true;clearTimeout(timer);signal.removeEventListener('abort',abort);img.onload=img.onerror=null;
+   if(ok&&serial===startupSerial){
+    bootAssetImages.set(url,img);bootAssetUrls.set(url,url);
+    // Let the browser prepare the pixels without gating the loading screen.
+    img.decode?.().catch(()=>{});
+   }else img.removeAttribute('src');
+   resolve(ok&&serial===startupSerial);
+  };
   const abort=()=>finish(false),timer=setTimeout(abort,3500);
   signal.addEventListener('abort',abort,{once:true});
-  img.referrerPolicy='no-referrer';img.fetchPriority=priority;img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=url;
+  img.decoding='async';img.referrerPolicy='no-referrer';img.fetchPriority=priority;img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=url;
  });
 }
 // Prefer the verified manifest. Only try public account lookup if necessary.
@@ -243,23 +260,25 @@ async function bootLoadPlayer(p,signal){
  for(const url of urls){if(await tryImage(url))return true}
  return false;
 }
-async function bootPreloadAssets(){
+async function bootPreloadAssets(serial=startupSerial){
  const urls=bootAssetList(),ctrl=new AbortController();
  let done=0;
  const timer=setTimeout(()=>ctrl.abort(),1800);
  try{
   await Promise.all(urls.map(async url=>{
    try{await bootDirectImage(url,ctrl.signal)}
-   finally{bootMediaProgress('assets',++done,urls.length)}
+   finally{bootMediaProgress('assets',++done,urls.length,serial)}
   }));
- }finally{clearTimeout(timer);bootAssetsReady=true}
+ }finally{clearTimeout(timer)}
+ if(serial!==startupSerial||loadError)return;
+ bootAssetsReady=true;
  window.NogachaStartupAssets={requested:urls.length,ready:urls.filter(url=>bootAssetUrls.has(url)).length};
 }
 async function bootPreloadFonts(){
  if(!document.fonts?.load)return;
  const load=(weight,family,sample)=>document.fonts.load(weight+' 16px "'+family+'"',sample).catch(()=>[]);
  const tasks=[load(400,'SquareRound','기캐플'),load(700,'SquareRound','기캐플')];
- if(lang==='jp')for(const weight of [500,700])tasks.push(load(weight,'Zen Maru Gothic','日本語かな'));
+ if(lang==='jp')for(const weight of [400,700])tasks.push(load(weight,'KRMixedJapanese','日本語かな'));
  let timer;
  try{await Promise.race([Promise.all(tasks),new Promise(resolve=>{timer=setTimeout(resolve,2200)})])}
  finally{clearTimeout(timer)}
@@ -1011,6 +1030,8 @@ function render(){
   const priorityCount=v==='units'?8:v==='stage'?10:0;
   if(priorityCount)for(const img of Array.from(content.querySelectorAll('img.unit-icon')).slice(0,priorityCount)){
     img.loading='eager';img.fetchPriority='high';
+    // A cached portrait can already be drawable before its load event runs.
+    if(img.complete&&img.naturalWidth)img.classList.add('is-loaded');
   }
   observeStageRanking(content.querySelector(progressiveSelector));
   observePlayerAvatars(v==='players'||v==='player'?content:null);
@@ -1070,22 +1091,21 @@ function enterVisiblePage(){
   pageAnimations=targets.map((el,i)=>el.animate([
     {transform:'translate3d(0,8px,0)',opacity:el.matches('tr,thead')?1:.96},
     {transform:'translate3d(0,0,0)',opacity:1}
-  ],{duration:326,delay:Math.min(i,5)*5,easing:ease,fill:'backwards'}));
+  ],{duration:336,delay:Math.min(i,5)*5,easing:ease,fill:'backwards'}));
 }
 function transitionPage(reason='route'){animatePage(reason);}
 function transitionPlayerFilter(next){
   if(!['all','kr'].includes(next)||next===(pendingRegion??region))return;
   const serial=++filterSerial;
-  clearPageMotion();
   const app=$('app'),body=app.querySelector('.player-ranking-table tbody'),toggle=app.querySelector('.player-tabs');
   const viewport=window.innerHeight,buffer=160,nearViewport=top=>top>=-buffer&&top<=viewport+buffer;
   // Snapshot the visual position before cancelling an interrupted filter animation.
   const oldRows=body?[...body.querySelectorAll('tr')]:[],positions=new Map();
   for(const row of oldRows){const top=row.getBoundingClientRect().top;if(top>viewport+buffer)break;if(nearViewport(top))positions.set(row.dataset.player,top)}
-  labCancelListMotion();
+  clearPageMotion();
   filterAnimations.forEach(a=>a.cancel());filterAnimations=[];pendingRegion=null;
   if(toggle){toggle.dataset.active=next==='kr'?'second':'first';toggle.querySelectorAll('button[data-region]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.region===next)));}
-  if(next===region){if(!reducedMotion.matches)for(const row of oldRows){const before=positions.get(row.dataset.player);if(before===undefined||typeof row.animate!=='function')continue;const delta=before-row.getBoundingClientRect().top;if(Math.abs(delta)>.5)filterAnimations.push(row.animate([{transform:'translateY('+delta+'px)'},{transform:'translateY(0)'}],{duration:228,easing:ease}))}return}
+  if(next===region){if(!reducedMotion.matches)for(const row of oldRows){const before=positions.get(row.dataset.player);if(before===undefined||typeof row.animate!=='function')continue;const delta=before-row.getBoundingClientRect().top;if(Math.abs(delta)>.5)filterAnimations.push(row.animate([{transform:'translateY('+delta+'px)'},{transform:'translateY(0)'}],{duration:236,easing:ease}))}return}
   if(!body||reducedMotion.matches||!body.animate){region=next;renderPreservingSearch();return}
   pendingRegion=next;
   const targetKeys=new Set(playerRankingView(next).map(p=>p.key));
@@ -1103,7 +1123,7 @@ function transitionPlayerFilter(next){
       if(!nearViewport(after)&&!(before!==undefined&&nearViewport(before)))continue;
       const delta=before===undefined?8:Math.max(-320,Math.min(320,(before-after)/(scale||1)));
       if(delta===0&&before!==undefined)continue;
-      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?.94:1},{transform:'translateY(0)',opacity:1}],{duration:326,easing:ease}));
+      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?.94:1},{transform:'translateY(0)',opacity:1}],{duration:336,easing:ease}));
     }
     const input=app.querySelector('input[data-query="player"]');if(input?.value)search(input);
   };
@@ -1167,7 +1187,7 @@ document.addEventListener('click',event=>{
   pulse.style.top=event.clientY+'px';
   document.body.append(pulse);
   pulse.animate([{opacity:.6,transform:'translate(-50%,-50%) scale(.3)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.7)'}],
-    {duration:268,easing:'ease-out'}).finished.then(()=>pulse.remove(),()=>pulse.remove());
+    {duration:276,easing:'ease-out'}).finished.then(()=>pulse.remove(),()=>pulse.remove());
 },true);
 systemTheme.addEventListener('change',applyTheme);
 for(const l of ['kr','jp']) $(l).onclick=()=>{
@@ -1350,13 +1370,18 @@ function load(){
    let done=0;const serial=++startupSerial;
    const get=(path,validate,optional=false)=>bootJson(path,validate).catch(err=>{if(optional)return {};throw err}).then(v=>{if(serial!==startupSerial||loadError)return v;done++;bootStageProgress(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),0,52,done,5);return v});
    const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
-   const [data,labels,seed,overlay,avatars]=await Promise.all([
+   const snapshot=Promise.all([
     get('data.json',validSheetSnapshot),
     get('translations.json',object),
     get('unit-families.json',v=>object(v)&&Object.keys(v).length>0),
     get('jdb-translations.json',v=>object(v?.translations?.maps)&&object(v?.unitFamilies)),
     get('player-avatars.json',v=>object(v?.players),true)
    ]);
+   const media=Promise.allSettled([
+    bootPreloadAssets(serial),
+    bootPreloadFonts().then(()=>bootMediaProgress('fonts',1,1,serial))
+   ]);
+   const [data,labels,seed,overlay,avatars]=await snapshot;
    bootOverallProgress(tr('공략 데이터를 정리하는 중…','攻略データを整理中…'),52);
    await bootYieldPaint();
    curated=labels;jdb=overlay.translations;jdbFamilies=bootMergeFamilies(seed,overlay.unitFamilies);
@@ -1366,14 +1391,15 @@ function load(){
    bootOverallProgress(tr('공략 데이터를 정리하는 중…','攻略データを整理中…'),60);
    await bootYieldPaint();
    rebuild(data.records);updated=data.updated||'';
+   bootOverallProgress(tr('아이콘과 글꼴을 준비하는 중…','アイコンとフォントを準備中…'),68);
    bootMediaProgress('assets',0,1);
-   await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(()=>bootMediaProgress('fonts',1,1))]);
+   warmRankingArtwork();
+   await media;
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),95);
    await bootYieldPaint();
    clearRenderCache();unitRanking();stageRanking();
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),98);
    loaded=true;render();
-   warmRankingArtwork();
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),100);
    await bootYieldPaint();await bootFinish();
   }catch(err){

@@ -21,13 +21,14 @@ function labRangeOutput(output,value){
  if(reducedMotion.matches||typeof output.animate!=='function'){
   current?.forEach(a=>a.cancel());output.textContent=value;return;
  }
+ const changing=current?.[0].playState==='running';
  const width=output.offsetWidth;
  current?.forEach(a=>a.cancel());
  const label=document.createElement('span');
  label.textContent=value;output.replaceChildren(label);
  const target=output.offsetWidth;
- const options={duration:176,easing:'cubic-bezier(.2,.7,.25,1)'};
- const motions=[label.animate([{opacity:.64,transform:'translateY(2px)'},{opacity:1,transform:'translateY(0)'}],options)];
+ const options={duration:188,easing:'cubic-bezier(.2,.7,.25,1)'};
+ const motions=[label.animate([{opacity:changing ? .9 : .68,transform:changing?'translateY(.6px)':'translateY(2px)'},{opacity:1,transform:'translateY(0)'}],options)];
  if(Math.abs(width-target)>1)motions.push(output.animate([{width:width+'px'},{width:target+'px'}],options));
  rangeMotions.set(output,motions);
 }
@@ -82,7 +83,7 @@ function labListAnimate(before){
  for(const item of after){
   const frames=labMotionFrames(before.get(item.key),item);
   if(frames&&typeof item.el.animate==='function'){
-   const a=item.el.animate(frames,{duration:286,easing:'cubic-bezier(.20,.70,.25,1)'});
+   const a=item.el.animate(frames,{duration:298,easing:'cubic-bezier(.20,.70,.25,1)'});
    labListAnimations.push(a);
   }
  }
@@ -106,7 +107,7 @@ function labTogglePanel(panel,next=!labPanelExpanded(panel)){
  // Keep the original easing, but advance the layout track on painted frames.
  // A slow frame while a large detail list mounts must not skip the whole reveal.
  const rows=next?['0fr','1fr']:['1fr','0fr'];
- const duration=next?326:282;
+ const duration=next?336:292;
  const motion=clip.animate(rows.map(gridTemplateRows=>({gridTemplateRows})),{
   duration,easing:'cubic-bezier(.20,.70,.25,1)',fill:'both'
  });
@@ -116,7 +117,10 @@ function labTogglePanel(panel,next=!labPanelExpanded(panel)){
  let last=performance.now(),time=0;
  const tick=now=>{
   if(labPanelAnimations.get(panel)!==run)return;
-  const step=Math.max(0,Math.min(now-last,32));
+  // A reversed easing curve is fastest near zero. Taper the last steps so
+  // immediately tapping again also lands softly on the resting height.
+  const cap=run.direction<0?Math.min(32,Math.max(.35,time*.5)):32;
+  const step=Math.max(0,Math.min(now-last,cap));
   last=now;
   time=Math.max(0,Math.min(duration,time+run.direction*step));
   const ended=run.direction>0?time===duration:time===0;
@@ -175,7 +179,7 @@ function labInlineClose(){
  const style=getComputedStyle(box),from={transform:style.transform,opacity:Number(style.opacity)};
  motion?.cancel();
  const direction=box.style.top==='auto'?1:-1;
- const animation=box.animate([from,{transform:'translateY('+(direction*4)+'px)',opacity:0}],{duration:164,easing:'cubic-bezier(.40,0,1,1)',fill:'both'});
+ const animation=box.animate([from,{transform:'translateY('+(direction*4)+'px)',opacity:0}],{duration:170,easing:'cubic-bezier(.40,0,1,1)',fill:'both'});
  animation.finished.then(()=>box.remove(),()=>box.remove());setTimeout(()=>box.remove(),200);
 }
 function labInlineDraw(){const s=labInline;if(!s)return;const {k,source,box,selected}=s;const multi=k==='category';
@@ -186,7 +190,7 @@ function labInlineDraw(){const s=labInline;if(!s)return;const {k,source,box,sele
  }
  box.innerHTML='<div class="lab-inline-options" role="group" aria-label="'+esc(source.label)+'">'+source.opts.map(([id,label])=>{const key=String(id),active=multi?(key?selected.has(key):!selected.size):selected.has(key);const pic=k==='category'&&id&&catAssets[id]?'<img src="'+esc(bootCategorySrc(catAssets[id]))+'" alt="">':'';return '<button type="button" class="lab-inline-option'+(active?' is-picked':'')+'" data-lab-inline-value="'+esc(key)+'" aria-pressed="'+active+'">'+pic+'<span>'+esc(label)+'</span><i aria-hidden="true">'+(active?'✓':'')+'</i></button>'}).join('')+'</div>'+(multi?'<div class="lab-inline-bottom"><span>'+esc(tr(selected.size?selected.size+'개 선택':'전체',selected.size?selected.size+'区分選択':'すべて'))+'</span><button class="lab-primary" type="button" data-lab-inline-apply>'+esc(tr('적용','適用'))+'</button></div>':'');
 }
-function labInlineOpen(k,trigger){if(labInline?.trigger===trigger){labInlineClose();return}labInlineClose();const source=labChoices.get(k);if(!source)return;const r=locationRoute(),f=labState(r),box=document.createElement('div');box.className='lab-inline-menu'+(k==='category'?' lab-category-menu':'');document.body.append(box);trigger.setAttribute('aria-expanded','true');labInline={k,source,route:r,trigger,box,selected:new Set(k==='category'?labCategories(f.category):[String(f[k]??(k==='recentMode'?'date':source.opts[0]?.[0]??''))])};labInlineDraw();labPositionMenu(box,trigger);if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof box.animate==='function'){const direction=box.style.top==='auto'?1:-1;labInline.motion=box.animate([{opacity:.94,transform:'translateY('+(direction*6)+'px)'},{opacity:1,transform:'translateY(0)'}],{duration:240,easing:'cubic-bezier(.20,.70,.25,1)',fill:'backwards'})}}
+function labInlineOpen(k,trigger){if(labInline?.trigger===trigger){labInlineClose();return}labInlineClose();const source=labChoices.get(k);if(!source)return;const r=locationRoute(),f=labState(r),box=document.createElement('div');box.className='lab-inline-menu'+(k==='category'?' lab-category-menu':'');document.body.append(box);trigger.setAttribute('aria-expanded','true');labInline={k,source,route:r,trigger,box,selected:new Set(k==='category'?labCategories(f.category):[String(f[k]??(k==='recentMode'?'date':source.opts[0]?.[0]??''))])};labInlineDraw();labPositionMenu(box,trigger);if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof box.animate==='function'){const direction=box.style.top==='auto'?1:-1;labInline.motion=box.animate([{opacity:.94,transform:'translateY('+(direction*6)+'px)'},{opacity:1,transform:'translateY(0)'}],{duration:248,easing:'cubic-bezier(.20,.70,.25,1)',fill:'backwards'})}}
 function labRefreshSelection(){
  const before=labListSnapshot(),y=scrollY;
  const oldPanel=$('app').querySelector('.lab-detail-tools details');

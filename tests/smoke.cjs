@@ -222,7 +222,7 @@ console.log('PASS: original stage table layout restored, progressive loading ret
 console.log('PASS: 40-row initial ranking, complete ordered batches, tie continuity, full search and incremental append');
 
 assert(read('app.js').includes("transform:'translateX(8px)'")&&read('app.js').includes("duration:120,easing:ease,fill:'forwards'"));
-assert(read('app.js').includes("duration:326,easing:ease")&&read('app.js').includes("before-after"));
+assert(read('app.js').includes("duration:336,easing:ease")&&read('app.js').includes("before-after"));
 assert(read('app.js').includes("nearViewport")&&read('app.js').includes("Promise.all(exit.map"));
 assert(uirun("lang='kr';playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))&&playerRankingView('all').length>=playerRankingView('kr').length"));
 assert(uirun("lang='jp';playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))"));
@@ -323,8 +323,8 @@ assert(read('index.html').includes('id="site-boot"')&&read('index.html').include
 assert(uirun("(()=>{const f={id:99,icons:{ja:'uni099_s00.png'}};return bootIconFile(f,'kr')==='uni099_s00.png'&&bootIconFile({id:99,icons:{ja:'uni100_s00.png'}},'ja')===''})()"));
 assert(uirun("(()=>{const f=bootMergeFamilies({a:{id:1,rarity:0,final:{ja:'x'},icons:{ja:'uni001_f00.png'}}},{a:{id:1,final:{ja:'x'}}});return f.a.rarity===0&&f.a.icons.ja==='uni001_f00.png'})()"));
 assert(uirun("(()=>{bootAssetsReady=true;bootAssetUrls.set('sample','blob:sample');try{return bootAssetSrc('sample')==='blob:sample'&&bootAssetSrc('missing')===''&&bootCategorySrc('missing').startsWith('data:image/')}finally{bootAssetsReady=false;bootAssetUrls.clear()}})()"));
-assert(read('app.js').includes('await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(')&&uirun("bootAssetList().length===10&&bootAssetList().every(url=>url.startsWith('assets/categories/'))"));
-assert(read('app.js').indexOf('await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(')>=0&&read('app.js').indexOf('await Promise.all([bootPreloadAssets(),bootPreloadFonts().then(')<read('app.js').lastIndexOf('loaded=true;render();'));
+assert(uirun("bootAssetList().length===10&&bootAssetList().every(url=>url.startsWith('assets/categories/'))"));
+assert(read('app.js').includes('await media;')&&read('app.js').indexOf('await media;')<read('app.js').lastIndexOf('loaded=true;render();'));
 console.log('PASS: atomic data snapshot, only local icons on the critical path');
 
 // Profile fallback is completed during startup, not when a player page opens.
@@ -347,15 +347,19 @@ assert(uirun("unitIcon('狂乱ゴム').includes('loading=\"lazy\"')&&unitIcon('�
  await profileFallbackTest;
  const sources=Object.fromEntries(['data.json','translations.json','unit-families.json','jdb-translations.json','player-avatars.json'].map(name=>[name,JSON.parse(read(name))]));
  ui.bootFixtureSources=sources;
- let releaseAssets,assetStarted;
+ let releaseAssets,releaseData;
  const assetsPending=new Promise(resolve=>{releaseAssets=resolve});
- const assetsStarted=new Promise(resolve=>{assetStarted=resolve});
- ui.bootTest={reads:[],renders:[],progress:[],finished:0,begin:0,assets:()=>{assetStarted();return assetsPending}};
- uirun("loaded=false;startupPromise=null;bootBegin=()=>{bootTest.begin++;bootResetOverall()};bootStatus=(label,done,total,error)=>bootTest.progress.push({label,done,total,error});bootFinish=()=>bootTest.finished++;render=()=>bootTest.renders.push(loaded);bootJson=async(path,validate)=>{bootTest.reads.push(path);const v=bootFixtureSources[path];if(!validate(v))throw Error(path);return v};bootPreloadAssets=()=>bootTest.assets();bootPreloadFonts=async()=>{}");
+ const waitingForData=new Promise(resolve=>{releaseData=resolve});
+ ui.bootTest={reads:[],renders:[],progress:[],finished:0,begin:0,images:0,fonts:0,waitingForData,assets(){this.images++;return assetsPending}};
+ uirun("loaded=false;startupPromise=null;bootBegin=()=>{bootTest.begin++;bootResetOverall()};bootStatus=(label,done,total,error)=>bootTest.progress.push({label,done,total,error});bootFinish=()=>bootTest.finished++;render=()=>bootTest.renders.push(loaded);bootJson=async(path,validate)=>{bootTest.reads.push(path);await bootTest.waitingForData;const v=bootFixtureSources[path];if(!validate(v))throw Error(path);return v};bootPreloadAssets=()=>bootTest.assets();bootPreloadFonts=async()=>{bootTest.fonts++}");
  const source=read('app.js');const start=source.lastIndexOf('function load(){');
  vm.runInContext(source.slice(start,source.lastIndexOf('\nload();')),ui);
  const one=uirun('load()'),two=uirun('load()');assert.equal(one,two);
- await assetsStarted;
+ assert.equal(ui.bootTest.images,1);assert.equal(ui.bootTest.fonts,1);
+ assert.equal(ui.bootTest.reads.length,5);assert.equal(uirun('bootOverall'),0);
+ console.log('PASS: local icons and locale fonts start while all five data requests are pending');
+ releaseData();
+ await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(ui.bootTest.renders,[false]);assert.equal(uirun('loaded'),false);
  assert.equal(ui.bootTest.reads.length,5);assert.equal(new Set(ui.bootTest.reads).size,5);
  releaseAssets();await one;

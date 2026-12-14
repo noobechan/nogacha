@@ -113,7 +113,7 @@ html[lang="ja"] body{-webkit-text-stroke:var(--light-ink-boost, 0px) currentColo
 .controls{gap:7px;flex:none}
 .controls .seg-toggle{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,var(--segment-width));gap:1px;padding:2px;margin:0;border:1px solid var(--line);border-radius:24px;background:var(--soft);--segment-width:29px;--segment-height:29px;--segment-active:var(--raised)}
 .controls .language{--segment-width:36px;--segment-active:var(--wash)}
-.controls .seg-toggle::before{content:"";position:absolute;z-index:0;top:2px;left:2px;width:var(--segment-width);height:var(--segment-height);border-radius:22px;background:var(--segment-active);box-shadow:var(--shadow);transform:translateX(0);transition:transform .335s cubic-bezier(.20,.70,.25,1),background-color .24s,box-shadow .24s;pointer-events:none}
+.controls .seg-toggle::before{content:"";position:absolute;z-index:0;top:2px;left:2px;width:var(--segment-width);height:var(--segment-height);border-radius:22px;background:var(--segment-active);box-shadow:var(--shadow);transform:translateX(0);transition:transform .345s cubic-bezier(.20,.70,.25,1),background-color .24s,box-shadow .24s;pointer-events:none}
 .controls .seg-toggle[data-active="second"]::before{transform:translateX(calc(100% + 1px))}
 .controls .seg-toggle button,.controls .seg-toggle button[aria-pressed=true]{position:relative;z-index:1;display:grid;place-items:center;width:var(--segment-width);height:var(--segment-height);min-height:var(--segment-height);padding:0;border:0;border-radius:22px;background:transparent;box-shadow:none;color:var(--muted);transition:color .24s;transform:none}
 .controls .seg-toggle button[aria-pressed=true]{color:var(--ink)}
@@ -340,7 +340,7 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:Square
 html[lang="ja"] .player-detail-table .stage-map-title{font-weight:500;-webkit-text-stroke:calc(.12px + var(--light-ink-boost, 0px)) currentColor}
 .stage-ranking-table .tablebox,.unit-ranking-table .tablebox{margin-top:18px}
 .player-tabs.seg-toggle{position:relative;isolation:isolate;display:inline-grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;padding:2px;margin:8px 0 0;border:1px solid var(--line);border-radius:24px;background:var(--soft);max-width:100%}
-.player-tabs.seg-toggle::before{content:"";position:absolute;z-index:0;top:2px;bottom:2px;left:2px;width:calc((100% - 5px)/2);border-radius:22px;background:var(--raised);box-shadow:inset 0 1px 0 var(--edge),0 2px 4px var(--shade);transform:translateX(0);transition:transform .335s cubic-bezier(.20,.70,.25,1),background-color .24s,box-shadow .24s;pointer-events:none}
+.player-tabs.seg-toggle::before{content:"";position:absolute;z-index:0;top:2px;bottom:2px;left:2px;width:calc((100% - 5px)/2);border-radius:22px;background:var(--raised);box-shadow:inset 0 1px 0 var(--edge),0 2px 4px var(--shade);transform:translateX(0);transition:transform .345s cubic-bezier(.20,.70,.25,1),background-color .24s,box-shadow .24s;pointer-events:none}
 .player-tabs.seg-toggle[data-active="second"]::before{transform:translateX(calc(100% + 1px))}
 .player-tabs.seg-toggle button,.player-tabs.seg-toggle button[aria-pressed=true]{position:relative;z-index:1;min-height:29px;min-width:0;padding:5px 13px;border:0;border-radius:22px;background:transparent;box-shadow:none;color:var(--muted);font-size:13px;line-height:1.35;white-space:normal;transition:color .24s;transform:none}
 .player-tabs.seg-toggle button[aria-pressed=true]{color:var(--ink)}
@@ -486,19 +486,19 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLU
 .unit-detail-hero>.player-avatar,
 .unit-detail-hero>.stage-detail-icon,
 .unit-detail-hero>.unit-detail-copy{transform:translateY(-2px)}
-.stage-detail-hero{margin:20px 0 17px;gap:17px}
+.stage-detail-hero{margin:20px 0 16px;gap:17px}
 .stage-detail-icon{display:grid;place-items:center;flex:none;width:clamp(76px,12vw,110px);aspect-ratio:1}
 .stage-detail-icon .stage-category-icon{width:100%;height:100%;object-fit:contain}
 .stage-detail-hero .unit-detail-copy{flex:1;min-width:0}
 .stage-detail-hero .star-selector{display:inline-flex;flex:none;margin:1px 0 0;padding:2px 5px;gap:1px;max-width:100%}
 .stage-detail-hero .star-choice{width:26px;height:29px}
 .stage-detail-hero:not(:has(.star-selector)) h1{margin-bottom:0}
-.stage-detail-hero+.stage-record-cards{margin-top:17px;margin-bottom:10px}
+.stage-detail-hero+.stage-record-cards{margin-top:16px;margin-bottom:10px}
 @media(max-width:800px){
- .stage-detail-hero{margin:18px 0 15px;gap:14px}
+ .stage-detail-hero{margin:18px 0 14px;gap:14px}
  .stage-detail-icon{width:72px}
  .stage-detail-hero .star-choice{width:25px;height:28px}
- .stage-detail-hero+.stage-record-cards{margin-top:15px}
+ .stage-detail-hero+.stage-record-cards{margin-top:14px}
 }
 
 /* v0.18.20: inline stage header, small bold crown ranges, bounded map cells and search pictures. */
@@ -594,7 +594,7 @@ html[lang="ja"] .player-ranking-table tbody td:nth-child(2) a{font-family:"M PLU
  font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7AF,U+D7B0-D7FF,U+FFA0-FFDC;
 }
 html[lang="ja"]{
- --jp-unified-font:SquareRoundHangul,"Zen Maru Gothic","M PLUS Rounded 1c","Noto Sans CJK JP","Hiragino Sans",sans-serif;
+ --jp-unified-font:KRMixedJapanese,SquareRoundHangul,"Zen Maru Gothic","M PLUS Rounded 1c","Noto Sans CJK JP","Hiragino Sans",sans-serif;
  font-family:var(--jp-unified-font);font-weight:500;font-synthesis:none;
 }
 html[lang="ja"] body{font-family:inherit;-webkit-text-stroke:var(--light-ink-boost, 0px) currentColor}
@@ -692,9 +692,8 @@ html[lang="ja"] .stage-map-title:has(>.record-crown)>.smart-name-part{
    The primary restricted face includes the space glyph so inline line boxes
    use the Korean font's metrics even on Japanese pages. */
 html[lang="ja"] .query input[data-input-script="ko"]:not(:placeholder-shown){
- font-family:SquareRoundHangul,"Zen Maru Gothic","M PLUS Rounded 1c",system-ui,sans-serif;
- font-weight:400;font-size:16px;line-height:1.55;
- -webkit-text-stroke:calc(.32px + var(--light-ink-boost, 0px)) currentColor;
+ font-family:inherit;font-weight:400;font-size:16px;line-height:1.55;
+ -webkit-text-stroke:inherit;
 }
 html[lang="ja"] .ko-font-run{
  font-family:SquareRound,"M PLUS Rounded 1c",system-ui,sans-serif;
@@ -739,13 +738,13 @@ html[lang="ja"] :is(.stage-ranking-table,.player-detail-table) .stage-item-text>
    All original dimensions, typography, content and navigation are retained. */
 :root{
  color-scheme:dark;
- --bg:#000000;--panel:#121316;--raised:#191b1f;--soft:#1e2024;
+ --bg:#000000;--panel:#111215;--raised:#181a1e;--soft:#1d1f23;
  --ink:#f3f4f6;--muted:#b5bbc5;--line:#34383f;
  --accent:#d8dce4;--sage:#acb7bf;--wash:#292d34;
  --halo:#a6b7d51d;--ambient:transparent;--edge:#ffffff0d;--shade:#00000080;
  --panel-rim:#41454d;--panel-glint:#ffffff14;
- --surface-top:#1b1e23;--surface-bottom:#121418;
- --hero-top:#20232a;--hero-bottom:#111318;--hero-light:#a0b5df12;
+ --surface-top:#191c21;--surface-bottom:#111317;
+ --hero-top:#1e2128;--hero-bottom:#101217;--hero-light:#a0b5df12;
  --field:#0e1014;--field-rim:#404550;
  --header-top:#252930;--header-bottom:#1e2127;
  --selected-bg:#e2e6ee;--selected-top:#fafbfe;--selected-bottom:#c9cfd9;--selected-ink:#14171c;
@@ -878,7 +877,7 @@ html[lang="ko"] .stage-evolution-note,html[lang="ja"] .stage-evolution-note{
   flex-wrap:inherit;gap:inherit;padding:inherit;font-style:normal;
   pointer-events:none;user-select:none;visibility:hidden;
   clip-path:inset(0 100% 0 0 round 10px);
-  background:var(--selected-bg);transition:clip-path .322s cubic-bezier(.20,.70,.25,1)
+  background:var(--selected-bg);transition:clip-path .332s cubic-bezier(.20,.70,.25,1)
  }
  .site-nav.nav-ready .nav-indicator{visibility:visible}
  .site-nav.nav-ready a[aria-current=page]{
@@ -1200,7 +1199,7 @@ body[data-site-loading] .wrap{visibility:hidden;pointer-events:none}
 
 /* Keep a real, permanently painted KR / JP label under a single ink mask.
    The thumb and its contrast edge share timing; the glyphs never crossfade. */
-#language-toggle{--language-label-stroke:calc(.12px + var(--light-ink-boost, 0px));--language-slide:.318s cubic-bezier(.20,.70,.25,1)}
+#language-toggle{--language-label-stroke:calc(.12px + var(--light-ink-boost, 0px));--language-slide:.328s cubic-bezier(.20,.70,.25,1)}
 html[data-theme="dark"] #language-toggle{--language-label-stroke:.56px}
 #language-toggle>button,#language-toggle>button[aria-pressed=true]{
  font:500 13px/1.55 SquareRound,system-ui,sans-serif;font-synthesis:none;letter-spacing:normal;
@@ -1213,7 +1212,7 @@ html[data-theme="dark"] #language-toggle{--language-label-stroke:.56px}
  content:var(--language-label);position:absolute;inset:0;display:grid;place-items:center;
  font:inherit;letter-spacing:inherit;pointer-events:none;color:var(--selected-ink);
  -webkit-text-stroke:var(--language-label-stroke) currentColor;
- transition:clip-path var(--language-slide);
+ will-change:clip-path;transition:clip-path var(--language-slide);
 }
 #language-toggle[data-active="first"]>#kr::after,#language-toggle[data-active="second"]>#jp::after{clip-path:inset(0)}
 #language-toggle[data-active="first"]>#jp::after{clip-path:inset(0 100% 0 0)}
@@ -1257,7 +1256,7 @@ html[lang="ko"] .han-glyph{
 .directory>.stage-rank-more,.stage-record-cards>.stage-rank-more{grid-column:1/-1;margin:0}
 
 /* Keep the book mark at the same optical scale as the header type. */
-.brand{gap:5px;white-space:nowrap}
+.brand{gap:4px;white-space:nowrap}
 .brand::before{width:31px;height:31px;flex:none;clip-path:none;background:url("./icon-book-256.png?v=1") center/contain no-repeat}
 [data-theme="dark"] .brand::before{filter:drop-shadow(0 0 1px #ffdda64f)}
 .query::before,.query::after{z-index:1;transition:color .16s}
@@ -1286,7 +1285,7 @@ html[lang="ko"] .han-glyph{
 .card::after,.directory .entry::after{
  content:"";display:block;flex:none;box-sizing:border-box;width:7px;height:7px;
  border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);
- margin-inline-end:5px;opacity:.78;transition:transform .2s ease,opacity .2s
+ margin-inline-end:7px;opacity:.78;transition:transform .2s ease,opacity .2s
 }
 @media(hover:hover){
  .card:hover::after,.directory .entry:hover::after{transform:translateX(2px) rotate(45deg);opacity:1}
@@ -1319,7 +1318,7 @@ html[lang="ko"] .han-glyph{
  width:1%;min-width:3.5em;font-variant-numeric:tabular-nums
 }
 :is(.unit-ranking-table,.player-ranking-table,.stage-ranking-table) .tablebox tr>:last-child{
- width:1%;text-align:end;text-indent:0;font-variant-numeric:tabular-nums;padding-inline-end:21px
+ width:1%;text-align:end;text-indent:0;font-variant-numeric:tabular-nums;padding-inline-end:23px
 }
 .stage-ranking-table .tablebox tr>:nth-child(3){width:1%;text-align:center;text-indent:0;padding-inline:18px}
 .stage-ranking-table .tablebox tr>:nth-child(4){padding-inline-start:16px}
@@ -1329,7 +1328,7 @@ html[lang="ko"] .han-glyph{
 .tablebox tbody :is(.stage-map-link,.player-ranking-link,.unit-ranking-link){vertical-align:middle}
 @media(max-width:800px){
  :is(.unit-ranking-table,.player-ranking-table,.stage-ranking-table) .tablebox tr>:first-child{min-width:2.9em}
- :is(.unit-ranking-table,.player-ranking-table,.stage-ranking-table) .tablebox tr>:last-child{padding-inline-end:clamp(11px,3.35vw,16px)}
+ :is(.unit-ranking-table,.player-ranking-table,.stage-ranking-table) .tablebox tr>:last-child{padding-inline-end:clamp(13px,3.85vw,18px)}
  .stage-ranking-table .tablebox tr>:nth-child(3){padding-inline:clamp(6px,1.8vw,10px)}
  .stage-ranking-table .tablebox tr>:nth-child(4){padding-inline-start:clamp(6px,1.8vw,10px)}
 }
@@ -1367,16 +1366,16 @@ html[lang="ja"][data-theme="light"] .unit-detail-hero .unit-detail-copy{
  -webkit-text-stroke:calc(.25px + var(--light-ink-boost)) currentColor
 }
 /* Give end controls a little space without shrinking the hit targets. */
-.top>.controls{margin-inline-end:3px}
-.player-ranking-table .tablebox tr>:nth-child(2){padding-inline-start:17px}
-.stage-detail-hero>.star-selector{margin-inline-end:3px}
-.stage-record-head{padding-inline-end:3px}
+.top>.controls{margin-inline-end:5px}
+.player-ranking-table .tablebox tr>:nth-child(2){padding-inline-start:19px}
+.stage-detail-hero>.star-selector{margin-inline-end:5px}
+.stage-record-head{padding-inline-end:5px}
 .search-group .search-result{padding-inline-end:16px}
-.player-detail-table .tablebox tr>:last-child{padding-inline-end:20px}
+.player-detail-table .tablebox tr>:last-child{padding-inline-end:22px}
 @media(max-width:800px){
- .top>.controls,.stage-detail-hero>.star-selector{margin-inline-end:2px}
- .player-ranking-table .tablebox tr>:nth-child(2){padding-inline-start:calc(clamp(4px,1.45vw,7px) + 3px)}
- .player-detail-table .tablebox tr>:last-child{padding-inline-end:clamp(9px,3.1vw,14px)}
+ .top>.controls,.stage-detail-hero>.star-selector{margin-inline-end:4px}
+ .player-ranking-table .tablebox tr>:nth-child(2){padding-inline-start:calc(clamp(4px,1.45vw,7px) + 5px)}
+ .player-detail-table .tablebox tr>:last-child{padding-inline-end:clamp(11px,3.6vw,16px)}
  .search-group .search-result{padding-inline-end:12px}
 }
 
@@ -1390,7 +1389,7 @@ body[data-site-loading] #quick-nav{display:none}
  --pull:0px;--flight:cubic-bezier(.19,.72,.23,1);
  position:fixed;z-index:950;inset:auto 0 var(--quick-edge);margin-inline:auto;
  width:min(196px,calc(100vw - 52px));isolation:isolate;color:var(--ink);
- transform:translate3d(0,var(--pull),0);transition:transform .33s var(--flight),opacity .22s ease-out;
+ transform:translate3d(0,var(--pull),0);transition:transform .34s var(--flight),opacity .22s ease-out;
  -webkit-tap-highlight-color:transparent;pointer-events:none;
 }
 #quick-nav.is-dragging{transition:none}
@@ -1430,7 +1429,7 @@ body.quick-tucked{touch-action:manipulation}
 }
 #quick-nav.is-open .quick-menu{
  visibility:visible;pointer-events:auto;opacity:1;transform:translateY(0) scale(1);
- transition:transform .33s var(--flight),opacity .18s ease-out,visibility 0s
+ transition:transform .34s var(--flight),opacity .18s ease-out,visibility 0s
 }
 #quick-nav .quick-menu>a{
  display:grid;grid-template-columns:20px 1fr 7px;align-items:center;gap:10px;

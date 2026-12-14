@@ -413,13 +413,13 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-s
 .lab-detail-tools .lab-body-clip{display:grid;grid-template-rows:1fr;overflow-anchor:none}
 .lab-detail-tools .lab-body-clip>.lab-body{min-height:0;overflow:hidden;padding-top:0;display:flow-root}
 .lab-detail-tools .lab-body>.lab-fields{padding-top:15px}
-.lab-detail-tools details.lab-panel>summary:after{transition-duration:.326s}
+.lab-detail-tools details.lab-panel>summary:after{transition-duration:.336s}
 .lab-detail-tools .lab-panel>summary{padding-inline-end:5px}
 .lab-range-head output{min-width:0;white-space:nowrap;overflow:hidden;box-sizing:border-box;flex-shrink:0}
 .lab-range-head output>span{display:block;flex:none}
-.lab-choice>.lab-chevron,.lab-home-card>.lab-chevron,.lab-player-rank-filter>.player-tabs{margin-inline-end:3px}
+.lab-choice>.lab-chevron,.lab-home-card>.lab-chevron,.lab-player-rank-filter>.player-tabs{margin-inline-end:5px}
 @media(max-width:800px){
- .lab-choice>.lab-chevron,.lab-home-card>.lab-chevron,.lab-player-rank-filter>.player-tabs{margin-inline-end:2px}
+ .lab-choice>.lab-chevron,.lab-home-card>.lab-chevron,.lab-player-rank-filter>.player-tabs{margin-inline-end:4px}
 }
 /* Share a baseline on shorter home screens, keeping the creator link together
    if the available width requires a second line. */

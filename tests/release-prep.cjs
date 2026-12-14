@@ -72,7 +72,7 @@ console.log('PASS: all four footer items use anchor layout, install preserves ke
 
 /* Exercise the actual progress frame coalescer, including final/error flush. */
 {
- const stateSource=app.slice(app.indexOf('let bootProgressPending='),app.indexOf('function bootBegin()'));
+ const stateSource='const startupSerial=1,loadError=false;'+app.slice(app.indexOf('let bootProgressPending='),app.indexOf('function bootBegin()'));
  let queued=new Map(),sequence=0;
  const node=()=>({textContent:'',style:{},hidden:true,max:5,value:0,attrs:{},getAttribute(k){return this.attrs[k]},setAttribute(k,v){this.attrs[k]=v}});
  const nodes=Object.fromEntries(['site-boot','boot-title','boot-status','boot-progress','boot-progress-fill','boot-count','boot-retry'].map(k=>[k,node()]));
@@ -84,7 +84,10 @@ console.log('PASS: all four footer items use anchor layout, install preserves ke
  api.bootStatus('phase',50,100);api.bootStatus('phase',100,100);assert.equal(queued.size,0);assert.equal(nodes['boot-count'].textContent,'100%');
  api.bootStatus('failed',0,1,true);assert.equal(nodes['boot-retry'].hidden,false);assert.equal(nodes['site-boot'].attrs['aria-busy'],'false');
  api.bootStatus('retry',0,5);assert.equal(nodes['boot-retry'].hidden,true);
- api.bootResetOverall();api.bootOverallProgress('data',0);api.bootStageProgress('data',0,52,5,5);api.bootOverallProgress('index',68);api.bootMediaProgress('fonts',1,1);api.bootMediaProgress('assets',1,2);const last=[...queued.values()][0];queued.clear();if(last)last();assert.equal(nodes['boot-progress'].value,86);
+ api.bootResetOverall();api.bootOverallProgress('data',0);
+ api.bootMediaProgress('fonts',1,1);api.bootMediaProgress('assets',1,1,0);
+ assert.equal(nodes['boot-progress'].value,0);
+ api.bootStageProgress('data',0,52,5,5);api.bootOverallProgress('index',68);api.bootMediaProgress('fonts',1,1);api.bootMediaProgress('assets',1,2);const last=[...queued.values()][0];queued.clear();if(last)last();assert.equal(nodes['boot-progress'].value,86);
  api.bootMediaProgress('assets',1,1);api.bootOverallProgress('render',98);assert.equal(nodes['boot-progress'].value,98);api.bootOverallProgress('render',95);assert.equal(nodes['boot-progress'].value,98);api.bootOverallProgress('render',100);assert.equal(nodes['boot-progress'].value,100);
  assert(read('index.html').includes('id="boot-progress-fill"'));assert(read('style-upgrade.css').includes('transition:transform .196s linear'));
 }
@@ -115,9 +118,14 @@ console.log('PASS: retained loading-bar progress, frame coalescing, completion a
  toggle(panel,false);advance(16);assert.deepEqual(animations[1].frames,[{gridTemplateRows:'1fr'},{gridTemplateRows:'0fr'}]);
  for(let i=0;i<24&&frames.size;i++)advance(16);
  assert(!panel.open&&animations[1].cancelled);assert.equal(panel.dataset.labExpanded,undefined);
+ toggle(panel,true);advance(25);toggle(panel,false);advance(270);
+ assert(animations[2].currentTime>0&&animations[2].currentTime<25);
+ for(let i=0;i<18&&frames.size;i++)advance(34);
+ assert(animations[2].cancelled&&!panel.open&&animations[2].currentTime<=.35);
+ console.log('PASS: a reversed filter finishes within a fraction of a millisecond of its start');
  toggle(panel,true);advance(12);
  motion.matches=true;toggle(panel,false);assert.equal(panel.open,false);assert.equal(panel.dataset.labExpanded,undefined);
- assert(animations[2].cancelled);assert.equal(frames.size,0);
+ assert(animations[3].cancelled);assert.equal(frames.size,0);
  console.log('PASS: the panel eases through a 550ms stall, reverses in place and clears scheduled frames');
  assert(read('lab.css').includes('.lab-body-clip{display:grid;grid-template-rows:1fr;'));
  assert(lab.includes('class="lab-body-clip"><div class="lab-body">'));assert(read('lab.css').includes('details[data-lab-expanded]>.lab-body-clip{overflow:hidden;overflow:clip}'));
