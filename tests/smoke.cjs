@@ -396,7 +396,7 @@ const languageCss=read('style-upgrade.css');
 assert(languageCss.includes('color:var(--muted);-webkit-text-stroke:var(--language-label-stroke)'));
 assert(!languageCss.includes('#language-toggle>button::before'));
 assert(!read('app.js').includes('startViewTransition')&&!languageCss.includes('theme-fade'));
-assert(read('app.js').includes('enterVisiblePage();')&&read('app.js').includes("translate3d(0,8px,0)"));
+assert(read('app.js').includes('enterVisiblePage();')&&read('app.js').includes("(reason==='language'?4:12)"));
 assert(languageCss.includes('html[data-theme="dark"] #language-toggle{--language-label-stroke:.56px}'));
 assert(languageCss.includes('opacity:1;transition:none;animation:none;-webkit-tap-highlight-color:transparent;'));
 assert(languageCss.includes('transition:clip-path var(--language-slide)')&&languageCss.includes('#language-toggle::before{transition:transform var(--language-slide)}'));
