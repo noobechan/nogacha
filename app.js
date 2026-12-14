@@ -537,7 +537,7 @@ function progressiveTable(kind,heads,source,recordCount=null,tail=''){
  const first=source.rows(0,source.batch);
  return '<div class="'+kind+'" data-list-kind="'+kind+'" data-stage-rank-count="'+first.length+'"'+(recordCount===null?'':' data-record-count="'+recordCount+'"')+'>'+table(heads,first)+(source.length>first.length?moreListMarkup():'')+tail+'</div>';
 }
-function stageRankSource(){const ranked=labStageRanking();return {length:ranked.length,batch:STAGE_RANK_BATCH,rows:(start,count)=>stageRankRows(ranked,start,count)}}
+function stageRankSourceForPage(){const ranked=labStageRanking();return {length:ranked.length,batch:STAGE_RANK_BATCH,rows:(start,count)=>stageRankRows(ranked,start,count)}}
 function progressiveSource(container){
  const saved=progressiveSources.get(container);if(saved)return saved;
  const r=locationRoute();let source;
@@ -549,7 +549,7 @@ function progressiveSource(container){
   case 'stage-record-cards':source=stageCardsSource(r.key,r.star);break;
   case 'category-directory':source=categoryDirectorySource(r.key);break;
   case 'map-directory':source=mapDirectorySource(r.key);break;
-  default:source=stageRankSource();
+  default:source=stageRankSourceForPage();
  }
  if(source)progressiveSources.set(container,source);return source;
 }
@@ -572,7 +572,7 @@ function stageRankRows(ranked,start=0,count=STAGE_RANK_BATCH){
   });
 }
 function rankPage(){
-  return heading(title('decks'))+queryBox('stage')+progressiveTable('stage-ranking-table',['#',stageText(),countText(),dateText()],stageRankSource());
+  return heading(title('decks'))+queryBox('stage')+progressiveTable('stage-ranking-table',['#',stageText(),countText(),dateText()],stageRankSourceForPage());
 }
 // Only materialize the next slice near the end of the displayed list.
 let stageRankObserver=null,stageRankFrame=0;
