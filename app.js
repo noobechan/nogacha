@@ -997,7 +997,7 @@ function render(){
   if($('sync').textContent)$('sync').textContent='';
   updateLanguageToggle(pendingLanguage??lang);
   updateNav(active);
-  window.quickNavigation?.sync(view,lang);
+  window.quickNavigation?.sync(v,lang);
   const pages={'':home,category:()=>categoryPage(key),map:()=>mapPage(key),stage:()=>stagePage(key,star),decks:rankPage,tools:()=>labPage(key),
     units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key)};
   const content=document.createElement('div');content.className='page-content';
