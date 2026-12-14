@@ -27,7 +27,7 @@ function labRangeOutput(output,value){
  const label=document.createElement('span');
  label.textContent=value;output.replaceChildren(label);
  const target=output.offsetWidth;
- const options={duration:188,easing:'cubic-bezier(.2,.7,.25,1)'};
+ const options={duration:212,easing:'cubic-bezier(.2,.7,.25,1)'};
  const motions=[label.animate([{opacity:changing ? .9 : .68,transform:changing?'translateY(.6px)':'translateY(2px)'},{opacity:1,transform:'translateY(0)'}],options)];
  if(Math.abs(width-target)>1)motions.push(output.animate([{width:width+'px'},{width:target+'px'}],options));
  rangeMotions.set(output,motions);
@@ -72,7 +72,7 @@ function labListSnapshot(){
  labCancelListMotion();return before;
 }
 function labMotionFrames(before,after){
- if(!before)return [{transform:'translateY(6px)',opacity:.95},{transform:'translateY(0)',opacity:1}];
+ if(!before)return [{transform:'translateY(9px)',opacity:.9},{transform:'translateY(0)',opacity:1}];
  const delta=Math.max(-240,Math.min(240,(before.top-after.top)/(after.scale||1)));
  if(Math.abs(delta)<.75)return null;
  return [{transform:'translateY('+delta+'px)',opacity:1},{transform:'translateY(0)',opacity:1}];
@@ -83,7 +83,7 @@ function labListAnimate(before){
  for(const item of after){
   const frames=labMotionFrames(before.get(item.key),item);
   if(frames&&typeof item.el.animate==='function'){
-   const a=item.el.animate(frames,{duration:298,easing:'cubic-bezier(.20,.70,.25,1)'});
+   const a=item.el.animate(frames,{duration:336,easing:'cubic-bezier(.20,.70,.25,1)'});
    labListAnimations.push(a);
   }
  }
@@ -107,7 +107,7 @@ function labTogglePanel(panel,next=!labPanelExpanded(panel)){
  // Keep the original easing, but advance the layout track on painted frames.
  // A slow frame while a large detail list mounts must not skip the whole reveal.
  const rows=next?['0fr','1fr']:['1fr','0fr'];
- const duration=next?336:292;
+ const duration=next?376:328;
  const motion=clip.animate(rows.map(gridTemplateRows=>({gridTemplateRows})),{
   duration,easing:'cubic-bezier(.20,.70,.25,1)',fill:'both'
  });
@@ -179,8 +179,8 @@ function labInlineClose(){
  const style=getComputedStyle(box),from={transform:style.transform,opacity:Number(style.opacity)};
  motion?.cancel();
  const direction=box.style.top==='auto'?1:-1;
- const animation=box.animate([from,{transform:'translateY('+(direction*4)+'px)',opacity:0}],{duration:170,easing:'cubic-bezier(.40,0,1,1)',fill:'both'});
- animation.finished.then(()=>box.remove(),()=>box.remove());setTimeout(()=>box.remove(),200);
+ const animation=box.animate([from,{transform:'translateY('+(direction*4)+'px)',opacity:0}],{duration:192,easing:'cubic-bezier(.40,0,1,1)',fill:'both'});
+ animation.finished.then(()=>box.remove(),()=>box.remove());setTimeout(()=>box.remove(),240);
 }
 function labInlineDraw(){const s=labInline;if(!s)return;const {k,source,box,selected}=s;const multi=k==='category';
  const existing=box.querySelector('.lab-inline-options');
@@ -190,7 +190,7 @@ function labInlineDraw(){const s=labInline;if(!s)return;const {k,source,box,sele
  }
  box.innerHTML='<div class="lab-inline-options" role="group" aria-label="'+esc(source.label)+'">'+source.opts.map(([id,label])=>{const key=String(id),active=multi?(key?selected.has(key):!selected.size):selected.has(key);const pic=k==='category'&&id&&catAssets[id]?'<img src="'+esc(bootCategorySrc(catAssets[id]))+'" alt="">':'';return '<button type="button" class="lab-inline-option'+(active?' is-picked':'')+'" data-lab-inline-value="'+esc(key)+'" aria-pressed="'+active+'">'+pic+'<span>'+esc(label)+'</span><i aria-hidden="true">'+(active?'✓':'')+'</i></button>'}).join('')+'</div>'+(multi?'<div class="lab-inline-bottom"><span>'+esc(tr(selected.size?selected.size+'개 선택':'전체',selected.size?selected.size+'区分選択':'すべて'))+'</span><button class="lab-primary" type="button" data-lab-inline-apply>'+esc(tr('적용','適用'))+'</button></div>':'');
 }
-function labInlineOpen(k,trigger){if(labInline?.trigger===trigger){labInlineClose();return}labInlineClose();const source=labChoices.get(k);if(!source)return;const r=locationRoute(),f=labState(r),box=document.createElement('div');box.className='lab-inline-menu'+(k==='category'?' lab-category-menu':'');document.body.append(box);trigger.setAttribute('aria-expanded','true');labInline={k,source,route:r,trigger,box,selected:new Set(k==='category'?labCategories(f.category):[String(f[k]??(k==='recentMode'?'date':source.opts[0]?.[0]??''))])};labInlineDraw();labPositionMenu(box,trigger);if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof box.animate==='function'){const direction=box.style.top==='auto'?1:-1;labInline.motion=box.animate([{opacity:.94,transform:'translateY('+(direction*6)+'px)'},{opacity:1,transform:'translateY(0)'}],{duration:248,easing:'cubic-bezier(.20,.70,.25,1)',fill:'backwards'})}}
+function labInlineOpen(k,trigger){if(labInline?.trigger===trigger){labInlineClose();return}labInlineClose();const source=labChoices.get(k);if(!source)return;const r=locationRoute(),f=labState(r),box=document.createElement('div');box.className='lab-inline-menu'+(k==='category'?' lab-category-menu':'');document.body.append(box);trigger.setAttribute('aria-expanded','true');labInline={k,source,route:r,trigger,box,selected:new Set(k==='category'?labCategories(f.category):[String(f[k]??(k==='recentMode'?'date':source.opts[0]?.[0]??''))])};labInlineDraw();labPositionMenu(box,trigger);if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof box.animate==='function'){const direction=box.style.top==='auto'?1:-1;labInline.motion=box.animate([{opacity:.9,transform:'translateY('+(direction*9)+'px)'},{opacity:1,transform:'translateY(0)'}],{duration:284,easing:'cubic-bezier(.20,.70,.25,1)',fill:'backwards'})}}
 function labRefreshSelection(){
  const before=labListSnapshot(),y=scrollY;
  const oldPanel=$('app').querySelector('.lab-detail-tools details');
@@ -322,10 +322,25 @@ function labEnhance(c,r){labInlineClose();const v=r.view,f=labState(r);labFitSta
  if(['unit','player'].includes(v)&&c.querySelector('.unit-detail-hero')){c.querySelector('.unit-detail-hero').insertAdjacentHTML('afterend','<div class="lab-detail-tools">'+labControls(r)+'</div>');labInitialDetail(c,r)}
  if(['players','units','decks'].includes(v)){const target=c.querySelector(v==='players'?'.player-ranking-table':v==='units'?'.unit-ranking-table':'.stage-ranking-table');target?.insertAdjacentHTML('beforebegin','<div class="lab-rank-filter'+(v==='players'?' lab-player-rank-filter':'')+'">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+'</div>');if(v==='players'){const tabs=c.querySelector('.player-tabs'),filter=c.querySelector('.lab-player-rank-filter');if(tabs&&filter)filter.append(tabs)}}
  labTrack(r);if(v==='tools'&&['combo','recent'].includes(r.key))labResults();if(v==='tools'&&r.key==='history')observePlayerAvatars(c);
- const footer=$('sync')?.parentElement;if(footer&&footer.dataset.lang!==lang){footer.dataset.lang=lang;footer.querySelector('.lab-footer')?.remove();footer.querySelector('.lab-footer-creator')?.remove();footer.insertAdjacentHTML('beforeend','<div class="lab-footer">'+labFooterControls()+'</div><div class="lab-footer-creator"><a href="https://www.youtube.com/channel/UC5ZOxYUst4kOWmI-EcBtrWQ" target="_blank" rel="noopener noreferrer"><svg class="lab-creator-youtube" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="4" fill="#ff0033"/><path d="M10 8.5 16 12 10 15.5Z" fill="#fff"/></svg><span>싱싱한뉴비</span></a></div>')}
+ const footer=$('sync')?.parentElement;if(footer&&footer.dataset.lang!==lang){footer.dataset.lang=lang;footer.querySelector('.lab-footer')?.remove();footer.querySelector('.lab-footer-creator')?.remove();footer.querySelector('.lab-footer-guide')?.remove();footer.insertAdjacentHTML('beforeend','<div class="lab-footer-guide"><a href="'+esc(href('tools','guide'))+'">'+esc(tr('사이트 사용법','サイトの使い方'))+'</a></div><div class="lab-footer">'+labFooterControls()+'</div><div class="lab-footer-creator"><a href="https://www.youtube.com/channel/UC5ZOxYUst4kOWmI-EcBtrWQ" target="_blank" rel="noopener noreferrer"><svg class="lab-creator-youtube" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="4" fill="#ff0033"/><path d="M10 8.5 16 12 10 15.5Z" fill="#fff"/></svg><span>싱싱한뉴비</span></a></div>')}
 }
 
+function labGuide(){
+ const groups=[
+  ['01','검색과 이동','検索と移動','홈에서 스테이지·유닛·플레이어 이름을 검색하세요. 결과를 누르면 상세 기록으로 이동합니다. 스테이지 분류를 누르면 맵과 스테이지 목록을 차례로 볼 수 있습니다.','ホームでステージ・キャラ・プレイヤー名を検索し、結果から詳細へ移動できます。ステージ区分からマップとステージの一覧も順に閲覧できます。','홈 검색','ホーム検索','',''],
+  ['02','스테이지 랭킹과 왕관','ステージランキングと冠','기록된 최대 덱 수가 큰 스테이지부터 표시합니다. 동일 덱 수는 같은 순위입니다. 분류를 선택하여 범위를 좁히고, 상세 페이지에서 왕관 버튼을 눌러 해당 난이도의 공략을 확인하세요. 링크 아이콘은 원본 게시물을 엽니다.','記録された最大枠数が多いステージから表示します。同枠数は同順位です。区分を絞り込み、詳細の冠ボタンで難易度別攻略を確認できます。リンクアイコンから元の投稿を開けます。','스테이지 랭킹','ステージランキング','decks',''],
+  ['03','유닛 순위와 상세','キャラランキングと詳細','사용 기록 횟수 순으로 정렬합니다. 사용 기록이 없는 유닛은 N/A로 표시합니다. 유닛을 누르면 관련 스테이지와 왕관을 확인할 수 있습니다. 확인된 진화 형태와 별칭은 통합합니다.','使用記録数の順に表示し、使用記録のないキャラはN/Aと表示します。キャラを開くと関連ステージと冠を確認できます。確認済みの進化形態・別名は統合されます。','유닛 순위','キャラランキング','units',''],
+  ['04','플레이어 순위와 상세','プレイヤーランキングと詳細','전체 또는 한국을 선택하고 스테이지 분류를 설정할 수 있습니다. 플레이어 상세의 필터 및 정렬에서 덱 수·왕관 등으로 기록을 좁혀 보세요.','全体または韓国を選択し、ステージ区分を設定できます。詳細の絞り込み・並び替えで枠数・冠などから記録を絞り込めます。','플레이어 순위','プレイヤーランキング','players',''],
+  ['05','조건 검색','条件検索','분류는 여러 개를 선택한 뒤 적용할 수 있습니다. 덱 수와 왕관의 양쪽 핸들로 범위를 설정하고 정렬을 선택한 후 검색 결과 보기를 누르세요. 양쪽 끝은 전체 범위입니다. 초기화로 기본값을 복원합니다.','複数の区分を選択して適用できます。枠数と冠は両端のハンドルで範囲を指定し、並び替えを選んで検索結果を見るを押します。両端まで広げると全範囲になります。リセットで初期値に戻ります。','조건 검색','条件検索','tools','combo'],
+  ['06','최근 공략과 최근 열람','最近の攻略と閲覧履歴','최근 공략에서 등록일 기준의 공략과 이전 방문 이후 변경 기록을 확인할 수 있습니다. 최근 열람은 마지막 20개 페이지를 기억하며 기록 지우기로 삭제할 수 있습니다. 변경 비교와 열람은 현재 브라우저에 저장됩니다.','最近の攻略では登録日順と前回閲覧以降の変更を確認できます。閲覧履歴は直近20ページを保存し、履歴を消去できます。比較用データと履歴は現在のブラウザに保存されます。','최근 공략','最近の攻略','tools','recent'],
+  ['07','하단 빠른 이동 바','クイックナビ','왼쪽은 순위 메뉴, 가운데는 홈, 오른쪽은 뒤로 가기입니다. 바를 아래로 끌어 숨긴 후 빈 곳을 두 번 누르면 복원됩니다. 뒤로 가기를 이용하면 이전 페이지의 설정과 스크롤을 복원합니다.','左はランキングメニュー、中央はホーム、右は戻るボタンです。バーを下にドラッグして隠し、余白をダブルタップすると再表示できます。戻ると前のページの設定とスクロール位置が復元されます。','최근 열람','閲覧履歴','tools','history'],
+  ['08','언어·테마·홈 화면 추가','言語・テーマ・ホーム画面に追加','상단의 KR·JP와 해·달 버튼으로 언어와 테마를 변경합니다. 처음에는 기기 설정을 따릅니다. 하단 홈 화면 추가로 설치 안내를 확인할 수 있습니다.','上部のKR・JPと太陽・月ボタンで言語とテーマを変更します。初期設定は端末に従います。下部のホーム画面に追加からインストール案内を確認できます。','홈','ホーム','',''],
+  ['09','데이터 갱신 및 제보','データ更新と報告','사이트 상태에서 갱신 시각과 기록 현황을 확인하고 데이터 다시 불러오기를 사용할 수 있습니다. 링크가 없거나 미확인인 기록도 포함될 수 있습니다. 오류·누락 제보에서 수정 요청을 보낼 수 있습니다.','サイト状態で更新日時と記録状況を確認し、データの再読み込みができます。リンクなし・未確認の記録も含まれる場合があります。誤り・不足報告から修正を依頼できます。','사이트 상태','サイト状態','tools','status']
+ ];
+ return '<p class="lab-guide-intro">'+esc(tr('검색부터 공략 확인, 필터와 빠른 이동까지 사이트의 주요 기능을 한눈에 확인하세요.','検索から攻略の確認、絞り込みやクイックナビまで、主な機能を確認できます。'))+'</p>'+groups.map(([n,ko,ja,descKo,descJa,linkKo,linkJa,view,key])=>'<section class="lab-panel lab-standard lab-guide-section"><h2><span class="lab-guide-number">'+n+'</span>'+esc(tr(ko,ja))+'</h2><p>'+esc(tr(descKo,descJa))+'</p><a class="lab-guide-action" href="'+esc(href(view,key))+'">'+esc(tr(linkKo,linkJa))+'<span aria-hidden="true">›</span></a>'+(n==='06'?'<a class="lab-guide-action" href="'+esc(href('tools','history'))+'">'+esc(tr('최근 열람','閲覧履歴'))+'<span aria-hidden="true">›</span></a>':n==='09'?'<a class="lab-guide-action" href="'+esc(href('tools','report'))+'">'+esc(tr('오류·누락 제보','誤り・不足報告'))+'<span aria-hidden="true">›</span></a>':'')+'</section>').join('');
+}
 function labPage(k){const f=labState(),h=t=>back('','',title(''))+heading(t);
+ if(k==='guide')return h(tr('사이트 사용법','サイトの使い方'))+labGuide();
  if(k==='combo')return h(tr('조건 검색','条件検索'))+'<div class="lab-panel lab-standard"><div class="lab-fields">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+labSelect('sort',tr('정렬','並び替え'),labSorts(),f.sort??'')+labRange('max',tr('덱 수 조건','枠数条件'),f.max)+labRange('crown',tr('왕관 조건','冠条件'),f.crown)+'</div>' +'<div class="lab-actions lab-form-actions">'+labBtn('reset',tr('초기화','リセット'))+labBtn('search',tr('검색 결과 보기','検索結果を見る'))+'</div></div><div id="lab-results"></div>';
  if(k==='recent')return h(tr('최근 공략','最近の攻略'))+'<div class="lab-panel lab-standard"><div class="lab-fields">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+labSelect('recentMode',tr('기준','基準'),[['date',tr('최근 등록일','登録日順')],['changed',tr('이전 방문 이후 변경','前回閲覧以降の変更')]],f.recentMode||'date')+'</div><p class="lab-muted lab-recent-note">'+esc(tr('변경 목록은 이 브라우저에서 확인한 이전 데이터와 비교합니다.','変更一覧はこのブラウザの前回データとの比較です。'))+'</p></div><div id="lab-results"></div>';
  if(k==='history')return h(tr('최근 열람','閲覧履歴'))+labHistory();
@@ -371,6 +386,7 @@ function labAppendResults(button,f){
  f.limit=start+40;
  if(!rs){labResults(true);return}
  button.insertAdjacentHTML('beforebegin',rs.slice(start,f.limit).map(labResultCard).join(''));
+ animateFreshItems(Array.from(box.querySelectorAll('.lab-result')).slice(start,f.limit));
  if(f.limit>=rs.length)button.remove();
 }
 async function labCopy(s){try{await navigator.clipboard.writeText(s);return true}catch(_){const t=document.createElement('textarea');t.value=s;document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}t.remove();return ok}}

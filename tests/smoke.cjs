@@ -221,8 +221,8 @@ assert(read('style-upgrade.css').includes('.tablebox table:has(.stage-map-link){
 console.log('PASS: original stage table layout restored, progressive loading retained');
 console.log('PASS: 40-row initial ranking, complete ordered batches, tie continuity, full search and incremental append');
 
-assert(read('app.js').includes("transform:'translateX(8px)'")&&read('app.js').includes("duration:120,easing:ease,fill:'forwards'"));
-assert(read('app.js').includes("duration:336,easing:ease")&&read('app.js').includes("before-after"));
+assert(read('app.js').includes("transform:'translateX(8px)'")&&read('app.js').includes("duration:140,easing:ease,fill:'forwards'"));
+assert(read('app.js').includes("duration:376,easing:ease")&&read('app.js').includes("before-after"));
 assert(read('app.js').includes("nearViewport")&&read('app.js').includes("Promise.all(exit.map"));
 assert(uirun("lang='kr';playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))&&playerRankingView('all').length>=playerRankingView('kr').length"));
 assert(uirun("lang='jp';playerRankingView('kr').every(p=>KOREAN_PLAYERS.has(p.key))"));
@@ -278,7 +278,7 @@ assert(!read('index.html').includes('fonts.googleapis.com'));
 for(const family of ['zen-maru-gothic','m-plus-rounded-1c'])for(const weight of [400,500,700])for(const subset of ['japanese','latin','latin-ext']){const f=family+'-'+subset+'-'+weight+'-normal.woff2';assert(read('style-upgrade.css').includes('./fonts/'+f));assert(require('fs').readFileSync('fonts/'+f).subarray(0,4).toString()==='wOF2')}
 
 // Filter motion is bounded, preserves row identity, and supports reduced motion.
-assert(uirun("labMotionFrames(null,{top:10,scale:1,text:'new'})[0].opacity===.95"));
+assert(uirun("labMotionFrames(null,{top:10,scale:1,text:'new'})[0].opacity===.9"));
 assert(uirun("labMotionFrames({top:10,text:'same'},{top:10,scale:1,text:'same'})===null"));
 assert(uirun("labMotionFrames({top:50,text:'a'},{top:20,scale:1,text:'a'})[0].transform==='translateY(30px)'"));
 assert(uirun("labPanelExpanded({open:true,dataset:{labExpanded:'false'}})===false&&labPanelExpanded({open:false,dataset:{labExpanded:'true'}})===true"));
@@ -419,3 +419,6 @@ assert(uirun(`(()=>{let html='';const s=unitRankSourceForPage(),host={isConnecte
 assert(read('app.js').includes('app.querySelector(progressiveSelector)?.dataset.stageRankCount')&&read('app.js').includes('appendStageRankRows(rankTable,s.rankCount-count)'));
 assert(read('lab.js').includes('resetProgressiveTable(host,source,2,n)')&&read('lab.js').includes('resetProgressiveTable(host,source,4,n)'));
 console.log('PASS: progressive unit/player rankings, detail rows, full data ordering, incremental append and history count');
+
+assert(uirun("(()=>{const previous=lang;try{lang='kr';const kr=labPage('guide');lang='jp';const jp=labPage('guide');return kr.includes('사이트 사용법')&&jp.includes('サイトの使い方')&&(kr.match(/class=\"lab-panel lab-standard lab-guide-section\"/g)||[]).length===9&&(jp.match(/class=\"lab-panel lab-standard lab-guide-section\"/g)||[]).length===9&&kr.includes('#/tools/combo')&&jp.includes('#/tools/history')}finally{lang=previous}})()"));
+console.log('PASS: localized nine-section usage guide and internal navigation links');
