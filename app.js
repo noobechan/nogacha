@@ -129,10 +129,18 @@ function bootBegin(){
  const screen=$('site-boot');if(screen){screen.hidden=false;screen.classList.remove('is-finished')}
  bootResetOverall();bootOverallProgress(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),0);
 }
-function bootFinish(){
+async function bootFinish(){
+ // Let the final real 100% transition finish before fading the loading screen.
+ const fill=$('boot-progress-fill');
+ if(fill&&typeof fill.getAnimations==='function'&&!document.hidden&&!reducedMotion.matches){
+  const motion=fill.getAnimations().filter(animation=>animation.playState==='running'||animation.pending);
+  if(motion.length){
+   let timer;try{await Promise.race([Promise.all(motion.map(animation=>animation.finished.catch(()=>{}))),new Promise(resolve=>{timer=setTimeout(resolve,360)})])}finally{clearTimeout(timer)}
+  }
+ }
  document.body.removeAttribute('data-site-loading');
  const wrap=document.querySelector('.wrap');if(wrap)wrap.inert=false;
- const screen=$('site-boot');if(screen){screen.setAttribute('aria-busy','false');screen.classList.add('is-finished');setTimeout(()=>{if(loaded)screen.hidden=true},220)}
+ const screen=$('site-boot');if(screen){screen.setAttribute('aria-busy','false');screen.classList.add('is-finished');setTimeout(()=>{if(loaded)screen.hidden=true},260)}
 }
 function validSheetSnapshot(v){
  if(!v||!Number.isFinite(Date.parse(v.updated))||!Array.isArray(v.records)||v.records.length<1500)return false;
@@ -879,7 +887,7 @@ function moveNavIndicator(){
   const changed=previousNavView!==null&&previousNavView!==view&&nav.classList.contains('nav-ready');
   if(changed&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     clearTimeout(navSettleTimer);nav.classList.add('nav-moving');
-    navSettleTimer=setTimeout(()=>nav.classList.remove('nav-moving'),320);
+    navSettleTimer=setTimeout(()=>nav.classList.remove('nav-moving'),360);
   }
   previousNavView=view;
   indicator.style.width=active.offsetWidth+'px';indicator.style.height=active.offsetHeight+'px';
@@ -955,7 +963,7 @@ function applyTheme(){
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let pageAnimations=[],filterSerial=0,pendingRegion=null,filterAnimations=[];
-const ease='cubic-bezier(.22,.75,.25,1)';
+const ease='cubic-bezier(.22,.68,.28,1)';
 function clearPageMotion(){
   labCancelListMotion();
   pageAnimations.forEach(animation=>animation.cancel());pageAnimations=[];
@@ -988,9 +996,9 @@ function animatePage(reason='route'){
     }else targets.push(section);
   }
   pageAnimations=targets.map((el,i)=>el.animate([
-    {transform:'translateY('+ (reason==='route'?12:4) +'px)',opacity:.78},
+    {transform:'translateY('+ (reason==='route'?12:4) +'px)',opacity:.88},
     {transform:'translateY(0)',opacity:1}
-  ],{duration:reason==='route'?280:160,delay:Math.min(i,5)*12,easing:ease,fill:'backwards'}));
+  ],{duration:reason==='route'?320:190,delay:Math.min(i,5)*10,easing:ease,fill:'backwards'}));
 
 }
 function transitionPage(reason='route'){animatePage(reason);}
@@ -1011,7 +1019,7 @@ function transitionPlayerFilter(next){
   const nearViewport=top=>top>=-buffer&&top<=viewport+buffer;
   const targetKeys=new Set(playerRankingView(next).map(p=>p.key));
   const leaving=oldRows.filter(r=>!targetKeys.has(r.dataset.player)&&nearViewport(positions.get(r.dataset.player)));
-  const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:130,easing:ease,fill:'forwards'}));
+  const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:150,easing:ease,fill:'forwards'}));
   filterAnimations=exit;
   const finish=()=>{
     if(serial!==filterSerial||locationRoute().view!=='players'||!body.isConnected)return;
@@ -1024,7 +1032,7 @@ function transitionPlayerFilter(next){
       if(!nearViewport(after)&&!(before!==undefined&&nearViewport(before)))continue;
       const delta=before===undefined?10:Math.max(-800,Math.min(800,before-after));
       if(delta===0&&before!==undefined)continue;
-      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?0:1},{transform:'translateY(0)',opacity:1}],{duration:320,easing:ease}));
+      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?.82:1},{transform:'translateY(0)',opacity:1}],{duration:350,easing:ease}));
     }
     const input=app.querySelector('input[data-query="player"]');if(input?.value)search(input);
   };
@@ -1267,7 +1275,7 @@ function load(){
    await bootYieldPaint();
    loaded=true;render();
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),100);
-   await bootYieldPaint();bootFinish();
+   await bootYieldPaint();await bootFinish();
   }catch(err){
    console.warn('[nogacha] startup failed',err);loaded=false;loadError=true;render();
    bootStatus(tr('데이터를 불러오지 못했습니다. 다시 시도해 주세요.','データを読み込めませんでした。再試行してください。'),bootOverall,100,true);

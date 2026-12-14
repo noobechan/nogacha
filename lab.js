@@ -45,11 +45,11 @@ function labListSnapshot(){
  labCancelListMotion();return before;
 }
 function labMotionFrames(before,after){
- if(!before)return [{transform:'translateY(8px)',opacity:0},{transform:'translateY(0)',opacity:1}];
+ if(!before)return [{transform:'translateY(8px)',opacity:.85},{transform:'translateY(0)',opacity:1}];
  const delta=Math.max(-240,Math.min(240,(before.top-after.top)/(after.scale||1)));
  const changed=before.text!==after.text;
  if(Math.abs(delta)<.75&&!changed)return null;
- return [{transform:'translateY('+delta+'px)',opacity:changed?.72:1},{transform:'translateY(0)',opacity:1}];
+ return [{transform:'translateY('+delta+'px)',opacity:changed?.9:1},{transform:'translateY(0)',opacity:1}];
 }
 function labListAnimate(before){
  if(!before||reducedMotion.matches)return;
@@ -57,7 +57,7 @@ function labListAnimate(before){
  for(const item of after){
   const frames=labMotionFrames(before.get(item.key),item);
   if(frames&&typeof item.el.animate==='function'){
-   const a=item.el.animate(frames,{duration:250,easing:'cubic-bezier(.22,.75,.25,1)'});
+   const a=item.el.animate(frames,{duration:290,easing:'cubic-bezier(.22,.68,.28,1)'});
    labListAnimations.push(a);
   }
  }
@@ -65,21 +65,21 @@ function labListAnimate(before){
 const labPanelAnimations=new WeakMap();
 function labPanelExpanded(panel){return panel.dataset.labExpanded===undefined?panel.open:panel.dataset.labExpanded==='true'}
 function labTogglePanel(panel,next=!labPanelExpanded(panel)){
- const body=panel.querySelector(':scope > .lab-body');if(!body)return;
+ const clip=panel.querySelector(':scope > .lab-body-clip');if(!clip)return;
  const running=labPanelAnimations.get(panel);
- const computed=panel.open?getComputedStyle(body):null;
- const fromHeight=computed?parseFloat(computed.height)||0:0,fromPadding=computed?parseFloat(computed.paddingTop)||0:0,fromOpacity=computed?Number(computed.opacity):0;
+ const fromHeight=panel.open?parseFloat(getComputedStyle(clip).height)||0:0;
  if(running)running.cancel();
  labPanelAnimations.delete(panel);
  labState(renderedRoute).open=next;
- if(reducedMotion.matches||typeof body.animate!=='function'){
+ if(reducedMotion.matches||typeof clip.animate!=='function'){
   delete panel.dataset.labExpanded;panel.open=next;queueHistoryPageSave();return;
  }
  panel.dataset.labExpanded=String(next);
  panel.open=true;
- const natural=getComputedStyle(body),height=parseFloat(natural.height)||body.scrollHeight,padding=parseFloat(natural.paddingTop)||0;
- const frames=[{height:fromHeight+'px',paddingTop:fromPadding+'px',opacity:fromOpacity},{height:(next?height:0)+'px',paddingTop:(next?padding:0)+'px',opacity:next?1:0}];
- const animation=body.animate(frames,{duration:next?260:220,easing:'cubic-bezier(.22,.75,.25,1)',fill:'both'});
+ // The inner body retains its full natural size, padding and opacity throughout.
+ const height=parseFloat(getComputedStyle(clip).height)||clip.scrollHeight;
+ const frames=[{height:fromHeight+'px'},{height:(next?height:0)+'px'}];
+ const animation=clip.animate(frames,{duration:next?300:260,easing:'cubic-bezier(.22,.68,.28,1)',fill:'both'});
  labPanelAnimations.set(panel,animation);
  queueHistoryPageSave();
  animation.finished.then(()=>{
@@ -88,6 +88,7 @@ function labTogglePanel(panel,next=!labPanelExpanded(panel)){
   if(panel.isConnected)queueHistoryPageSave();
  }).catch(()=>{});
 }
+
 document.addEventListener('click',e=>{
  const summary=e.target.closest('.lab-detail-tools details.lab-panel>summary');
  if(!summary||e.defaultPrevented)return;
@@ -138,7 +139,7 @@ function labInput(k,l,t,v=''){return '<label class="lab-field"><span>'+esc(l)+'<
 function labIcon(k){const paths={search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',clock:'<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',history:'<path d="M3 11a9 9 0 1 1 2.4 7M3 5v6h6M12 7v5l3 2"/>',share:'<path d="M12 15V3m-4 4 4-4 4 4M5 12v8h14v-8"/>',report:'<path d="M5 21V4h14l-3 5 3 5H5"/>'};return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(paths[k]||'')+'</svg>'}
 const labBtn=(a,l)=>'<button type="button" data-lab-action="'+a+'">'+(['share','report'].includes(a)?labIcon(a):'')+esc(l)+'</button>';
 const labNav=(k,l)=>'<a class="lab-action" href="'+esc(href('tools',k))+'">'+esc(l)+'</a>';
-const labPanel=(t,b,o=false)=>'<details class="lab-panel"'+(o?' open':'')+'><summary>'+esc(t)+'</summary><div class="lab-body">'+b+'</div></details>';
+const labPanel=(t,b,o=false)=>'<details class="lab-panel"'+(o?' open':'')+'><summary>'+esc(t)+'</summary><div class="lab-body-clip"><div class="lab-body">'+b+'</div></div></details>';
 function labState(r=locationRoute()){const k=labKey(r);if(!labFilters.has(k))labFilters.set(k,{});return labFilters.get(k)}
 // Start a clean visit; only a history traversal reapplies that visit's snapshot.
 function labResetPageState(){labInlineClose();labCancelListMotion();labDrag=null;labFilters.clear();labChoices.clear();region='all';clearRenderCache()}

@@ -86,6 +86,20 @@ console.log('PASS: all four footer items use anchor layout, install preserves ke
  api.bootStatus('retry',0,5);assert.equal(nodes['boot-retry'].hidden,true);
  api.bootResetOverall();api.bootOverallProgress('data',0);api.bootStageProgress('data',0,15,5,5);api.bootOverallProgress('index',25);api.bootMediaProgress('fonts',1,1);api.bootMediaProgress('assets',1,2);const last=[...queued.values()][0];queued.clear();if(last)last();assert.equal(nodes['boot-progress'].value,62);
  api.bootMediaProgress('assets',1,1);api.bootOverallProgress('render',98);assert.equal(nodes['boot-progress'].value,98);api.bootOverallProgress('render',95);assert.equal(nodes['boot-progress'].value,98);api.bootOverallProgress('render',100);assert.equal(nodes['boot-progress'].value,100);
- assert(read('index.html').includes('id="boot-progress-fill"'));assert(read('style-upgrade.css').includes('transition:transform .18s ease'));
+ assert(read('index.html').includes('id="boot-progress-fill"'));assert(read('style-upgrade.css').includes('transition:transform .32s cubic-bezier(.22,.58,.35,1)'));
 }
 console.log('PASS: retained loading-bar progress, frame coalescing, completion and retry');
+
+/* Panel motion clips the unchanged inner text instead of fading or resizing it. */
+{
+ const source=lab.slice(lab.indexOf('const labPanelAnimations='),lab.indexOf("document.addEventListener('click'",lab.indexOf('const labPanelAnimations=')));
+ let height=0,animations=[],saves=0;const state={};
+ const clip={scrollHeight:120,animate(frames,options){let resolve;const finished=new Promise(r=>resolve=r);const animation={frames,options,finished,resolve,cancel(){}};animations.push(animation);return animation}};
+ const panel={open:false,dataset:{},isConnected:true,querySelector(s){assert.equal(s,':scope > .lab-body-clip');return clip}};
+ const toggle=new Function('getComputedStyle','labState','renderedRoute','reducedMotion','queueHistoryPageSave',source+';return labTogglePanel')(()=>({height:height+'px'}),()=>state,{}, {matches:false},()=>saves++);
+ height=120;toggle(panel,true);assert.deepEqual(animations[0].frames,[{height:'0px'},{height:'120px'}]);assert.equal(state.open,true);assert.equal(panel.open,true);
+ height=48;toggle(panel,false);assert.deepEqual(animations[1].frames,[{height:'48px'},{height:'0px'}]);assert.equal(state.open,false);assert.equal(panel.dataset.labExpanded,'false');assert(saves>=2);
+ assert(lab.includes('class="lab-body-clip"><div class="lab-body">'));assert(read('lab.css').includes('details[data-lab-expanded]>.lab-body-clip{overflow:hidden;overflow:clip}'));
+ assert(app.includes('await bootYieldPaint();await bootFinish();'));assert(app.includes('animation.finished.catch(()=>{})'));
+}
+console.log('PASS: stable text during panel opening/reversal and smooth final loading transition');
