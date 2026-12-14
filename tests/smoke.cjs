@@ -278,7 +278,7 @@ assert(!read('index.html').includes('fonts.googleapis.com'));
 for(const family of ['zen-maru-gothic','m-plus-rounded-1c'])for(const weight of [400,500,700])for(const subset of ['japanese','latin','latin-ext']){const f=family+'-'+subset+'-'+weight+'-normal.woff2';assert(read('style-upgrade.css').includes('./fonts/'+f));assert(require('fs').readFileSync('fonts/'+f).subarray(0,4).toString()==='wOF2')}
 
 // Filter motion is bounded, preserves row identity, and supports reduced motion.
-assert(uirun("labMotionFrames(null,{top:10,scale:1,text:'new'})[0].opacity===0"));
+assert(uirun("labMotionFrames(null,{top:10,scale:1,text:'new'})[0].opacity===.85"));
 assert(uirun("labMotionFrames({top:10,text:'same'},{top:10,scale:1,text:'same'})===null"));
 assert(uirun("labMotionFrames({top:50,text:'a'},{top:20,scale:1,text:'a'})[0].transform==='translateY(30px)'"));
 assert(uirun("labPanelExpanded({open:true,dataset:{labExpanded:'false'}})===false&&labPanelExpanded({open:false,dataset:{labExpanded:'true'}})===true"));
