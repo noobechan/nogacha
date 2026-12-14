@@ -156,8 +156,12 @@ console.log('PASS: decoded first-view artwork gate, restored footer, removed gui
  assert(css.includes('.stage-ranking-table .tablebox tr>:nth-child(3){width:1%;text-align:center;text-indent:0;padding-inline:18px}'));
  assert(css.includes('.player-detail-table .player-record-line{display:flex;align-items:center;justify-content:center;'));
  assert(css.includes(".stage-ranking-table .tablebox tr>:nth-child(3),\n.player-detail-table .tablebox tr>:nth-child(2){text-align:center;text-indent:0}"));
- assert(css.includes(".player-detail-table .tablebox tr>:nth-child(3),\n.player-detail-table .tablebox tr>:nth-child(4){text-align:center;text-indent:0}"));
+ assert(css.includes('.player-detail-table .tablebox thead tr>:nth-child(3){text-align:start;text-indent:0}'));
+ assert(css.includes('.player-detail-table .tablebox tr>:nth-child(4){text-align:center;text-indent:0}'));
+ assert(css.includes('.deck-reference-label{\n display:inline-block;transform:translateX(-6px)\n}'));
+ assert(app.includes('class="deck-reference-label"'));
+ assert(!css.includes('justify-content:flex-end;text-align:end'));
  assert(!app.includes('alignDeckHeading')&&!css.includes('deck-count-heading'));
 }
-console.log('PASS: stable table alignment without script-driven heading offsets');
+console.log('PASS: screenshot-reference deck heading offset, original numeric and date geometry');
 assert(read('style-upgrade.css').includes('.back-label{display:inline-block;position:relative;top:.5px;font-size:.96em;line-height:inherit}'));
