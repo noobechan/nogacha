@@ -1343,9 +1343,10 @@ function refreshData(){
 function load(){
  if(loaded)return Promise.resolve();
  if(startupPromise)return startupPromise;
- loadError=false;bootCacheFallbacks.clear();bootBegin();render();
+ loadError=false;bootCacheFallbacks.clear();bootBegin();
  startupPromise=(async()=>{
   try{
+   render();
    let done=0;const serial=++startupSerial;
    const get=(path,validate,optional=false)=>bootJson(path,validate).catch(err=>{if(optional)return {};throw err}).then(v=>{if(serial!==startupSerial||loadError)return v;done++;bootStageProgress(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),0,52,done,5);return v});
    const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -1376,7 +1377,9 @@ function load(){
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),100);
    await bootYieldPaint();await bootFinish();
   }catch(err){
-   console.warn('[nogacha] startup failed',err);loaded=false;loadError=true;render();
+   // The loader owns retry. Calling a failed page renderer here would also
+   // prevent that control from being displayed.
+   console.warn('[nogacha] startup failed',err);loaded=false;loadError=true;
    bootStatus(tr('데이터를 불러오지 못했습니다. 다시 시도해 주세요.','データを読み込めませんでした。再試行してください。'),bootOverall,100,true);
   }
  })().finally(()=>{startupPromise=null});

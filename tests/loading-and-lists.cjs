@@ -74,5 +74,27 @@ const runScripts=async()=>{
  await new Promise(resolve=>setTimeout(resolve,8));
  requests.length=0;ctx.navigator.connection={saveData:true};run('warmRankingArtwork()');assert.equal(requests.length,0);
  console.log('PASS: bounded first-screen image warmup respects data saver');
+ // The deferred shortcut script attaches between the loading and loaded renders.
+ // Render the complete page and navigation together, including localized labels.
+ const node=()=>({dataset:{},children:[],getAttribute(k){return this[k]},setAttribute(k,v){this[k]=String(v)},
+  replaceChildren(...nodes){this.children=nodes},querySelector(){return null},querySelectorAll(){return []},
+  insertAdjacentHTML(_,html){this.innerHTML+=html}});
+ const shell={},indicator=node(),links=Array.from({length:4},node);
+ ctx.document.createElement=node;
+ ctx.document.getElementById=id=>shell[id]??=node();
+ shell.nav={querySelector:()=>indicator,querySelectorAll:()=>links};
+ ctx.requestAnimationFrame=()=>1;
+ run("lang='kr';activePageKey=labKey(locationRoute());loaded=false;render()");
+ const sync=[];
+ ctx.window.quickNavigation={sync:(view,locale)=>sync.push([view,locale])};
+ run("loaded=true;render()");
+ assert.match(shell.app.children[0].innerHTML,/home-categories/);
+ assert.match(shell.app.children[0].innerHTML,/lab-home-tools/);
+ run("lang='jp';location.hash='#/units';activePageKey=labKey(locationRoute());render()");
+ assert.equal(links[2]['aria-current'],'page');
+ assert.equal(links[2]['aria-label'],'キャラランキング');
+ assert.deepEqual(sync,[['','kr'],['units','jp']]);
+ console.log('PASS: loading to live home render with shortcuts attached, then JP units render');
+
 };
 runScripts().catch(e=>{console.error(e);process.exitCode=1})

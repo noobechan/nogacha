@@ -364,6 +364,18 @@ assert(uirun("unitIcon('狂乱ゴム').includes('loading=\"lazy\"')&&unitIcon('�
  assert.equal(ui.bootTest.progress.at(-1).done,100);assert(ui.bootTest.progress.slice(0,-1).every(v=>v.done<100));
  await uirun('load()');assert.equal(ui.bootTest.reads.length,5);assert.equal(ui.bootTest.begin,1);
  console.log('PASS: all startup JSON once, loading gate until assets settle, no repeated startup after entry');
+ // A render exception must not re-enter the failing renderer or strand the meter.
+ const warnings=[];
+ ui.console={...console,warn:(msg,err)=>warnings.push(err.message)};
+ uirun("loaded=false;let failPaint=false;render=()=>{if(loaded)failPaint=true;if(failPaint)throw Error('test paint failure')}");
+ await uirun('load()');
+ assert.deepEqual(warnings,['test paint failure']);
+ assert.equal(ui.bootTest.progress.at(-1).error,true);
+ assert(uirun('loadError&&!loaded&&!startupPromise'));
+ await uirun('render=()=>bootTest.renders.push(loaded);load()');
+ assert(uirun('loaded&&!loadError'));
+ assert.equal(ui.bootTest.finished,2);
+ console.log('PASS: a failed startup render exposes retry and the next attempt reaches home');
 })().catch(err=>{console.error(err);process.exitCode=1});
 
 // All icon references must agree, without pinning the test to a cache revision.

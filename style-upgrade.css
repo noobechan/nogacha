@@ -1383,7 +1383,8 @@ html[lang="ja"][data-theme="light"] .unit-detail-hero .unit-detail-copy{
 /* Always outside .wrap so a zoomed layout still has full-size tap targets. */
 :root{--quick-edge:max(12px,calc(env(safe-area-inset-bottom,0px) + 5px));--quick-clear:calc(var(--quick-edge) + 61px)}
 html{scroll-padding-bottom:var(--quick-clear)}
-body:not(.quick-tucked){padding-bottom:var(--quick-clear)}
+/* Keep the scroll extent unchanged while dragging or restoring the bar. */
+body{padding-bottom:var(--quick-clear)}
 body[data-site-loading] #quick-nav{display:none}
 #quick-nav{
  --pull:0px;--flight:cubic-bezier(.19,.72,.23,1);
