@@ -45,11 +45,10 @@ function labListSnapshot(){
  labCancelListMotion();return before;
 }
 function labMotionFrames(before,after){
- if(!before)return [{transform:'translateY(8px)',opacity:.85},{transform:'translateY(0)',opacity:1}];
+ if(!before)return [{transform:'translateY(6px)',opacity:.95},{transform:'translateY(0)',opacity:1}];
  const delta=Math.max(-240,Math.min(240,(before.top-after.top)/(after.scale||1)));
- const changed=before.text!==after.text;
- if(Math.abs(delta)<.75&&!changed)return null;
- return [{transform:'translateY('+delta+'px)',opacity:changed?.9:1},{transform:'translateY(0)',opacity:1}];
+ if(Math.abs(delta)<.75)return null;
+ return [{transform:'translateY('+delta+'px)',opacity:1},{transform:'translateY(0)',opacity:1}];
 }
 function labListAnimate(before){
  if(!before||reducedMotion.matches)return;
@@ -57,7 +56,7 @@ function labListAnimate(before){
  for(const item of after){
   const frames=labMotionFrames(before.get(item.key),item);
   if(frames&&typeof item.el.animate==='function'){
-   const a=item.el.animate(frames,{duration:290,easing:'cubic-bezier(.22,.68,.28,1)'});
+   const a=item.el.animate(frames,{duration:260,easing:'cubic-bezier(.20,.70,.25,1)'});
    labListAnimations.push(a);
   }
  }
@@ -79,7 +78,8 @@ function labTogglePanel(panel,next=!labPanelExpanded(panel)){
  // The inner body retains its full natural size, padding and opacity throughout.
  const height=parseFloat(getComputedStyle(clip).height)||clip.scrollHeight;
  const frames=[{height:fromHeight+'px'},{height:(next?height:0)+'px'}];
- const animation=clip.animate(frames,{duration:next?300:260,easing:'cubic-bezier(.22,.68,.28,1)',fill:'both'});
+ const distance=Math.abs((next?height:0)-fromHeight),duration=Math.round(Math.max(110,Math.min(next?300:260,(next?300:260)*Math.sqrt(distance/Math.max(1,height)))));
+ const animation=clip.animate(frames,{duration,easing:'cubic-bezier(.20,.70,.25,1)',fill:'both'});
  labPanelAnimations.set(panel,animation);
  queueHistoryPageSave();
  animation.finished.then(()=>{
@@ -115,11 +115,25 @@ function labSelect(k,l,opts,v=''){
  return '<div class="lab-field lab-choice-field'+(k==='category'?' lab-category-field':'')+'"><span>'+esc(l)+'</span><button type="button" class="lab-choice" data-lab-choose="'+esc(k)+'" aria-haspopup="'+(full?'dialog':'listbox')+'" aria-expanded="false"><strong>'+esc(label)+'</strong><span class="lab-chevron" aria-hidden="true"></span></button></div>'
 }
 let labInline=null;
-function labInlineClose(){if(!labInline)return;const {box,trigger}=labInline;labInline=null;trigger.setAttribute('aria-expanded','false');box.classList.add('is-closing');if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){box.remove();return}box.addEventListener('animationend',()=>box.remove(),{once:true});setTimeout(()=>box.remove(),180)}
+function labInlineClose(){
+ if(!labInline)return;
+ const {box,trigger,motion}=labInline;labInline=null;trigger.setAttribute('aria-expanded','false');box.classList.add('is-closing');
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||typeof box.animate!=='function'){motion?.cancel();box.remove();return}
+ const style=getComputedStyle(box),from={transform:style.transform,opacity:Number(style.opacity)};
+ motion?.cancel();
+ const direction=box.style.top==='auto'?1:-1;
+ const animation=box.animate([from,{transform:'translateY('+(direction*4)+'px)',opacity:0}],{duration:150,easing:'cubic-bezier(.40,0,1,1)',fill:'both'});
+ animation.finished.then(()=>box.remove(),()=>box.remove());setTimeout(()=>box.remove(),200);
+}
 function labInlineDraw(){const s=labInline;if(!s)return;const {k,source,box,selected}=s;const multi=k==='category';
+ const existing=box.querySelector('.lab-inline-options');
+ if(existing&&multi){
+  for(const button of existing.querySelectorAll('[data-lab-inline-value]')){const key=button.dataset.labInlineValue,active=key?selected.has(key):!selected.size;button.classList.toggle('is-picked',active);button.setAttribute('aria-pressed',String(active));button.querySelector('i').textContent=active?'✓':''}
+  const label=box.querySelector('.lab-inline-bottom>span');if(label)label.textContent=tr(selected.size?selected.size+'개 선택':'전체',selected.size?selected.size+'区分選択':'すべて');return;
+ }
  box.innerHTML='<div class="lab-inline-options" role="group" aria-label="'+esc(source.label)+'">'+source.opts.map(([id,label])=>{const key=String(id),active=multi?(key?selected.has(key):!selected.size):selected.has(key);const pic=k==='category'&&id&&catAssets[id]?'<img src="'+esc(bootCategorySrc(catAssets[id]))+'" alt="">':'';return '<button type="button" class="lab-inline-option'+(active?' is-picked':'')+'" data-lab-inline-value="'+esc(key)+'" aria-pressed="'+active+'">'+pic+'<span>'+esc(label)+'</span><i aria-hidden="true">'+(active?'✓':'')+'</i></button>'}).join('')+'</div>'+(multi?'<div class="lab-inline-bottom"><span>'+esc(tr(selected.size?selected.size+'개 선택':'전체',selected.size?selected.size+'区分選択':'すべて'))+'</span><button class="lab-primary" type="button" data-lab-inline-apply>'+esc(tr('적용','適用'))+'</button></div>':'');
 }
-function labInlineOpen(k,trigger){if(labInline?.trigger===trigger){labInlineClose();return}labInlineClose();const source=labChoices.get(k),r=locationRoute(),f=labState(r),box=document.createElement('div');box.className='lab-inline-menu'+(k==='category'?' lab-category-menu':'');document.body.append(box);trigger.setAttribute('aria-expanded','true');labInline={k,source,route:r,trigger,box,selected:new Set(k==='category'?labCategories(f.category):[String(f[k]??(k==='recentMode'?'date':source.opts[0]?.[0]??''))])};labInlineDraw();labPositionMenu(box,trigger)}
+function labInlineOpen(k,trigger){if(labInline?.trigger===trigger){labInlineClose();return}labInlineClose();const source=labChoices.get(k);if(!source)return;const r=locationRoute(),f=labState(r),box=document.createElement('div');box.className='lab-inline-menu'+(k==='category'?' lab-category-menu':'');document.body.append(box);trigger.setAttribute('aria-expanded','true');labInline={k,source,route:r,trigger,box,selected:new Set(k==='category'?labCategories(f.category):[String(f[k]??(k==='recentMode'?'date':source.opts[0]?.[0]??''))])};labInlineDraw();labPositionMenu(box,trigger);if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof box.animate==='function'){const direction=box.style.top==='auto'?1:-1;labInline.motion=box.animate([{opacity:.94,transform:'translateY('+(direction*6)+'px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'cubic-bezier(.20,.70,.25,1)',fill:'backwards'})}}
 function labRefreshSelection(){
  const before=labListSnapshot(),y=scrollY;
  const oldPanel=$('app').querySelector('.lab-detail-tools details');

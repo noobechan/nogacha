@@ -170,8 +170,7 @@ html[lang="ja"] .lab-range-head output{padding-block:2px 4px}
 .lab-inline-options{min-height:0;max-height:none;overflow:auto;flex:1 1 auto}
 .lab-inline-bottom{flex:0 0 auto;background:var(--panel)}
 .lab-inline-menu .lab-primary{min-height:30px}
-.lab-inline-menu{animation:labMenuIn .14s ease-out}
-@keyframes labMenuIn{from{opacity:.65;translate:0 -3px}to{opacity:1;translate:0 0}}
+.lab-inline-menu{animation:none}
 @media(max-width:800px){
  .lab-fields{gap:9px}
  .lab-choice{min-height:36px}
@@ -199,10 +198,8 @@ html[lang="ja"] .lab-range-head output{padding-block:2px 4px}
 .lab-rank-filter,.lab-rank-filter:has(>.lab-field:only-child){grid-template-columns:minmax(0,290px);max-width:none;margin-top:15px}
 .lab-rank-filter.lab-player-rank-filter{grid-template-columns:minmax(0,290px) auto;justify-content:space-between;align-items:end;gap:12px}
 .lab-player-rank-filter>.player-tabs.seg-toggle{margin:0;justify-self:end;align-self:end}
-.lab-inline-menu{transform-origin:top center;animation:labMenuDrop .22s cubic-bezier(.18,.75,.25,1) both}
-.lab-inline-menu.is-closing{pointer-events:none;animation:labMenuClose .14s ease-in both}
-@keyframes labMenuDrop{from{opacity:0;transform:translateY(-7px);clip-path:inset(0 0 85% 0 round 10px)}to{opacity:1;transform:translateY(0);clip-path:inset(0 0 0 0 round 10px)}}
-@keyframes labMenuClose{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-5px)}}
+.lab-inline-menu{transform-origin:top center;animation:none}
+.lab-inline-menu.is-closing{pointer-events:none}
 @media(max-width:800px){
  .stage-detail-hero{font-size:clamp(18px,4.7vw,26px)}
  .lab-home-tools{margin-top:14px}
@@ -322,7 +319,7 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>:is(strong,small){disp
 html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-start:.5px}
 
 /* Expand/collapse in document flow without changing the resting panel geometry. */
-.lab-detail-tools details.lab-panel>summary:after{transition:transform .30s cubic-bezier(.22,.68,.28,1)}
+.lab-detail-tools details.lab-panel>summary:after{transition:transform .30s cubic-bezier(.20,.70,.25,1)}
 .lab-detail-tools details[data-lab-expanded]>.lab-body-clip{overflow:hidden;overflow:clip}
 .lab-detail-tools details[data-lab-expanded="false"]>summary:after{transform:rotate(-45deg)}
 @media(prefers-reduced-motion:reduce){.lab-detail-tools details.lab-panel>summary:after{transition:none}}

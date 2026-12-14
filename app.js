@@ -890,8 +890,9 @@ function moveNavIndicator(){
     navSettleTimer=setTimeout(()=>nav.classList.remove('nav-moving'),360);
   }
   previousNavView=view;
-  indicator.style.width=active.offsetWidth+'px';indicator.style.height=active.offsetHeight+'px';
-  indicator.style.transform='translate('+active.offsetLeft+'px,'+active.offsetTop+'px)';
+  const width=active.offsetWidth+'px',height=active.offsetHeight+'px',transform='translate('+active.offsetLeft+'px,'+active.offsetTop+'px)';
+  if(indicator.style.width!==width)indicator.style.width=width;if(indicator.style.height!==height)indicator.style.height=height;
+  if(indicator.style.transform!==transform)indicator.style.transform=transform;
   indicator.style.opacity='1';nav.classList.add('nav-ready');
 }
 function updateNav(active){
@@ -900,6 +901,7 @@ function updateNav(active){
     nav.innerHTML='<i class="nav-indicator" aria-hidden="true"></i>'+items.map(([view])=>'<a data-view="'+esc(view)+'" href="'+href(view)+'"></a>').join('');
   }
   const links=nav.querySelectorAll('a[data-view]');
+  if(previousNavView!==null&&previousNavView!==active&&nav.classList.contains('nav-ready')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)nav.classList.add('nav-moving');
   items.forEach(([view,name],i)=>{const a=links[i],label=navLabel(view,name),current=active===view?'page':'false';if(a.textContent!==label)a.textContent=label;if(a.getAttribute('aria-label')!==name)a.setAttribute('aria-label',name);if(a.getAttribute('aria-current')!==current)a.setAttribute('aria-current',current);});
   cancelAnimationFrame(navFrame);navFrame=requestAnimationFrame(moveNavIndicator);
 }
@@ -963,7 +965,7 @@ function applyTheme(){
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let pageAnimations=[],filterSerial=0,pendingRegion=null,filterAnimations=[];
-const ease='cubic-bezier(.22,.68,.28,1)';
+const ease='cubic-bezier(.20,.70,.25,1)';
 function clearPageMotion(){
   labCancelListMotion();
   pageAnimations.forEach(animation=>animation.cancel());pageAnimations=[];
@@ -979,47 +981,49 @@ function animatePage(reason='route'){
   if(reason==='route'&&!restoring)window.scrollTo({top:0,left:0,behavior:'instant'});
   if(!animate)return;
   const content=app.firstElementChild;
-  // Animate only a bounded set of visible elements, even in long ranking tables.
-  const targets=[];
+  // Read layout once, then animate a small set of visible, non-overlapping targets.
+  const targets=[],viewport=window.innerHeight,limit=14;
+  const collect=el=>{if(!el||targets.length>=limit||el.matches('.stage-rank-more'))return;const r=el.getBoundingClientRect();if(r.height&&r.bottom>0&&r.top<viewport)targets.push(el)};
   for(const section of content.children){
+    if(targets.length>=limit)break;
     const rect=section.getBoundingClientRect();
-    if(!rect.height||rect.bottom<=0||rect.top>=innerHeight)continue;
-    const rows=section.matches('.directory')?section.children:
+    if(!rect.height||rect.bottom<=0||rect.top>=viewport)continue;
+    const rows=section.matches('.directory,.stage-record-cards,.lab-history-list,#lab-results')?section.children:
       section.querySelector('tbody')?.rows||section.querySelector('.grid')?.children;
     if(rows){
-      const head=section.querySelector('thead');
-      if(head)targets.push(head);
+      collect(section.querySelector('thead'));
       for(const item of rows){
-        if(targets.length>=14||item.getBoundingClientRect().top>=innerHeight)break;
-        targets.push(item);
+        if(targets.length>=limit)break;
+        const r=item.getBoundingClientRect();if(r.top>=viewport)break;
+        if(r.height&&r.bottom>0&&!item.matches('.stage-rank-more'))targets.push(item);
       }
-    }else targets.push(section);
+    }else collect(section);
   }
+  // Small coordinated translations preserve readable text; no large transparent table layer.
   pageAnimations=targets.map((el,i)=>el.animate([
-    {transform:'translateY('+ (reason==='route'?12:4) +'px)',opacity:.88},
+    {transform:'translateY('+ (reason==='route'?8:3) +'px)',opacity:el.matches('tr,thead')?1:.96},
     {transform:'translateY(0)',opacity:1}
-  ],{duration:reason==='route'?320:190,delay:Math.min(i,5)*10,easing:ease,fill:'backwards'}));
+  ],{duration:reason==='route'?300:180,delay:Math.min(i,5)*5,easing:ease,fill:'backwards'}));
 
 }
 function transitionPage(reason='route'){animatePage(reason);}
 function transitionPlayerFilter(next){
   if(!['all','kr'].includes(next)||next===(pendingRegion??region))return;
   const serial=++filterSerial;
+  const app=$('app'),body=app.querySelector('.player-ranking-table tbody'),toggle=app.querySelector('.player-tabs');
+  const viewport=window.innerHeight,buffer=160,nearViewport=top=>top>=-buffer&&top<=viewport+buffer;
+  // Snapshot the visual position before cancelling an interrupted filter animation.
+  const oldRows=body?[...body.querySelectorAll('tr')]:[],positions=new Map();
+  for(const row of oldRows){const top=row.getBoundingClientRect().top;if(top>viewport+buffer)break;if(nearViewport(top))positions.set(row.dataset.player,top)}
   labCancelListMotion();
   filterAnimations.forEach(a=>a.cancel());filterAnimations=[];pendingRegion=null;
-  const app=$('app'),body=app.querySelector('.player-ranking-table tbody'),toggle=app.querySelector('.player-tabs');
   if(toggle){toggle.dataset.active=next==='kr'?'second':'first';toggle.querySelectorAll('button[data-region]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.region===next)));}
-  if(next===region)return;
+  if(next===region){if(!reducedMotion.matches)for(const row of oldRows){const before=positions.get(row.dataset.player);if(before===undefined||typeof row.animate!=='function')continue;const delta=before-row.getBoundingClientRect().top;if(Math.abs(delta)>.5)filterAnimations.push(row.animate([{transform:'translateY('+delta+'px)'},{transform:'translateY(0)'}],{duration:210,easing:ease}))}return}
   if(!body||reducedMotion.matches||!body.animate){region=next;renderPreservingSearch();return}
   pendingRegion=next;
-  const oldRows=[...body.querySelectorAll('tr')];
-  // Read positions together before starting any animation; only animate rows near the viewport.
-  const viewport=window.innerHeight,buffer=160;
-  const positions=new Map(oldRows.map(r=>[r.dataset.player,r.getBoundingClientRect().top]));
-  const nearViewport=top=>top>=-buffer&&top<=viewport+buffer;
   const targetKeys=new Set(playerRankingView(next).map(p=>p.key));
   const leaving=oldRows.filter(r=>!targetKeys.has(r.dataset.player)&&nearViewport(positions.get(r.dataset.player)));
-  const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:150,easing:ease,fill:'forwards'}));
+  const exit=leaving.map(r=>r.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],{duration:110,easing:ease,fill:'forwards'}));
   filterAnimations=exit;
   const finish=()=>{
     if(serial!==filterSerial||locationRoute().view!=='players'||!body.isConnected)return;
@@ -1027,12 +1031,12 @@ function transitionPlayerFilter(next){
     region=next;
     resetProgressiveTable(body.closest(progressiveSelector),playerRankSourceForPage(),3);
     observePlayerAvatars(body);
-    const nextPositions=[...body.querySelectorAll('tr')].map(r=>({r,before:positions.get(r.dataset.player),after:r.getBoundingClientRect().top}));
+    const nextPositions=[];for(const r of body.querySelectorAll('tr')){const before=positions.get(r.dataset.player),after=r.getBoundingClientRect().top;if(after>viewport+buffer&&before===undefined)break;if(nearViewport(after)||before!==undefined)nextPositions.push({r,before,after})}
     for(const {r,before,after} of nextPositions){
       if(!nearViewport(after)&&!(before!==undefined&&nearViewport(before)))continue;
       const delta=before===undefined?10:Math.max(-800,Math.min(800,before-after));
       if(delta===0&&before!==undefined)continue;
-      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?.82:1},{transform:'translateY(0)',opacity:1}],{duration:350,easing:ease}));
+      filterAnimations.push(r.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?.94:1},{transform:'translateY(0)',opacity:1}],{duration:300,easing:ease}));
     }
     const input=app.querySelector('input[data-query="player"]');if(input?.value)search(input);
   };
