@@ -1419,7 +1419,7 @@ body.quick-tucked{touch-action:manipulation}
 #quick-nav .quick-bar>:active{transform:scale(.91)}
 #quick-nav.is-dragging .quick-bar>*{cursor:grabbing;transform:none}
 .quick-menu{
- position:absolute;bottom:calc(100% + 9px);left:0;display:grid;gap:2px;
+ position:absolute;bottom:calc(100% + 9px);left:max(-42px,calc((100% - 100vw)/2 + max(12px,env(safe-area-inset-left,0px))));display:grid;gap:2px;
  width:100%;padding:5px;border-radius:18px;
  max-height:calc(100dvh - 86px - var(--quick-edge) - env(safe-area-inset-top,0px));
  overflow-y:auto;overscroll-behavior:contain;
