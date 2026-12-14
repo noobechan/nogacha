@@ -94,30 +94,45 @@ function labTogglePanel(panel,next=!labPanelExpanded(panel)){
  if(!clip||next===labPanelExpanded(panel))return;
  const running=labPanelAnimations.get(panel);
  labState(renderedRoute).open=next;
- if(reducedMotion.matches||typeof clip.animate!=='function'){
-  labPanelAnimations.delete(panel);running?.cancel();
+ if(reducedMotion.matches||typeof clip.animate!=='function'||typeof requestAnimationFrame!=='function'){
+  labPanelAnimations.delete(panel);
+  if(running){cancelAnimationFrame(running.frame);running.motion.cancel()}
   delete panel.dataset.labExpanded;panel.open=next;queueHistoryPageSave();return;
  }
  panel.dataset.labExpanded=String(next);
  queueHistoryPageSave();
- if(running&&running.playState!=='finished'){running.reverse();return}
- running?.cancel();
+ if(running){running.direction*=-1;return}
  panel.open=true;
- // Both endpoints use the identical grid track as the resting layout.
- // No CSS-pixel conversion or margin change when the animation is removed.
+ // Keep the original easing, but advance the layout track on painted frames.
+ // A slow frame while a large detail list mounts must not skip the whole reveal.
  const rows=next?['0fr','1fr']:['1fr','0fr'];
+ const duration=next?326:282;
  const motion=clip.animate(rows.map(gridTemplateRows=>({gridTemplateRows})),{
-  duration:next?326:282,easing:'cubic-bezier(.20,.70,.25,1)',fill:'both'
+  duration,easing:'cubic-bezier(.20,.70,.25,1)',fill:'both'
  });
- labPanelAnimations.set(panel,motion);
- motion.finished.then(()=>{
-  if(labPanelAnimations.get(panel)!==motion)return;
+ motion.pause();motion.currentTime=0;
+ const run={motion,direction:1,frame:0};
+ labPanelAnimations.set(panel,run);
+ let last=performance.now(),time=0;
+ const tick=now=>{
+  if(labPanelAnimations.get(panel)!==run)return;
+  const step=Math.max(0,Math.min(now-last,32));
+  last=now;
+  time=Math.max(0,Math.min(duration,time+run.direction*step));
+  const ended=run.direction>0?time===duration:time===0;
+  if(!ended&&panel.isConnected&&!reducedMotion.matches){
+   motion.currentTime=time;
+   run.frame=requestAnimationFrame(tick);
+   return;
+  }
+  // Rest on the identical grid track, without measuring zoomed CSS pixels.
   labPanelAnimations.delete(panel);
   panel.open=labPanelExpanded(panel);
   delete panel.dataset.labExpanded;
   motion.cancel();
   if(panel.isConnected)queueHistoryPageSave();
- }).catch(()=>{});
+ };
+ run.frame=requestAnimationFrame(tick);
 }
 
 document.addEventListener('click',e=>{

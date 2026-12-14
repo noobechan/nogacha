@@ -93,14 +93,32 @@ console.log('PASS: retained loading-bar progress, frame coalescing, completion a
 /* Panel motion clips the unchanged inner text instead of fading or resizing it. */
 {
  const source=lab.slice(lab.indexOf('const labPanelAnimations='),lab.indexOf("document.addEventListener('click'",lab.indexOf('const labPanelAnimations=')));
- let animations=[],saves=0,reversals=0;const state={},motion={matches:false};
- const clip={animate(frames,options){let resolve;const finished=new Promise(r=>resolve=r);const animation={frames,options,finished,resolve,reverse(){reversals++},cancel(){}};animations.push(animation);return animation}};
+ let animations=[],saves=0,now=0,id=0;
+ const state={},motion={matches:false},frames=new Map();
+ const request=fn=>{frames.set(++id,fn);return id};
+ const advance=ms=>{now+=ms;const batch=[...frames.values()];frames.clear();batch.forEach(fn=>fn(now))};
+ const clip={animate(frames,options){
+  const animation={frames,options,pause(){this.paused=true},cancel(){this.cancelled=true}};
+  animations.push(animation);return animation;
+ }};
  const panel={open:false,dataset:{},isConnected:true,querySelector(s){assert.equal(s,':scope > .lab-body-clip');return clip}};
- const toggle=new Function('labState','renderedRoute','reducedMotion','queueHistoryPageSave',source+';return labTogglePanel')(()=>state,{},motion,()=>saves++);
+ const toggle=new Function('labState','renderedRoute','reducedMotion','queueHistoryPageSave','requestAnimationFrame','cancelAnimationFrame','performance',source+';return labTogglePanel')(()=>state,{},motion,()=>saves++,request,k=>frames.delete(k),{now:()=>now});
  toggle(panel,true);assert.deepEqual(animations[0].frames,[{gridTemplateRows:'0fr'},{gridTemplateRows:'1fr'}]);assert.equal(state.open,true);assert.equal(panel.open,true);
- toggle(panel,false);assert.equal(animations.length,1);assert.equal(reversals,1);assert.equal(state.open,false);assert.equal(panel.dataset.labExpanded,'false');assert(saves>=2);
- toggle(panel,true);assert.equal(reversals,2);assert.equal(panel.dataset.labExpanded,'true');
+ const opening=animations[0];assert(opening.paused);advance(16);advance(550);
+ assert.equal(opening.currentTime,48);assert(!opening.cancelled);
+ toggle(panel,false);advance(16);
+ assert.equal(animations.length,1);assert.equal(opening.currentTime,32);assert.equal(state.open,false);assert.equal(panel.dataset.labExpanded,'false');assert(saves>=2);
+ toggle(panel,true);advance(16);assert.equal(opening.currentTime,48);assert.equal(panel.dataset.labExpanded,'true');
+ for(let i=0;i<16&&frames.size;i++)advance(90);
+ assert.equal(frames.size,0);assert(opening.cancelled&&panel.open);
+ assert(opening.options.duration-opening.currentTime<=32);assert.equal(panel.dataset.labExpanded,undefined);
+ toggle(panel,false);advance(16);assert.deepEqual(animations[1].frames,[{gridTemplateRows:'1fr'},{gridTemplateRows:'0fr'}]);
+ for(let i=0;i<24&&frames.size;i++)advance(16);
+ assert(!panel.open&&animations[1].cancelled);assert.equal(panel.dataset.labExpanded,undefined);
+ toggle(panel,true);advance(12);
  motion.matches=true;toggle(panel,false);assert.equal(panel.open,false);assert.equal(panel.dataset.labExpanded,undefined);
+ assert(animations[2].cancelled);assert.equal(frames.size,0);
+ console.log('PASS: the panel eases through a 550ms stall, reverses in place and clears scheduled frames');
  assert(read('lab.css').includes('.lab-body-clip{display:grid;grid-template-rows:1fr;'));
  assert(lab.includes('class="lab-body-clip"><div class="lab-body">'));assert(read('lab.css').includes('details[data-lab-expanded]>.lab-body-clip{overflow:hidden;overflow:clip}'));
  assert(app.includes('await bootYieldPaint();await bootFinish();'));assert(app.includes('animation.finished.catch(()=>{})'));
