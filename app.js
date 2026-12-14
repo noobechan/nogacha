@@ -354,7 +354,7 @@ const unitText=()=>tr('유닛','キャラ');
 const countText=()=>tr('덱 수','枠数');
 const dateText=()=>tr('등록일','登録日');
 const heading=(s,wrap=false)=>`<h1>${wrap?wrapName(s):hanText(s)}</h1>`;
-const table=(heads,rows)=>`<div class="tablebox"><table><thead><tr>${heads.map(h=>`<th>${h===countText()?`<span class="deck-reference-label">${hanText(h)}</span>`:hanText(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${heads.length}">${none()}</td></tr>`}</tbody></table></div>`;
+const table=(heads,rows)=>`<div class="tablebox"><table><thead><tr>${heads.map(h=>`<th>${h===countText()?`<span class="deck-reference-label">${hanText(h)}</span>`:h===dateText()?`<span class="date-reference-label"><span>${hanText(h)}</span></span>`:hanText(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${heads.length}">${none()}</td></tr>`}</tbody></table></div>`;
 const postLink=url=>/^https?:\/\//i.test(url)?`<a class="post-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${tr('게시물 열기','投稿を開く')}" title="${tr('게시물 열기','投稿を開く')}">🔗</a>`:'—';
 const row=(...cells)=>'<tr>'+cells.map(c=>`<td>${c}</td>`).join('')+'</tr>';
 const list=items=>`<div class="directory">${items.join('')||none()}</div>`;

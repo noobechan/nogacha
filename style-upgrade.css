@@ -1488,13 +1488,21 @@ body.quick-tucked{touch-action:manipulation}
 .detail-back-nav>a.back>.back-copy{line-height:inherit}
 .detail-back-nav .back-label{display:inline-block;position:relative;top:.5px;font-size:.96em;line-height:inherit}
 
-/* Reference screenshots: preserve the existing column geometry and all values.
-   The deck heading is optically inset 6 CSS px toward the stage column
-   (approximately 15.3 image px at 0.85 zoom and 3x device pixel ratio). */
+/* Reference alignment: only the heading labels move. Existing data cells stay unchanged. */
 .stage-ranking-table .tablebox tr>:nth-child(3),
 .player-detail-table .tablebox tr>:nth-child(2){text-align:center;text-indent:0}
-:is(.stage-ranking-table,.player-detail-table) .deck-reference-label{
- display:inline-block;transform:translateX(-6px)
+.stage-ranking-table .deck-reference-label{display:inline-block;transform:translateX(-7px)}
+.player-detail-table .deck-reference-label{display:inline-block;transform:translateX(-7.4px)}
+/* Center a date-width reference box in the same column as the centered dates.
+   Align the heading to the start of that box, not the start of the wider cell. */
+.player-detail-table .tablebox thead tr>:nth-child(3){text-align:center;text-indent:0}
+.player-detail-table .date-reference-label{display:inline-grid;grid-template-columns:max-content;vertical-align:baseline;text-align:start}
+.player-detail-table .date-reference-label::before{
+ content:"00/00/00";grid-area:1/1;visibility:hidden;font-size:1rem;font-weight:400;line-height:0;font-variant-numeric:tabular-nums
 }
-.player-detail-table .tablebox thead tr>:nth-child(3){text-align:start;text-indent:0}
+html[lang="ja"] .player-detail-table .date-reference-label::before{font-weight:500}
+.player-detail-table .date-reference-label>span{grid-area:1/1;justify-self:start}
+@media(max-width:800px){
+ .player-detail-table .date-reference-label::before{font-size:inherit}
+}
 .player-detail-table .tablebox tr>:nth-child(4){text-align:center;text-indent:0}

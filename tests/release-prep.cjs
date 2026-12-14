@@ -156,9 +156,13 @@ console.log('PASS: decoded first-view artwork gate, restored footer, removed gui
  assert(css.includes('.stage-ranking-table .tablebox tr>:nth-child(3){width:1%;text-align:center;text-indent:0;padding-inline:18px}'));
  assert(css.includes('.player-detail-table .player-record-line{display:flex;align-items:center;justify-content:center;'));
  assert(css.includes(".stage-ranking-table .tablebox tr>:nth-child(3),\n.player-detail-table .tablebox tr>:nth-child(2){text-align:center;text-indent:0}"));
- assert(css.includes('.player-detail-table .tablebox thead tr>:nth-child(3){text-align:start;text-indent:0}'));
+ assert(css.includes('.player-detail-table .tablebox thead tr>:nth-child(3){text-align:center;text-indent:0}'));
  assert(css.includes('.player-detail-table .tablebox tr>:nth-child(4){text-align:center;text-indent:0}'));
- assert(css.includes('.deck-reference-label{\n display:inline-block;transform:translateX(-6px)\n}'));
+ assert(css.includes('.stage-ranking-table .deck-reference-label{display:inline-block;transform:translateX(-7px)}'));
+ assert(css.includes('.player-detail-table .deck-reference-label{display:inline-block;transform:translateX(-7.4px)}'));
+ assert(css.includes('content:"00/00/00";grid-area:1/1;visibility:hidden'));
+ assert(css.includes('.player-detail-table .date-reference-label>span{grid-area:1/1;justify-self:start}'));
+ assert(app.includes('class="date-reference-label"'));
  assert(app.includes('class="deck-reference-label"'));
  assert(!css.includes('justify-content:flex-end;text-align:end'));
  assert(!app.includes('alignDeckHeading')&&!css.includes('deck-count-heading'));

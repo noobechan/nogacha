@@ -426,3 +426,5 @@ console.log('PASS: progressive unit/player rankings, detail rows, full data orde
 
 assert(uirun(`(()=>{const html=back('units','',title('units'));return (html.match(/class="back-chevron"/g)||[]).length===2&&(html.match(/class="back-label"/g)||[]).length===2&&rankPage().includes('<th><span class="deck-reference-label">'+hanText(countText())+'</span></th>')&&playerDetail(players[0].key).includes('<th><span class="deck-reference-label">'+hanText(countText())+'</span></th>')})()`));
 console.log('PASS: independently styled back labels and original intrinsic table headings');
+
+assert(uirun(`playerDetail(players[0].key).includes('<span class="date-reference-label"><span>'+hanText(dateText())+'</span></span>')`));
