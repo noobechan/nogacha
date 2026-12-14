@@ -1,42 +1,42 @@
 {
   "source": "https://github.com/JarJarBlink/JDB",
-  "generatedUtc": "2026-12-14T02:23:32Z",
-  "rows": 2163,
-  "mapCount": 445,
+  "generatedUtc": "2026-12-14T06:41:05Z",
+  "rows": 2179,
+  "mapCount": 448,
   "unitCount": 138,
-  "stageCount": 1475,
+  "stageCount": 1479,
   "manualVersion": "20261205-manual-1",
   "excludedCount": {
     "maps": 5,
     "stages": 17,
     "units": 5
   },
-  "mapsMatched": 441,
-  "stagesMatched": 1473,
+  "mapsMatched": 442,
+  "stagesMatched": 1474,
   "unitsMatched": 138,
   "before": {
-    "kr": 661,
-    "en": 661
+    "kr": 665,
+    "en": 665
   },
   "after": {
-    "kr": 11,
-    "en": 14
+    "kr": 14,
+    "en": 17
   },
   "coverage": {
     "maps": {
-      "kr": 441,
-      "en": 441,
-      "tw": 440
+      "kr": 442,
+      "en": 442,
+      "tw": 441
     },
     "stages": {
-      "kr": 1464,
-      "en": 1461,
-      "tw": 1462
+      "kr": 1465,
+      "en": 1462,
+      "tw": 1463
     },
     "stageRows": {
-      "kr": 2109,
-      "en": 2106,
-      "tw": 2107
+      "kr": 2110,
+      "en": 2107,
+      "tw": 2108
     },
     "units": {
       "ja": 138,
@@ -46,8 +46,8 @@
     }
   },
   "reviewCount": {
-    "maps": 0,
-    "stages": 0,
+    "maps": 2,
+    "stages": 3,
     "units": 0,
     "localeGaps": 5,
     "aliasReview": 6

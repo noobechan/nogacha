@@ -1,4 +1,9 @@
 ﻿type,category,map,name,reason,candidates
+maps,,わくわくハードワーク,,ambiguous map IDs or locale missing,"[{""id"": 34038, ""count"": 2, ""names"": {""ja"": ""わくわくハードワーク""}}]"
+maps,,ブンガク山岳,,ambiguous map IDs or locale missing,"[{""id"": 34039, ""count"": 1, ""names"": {""ja"": ""ブンガク山岳""}}]"
+stages,零レ,わくわくハードワーク,ワンオペ荒野,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 0, ""names"": {""ja"": ""ワンオペ荒野""}}]"
+stages,零レ,わくわくハードワーク,幻影休暇村,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 2, ""names"": {""ja"": ""幻影休暇村""}}]"
+stages,零レ,ブンガク山岳,エンディングゲート,locale missing / ambiguous ID,"[{""id"": 34039, ""index"": 5, ""names"": {""ja"": ""エンディングゲート""}}]"
 localeGaps,,,狂乱のネコ降臨,tw,[]
 localeGaps,開眼,開眼のにゃんこカート襲来！,カート進化への道 超激ムズ,tw,[]
 localeGaps,コラボ,ワルプルギスの夜,舞台装置の魔女 XX週目,en/tw,[]
