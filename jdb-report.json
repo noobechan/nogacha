@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/JarJarBlink/JDB",
-  "generatedUtc": "2026-12-16T12:52:24Z",
+  "generatedUtc": "2026-12-16T21:40:00Z",
   "rows": 2188,
   "mapCount": 448,
   "unitCount": 138,
@@ -34,9 +34,9 @@
       "tw": 1463
     },
     "stageRows": {
-      "kr": 2114,
-      "en": 2111,
-      "tw": 2112
+      "kr": 2115,
+      "en": 2112,
+      "tw": 2113
     },
     "units": {
       "ja": 138,
