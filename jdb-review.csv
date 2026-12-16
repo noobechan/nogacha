@@ -1,9 +1,10 @@
 ﻿type,category,map,name,reason,candidates
-maps,,わくわくハードワーク,,ambiguous map IDs or locale missing,"[{""id"": 34038, ""count"": 5, ""names"": {""ja"": ""わくわくハードワーク""}}]"
+maps,,わくわくハードワーク,,ambiguous map IDs or locale missing,"[{""id"": 34038, ""count"": 6, ""names"": {""ja"": ""わくわくハードワーク""}}]"
 maps,,ブンガク山岳,,ambiguous map IDs or locale missing,"[{""id"": 34039, ""count"": 6, ""names"": {""ja"": ""ブンガク山岳""}}]"
 stages,零レ,わくわくハードワーク,ワンオペ荒野,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 0, ""names"": {""ja"": ""ワンオペ荒野""}}]"
 stages,零レ,わくわくハードワーク,暗がりオフィス,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 1, ""names"": {""ja"": ""暗がりオフィス""}}]"
 stages,零レ,わくわくハードワーク,幻影休暇村,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 2, ""names"": {""ja"": ""幻影休暇村""}}]"
+stages,零レ,わくわくハードワーク,ザンギョー山,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 3, ""names"": {""ja"": ""ザンギョー山""}}]"
 stages,零レ,わくわくハードワーク,デスク下野営地,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 4, ""names"": {""ja"": ""デスク下野営地""}}]"
 stages,零レ,わくわくハードワーク,禁忌の連勤術,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 5, ""names"": {""ja"": ""禁忌の連勤術""}}]"
 stages,零レ,ブンガク山岳,プロローグ案内所,locale missing / ambiguous ID,"[{""id"": 34039, ""index"": 0, ""names"": {""ja"": ""プロローグ案内所""}}]"
