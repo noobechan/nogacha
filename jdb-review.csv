@@ -13,6 +13,7 @@ stages,零レ,ブンガク山岳,ご都合主義の泉,locale missing / ambiguou
 stages,零レ,ブンガク山岳,クライマックス広場,locale missing / ambiguous ID,"[{""id"": 34039, ""index"": 3, ""names"": {""ja"": ""クライマックス広場""}}]"
 stages,零レ,ブンガク山岳,どんでん返しの坂,locale missing / ambiguous ID,"[{""id"": 34039, ""index"": 4, ""names"": {""ja"": ""どんでん返しの坂""}}]"
 stages,零レ,ブンガク山岳,エンディングゲート,locale missing / ambiguous ID,"[{""id"": 34039, ""index"": 5, ""names"": {""ja"": ""エンディングゲート""}}]"
+units,,,脱獄ちび,requires alias review / unavailable locale,"[{""id"": 885, ""form"": 1, ""jp"": ""脱獄ちびネコアーマー"", ""kr"": null, ""en"": null, ""score"": 0.77}, {""id"": 885, ""form"": 2, ""jp"": ""脱獄ちびネコアーマー"", ""kr"": null, ""en"": null, ""score"": 0.77}, {""id"": 885, ""form"": 0, ""jp"": ""監獄ちびネコ"", ""kr"": null, ""en"": null, ""score"": 0.6}, {""id"": 374, ""form"": 0, ""jp"": ""ちび桜"", ""kr"": ""꼬마 사쿠라"", ""en"": ""Li'l Sakura"", ""score"": 0.571}, {""id"": 750, ""form"": 0, ""jp"": ""ちび薫"", ""kr"": ""꼬맹이 카미야 카오루"", ""en"": ""Li'l Kaoru"", ""score"": 0.571}]"
 localeGaps,,,狂乱のネコ降臨,tw,[]
 localeGaps,開眼,開眼のにゃんこカート襲来！,カート進化への道 超激ムズ,tw,[]
 localeGaps,コラボ,ワルプルギスの夜,舞台装置の魔女 XX週目,en/tw,[]
