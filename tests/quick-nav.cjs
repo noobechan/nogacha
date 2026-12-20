@@ -51,3 +51,14 @@ tap(1130);assert(!nav.inert&&restore.hidden);
 bar.fire('pointerdown',at(10,1300,true));bar.fire('pointermove',at(23,1420,true));bar.fire('pointerup',at(23,1490,true));assert(!nav.inert);
 bar.fire('pointerdown',at(10,1510,true));bar.fire('pointercancel',at(60,1570,true));assert(!nav.inert);
 console.log('PASS: shortcut order, route targets, keyboard dismissal, drag, cancellation and empty-space double tap');
+
+ // Both visibility states must retain their motion; the shared color-only rule
+ // must not replace the closed menu's transition shorthand.
+ const css=read('style-upgrade.css');
+ for(const selector of ['.quick-menu{','#quick-nav.is-open .quick-menu{']){
+  const rules=css.split(selector).slice(1).map(rule=>rule.split('}')[0]);
+  assert(rules.some(rule=>/transition:transform [^;\n]+opacity [^;\n]+visibility 0s/.test(rule)),selector+' retains transform, opacity and visibility transitions');
+ }
+ assert(!/:is\([^)]*\.quick-menu[^)]*\)\{transition:background-color/.test(css),'generic color-only transition must not override quick menu motion');
+ assert(css.includes('@media(prefers-reduced-motion:reduce)'));
+ console.log('PASS: quick menu opening/closing transitions and reduced-motion guard');
