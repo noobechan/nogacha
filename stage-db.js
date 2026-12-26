@@ -18,11 +18,55 @@ const StageDB=(()=>{
   const files=bundle?.files||{},val=f=>Object.entries(files).find(([k])=>k.endsWith('/'+f))?.[1]||'';
   const delimiter=cc==='ja'?',':'|';
   const json=f=>JSON.parse(val(f)||'{}').MapID||{};
-  return {opts:gameOptions(val('Map_option.csv')),limits:csv(val('Stage_option.csv')),items:lines(val('GatyaitemName.csv')).map(l=>l.split(delimiter)[0].trim()),
+  const strings=new Map(lines(val('localizable.tsv')).filter(x=>/^(?:stage_restriction_charagroup_|SpecialRule)/.test(x)).map(l=>l.split('\t')));
+  const exNames=lines(val('StageName_RE_'+(cc==='kr'?'ko':cc)+'.csv')).map(l=>l.split(delimiter));
+  return {strings,exNames,opts:gameOptions(val('Map_option.csv')),limits:csv(val('Stage_option.csv')),items:lines(val('GatyaitemName.csv')).map(l=>l.split(delimiter)[0].trim()),
     unlocks:new Map(lines(val('MapStageLimitMessage.csv')).filter(Boolean).map(l=>{const [id,...text]=l.split(delimiter);return [+id,text.filter(Boolean).join(cc==='ja'?'':' ')]})),
     drops:new Map(csv(val('drop_chara.csv')).map(([item,,id])=>[item,id])),
     ex:csv(val('EX_group.csv')),lottery:csv(val('EX_lottery.csv')),requirements:csv(val('PlayStageLimit.csv')),
     materials:csv(val('DropItem.csv')),clear:json('MapStageDataClearCountReward.json'),rules:json('SpecialRulesMap.json'),score:json('ScoreBonusMap.json')};
+ }
+ function extraStages({shared,castle,ref:{id,index}}){
+  const results=[];
+  function add(map,stage,rate){
+   if(!(map>=4000&&map<5000&&stage>=0&&rate>0))return;
+   const name=shared.exNames[map-4000]?.[stage]?.trim();
+   results.push({map,stage,name,rate});
+  }
+  const [, ,chance,map,start,end]=castle;
+  if(chance>0&&end>=start&&end-start<100){
+   for(let n=start;n<=end;n++)add(4000+map,n,chance/(end-start+1));
+  }
+  for(const row of shared.ex){
+   if(row[1]!==id||row[2]!==index)continue;
+   let remaining=100;
+   for(let i=3;i+1<row.length;i+=2){
+    const [m,s]=shared.lottery[row[i]]||[],rate=remaining*row[i+1]/100;
+    add(m,s,rate);
+    remaining-=rate;
+   }
+  }
+  return results;
+ }
+ // Stage reward IDs below 30 use the stageDropItemID column of Gatyaitembuy.csv.
+ const dropRows={11:20,12:21,13:22,14:24,15:25,16:23,17:26,18:27,19:28,20:29,21:45,22:46,23:47,24:48,25:49,26:75};
+ function orbName(id){
+  const n=id-30000,i=Math.floor(n/5);
+  if(n<0||i>40)return '';
+  const traits=tr(['빨간 적','떠있는 적','검은 적','메탈','천사','에이리언','좀비','악마','고대종'],
+   ['赤い敵','浮いてる敵','黒い敵','メタル','天使','エイリアン','ゾンビ','悪魔','古代種'],
+   ['Red','Floating','Black','Metal','Angel','Alien','Zombie','Aku','Relic']);
+  const kinds=tr(['대미지 업','대미지 경감','엄청 강하다 강화','초 대미지 강화','맷집 강화'],
+   ['ダメージアップ','ダメージ軽減','めっぽう強い強化','超ダメージ強化','打たれ強い強化'],
+   ['Damage Up','Defense Up','Strong Up','Massive Damage Up','Resistant Up']);
+  const type=i<13?Math.floor((i+(i>=6?1:0))/2):i<31?[0,1,2,4,5,6][Math.floor((i-13)/3)]:7+Math.floor((i-31)/5);
+  const effect=i<13?(i+(i>=6?1:0))%2:i<31?2+(i-13)%3:(i-31)%5;
+  return tr('본능옥','本能玉','Talent Orb')+' · '+traits[type]+' · '+kinds[effect]+' '+('DCBAS'[n%5]);
+ }
+ function spawn(row,scale,castleId,crown){
+  const [enemy,count,first,lo,hi,hp,front,back,boss,power=100,score,attack,relative,kills]=row;
+  return {enemy,count,first:relative===1?-Math.abs(first):first,lo,hi,hp,front,back,boss,
+   health:Math.floor(power*scale/100),attack:Math.floor((attack||power)*(castleId===enemy&&crown>1?100:scale)/100),score,kills};
  }
  function details(s){
   const all=JSON.parse(s);
@@ -39,14 +83,16 @@ const StageDB=(()=>{
    gameData(cc,'map_summary.json'),gameData(cc,'stage_detail.json',details).catch(()=>new Map())
   ]);
   if(!summary[id]||summary[id].n<=index)throw Error('Not released');
-  const row=detail.get(id*1000+index);
-  return {...mapBundle(bundle,index),cc,ref,names,shared:sharedData,detail:row,difficulty:summary[id].d?.[index],opts:sharedData.opts[id]||[]};
+  const row=detail.get(id*1000+index),info=mapBundle(bundle,index);
+  const hasUnit=(row?.drop||[info.stats.slice(5,8)]).some(([,item])=>item>=1000&&item<11000);
+  const forms=hasUnit?await gameData(cc,'UnitData/search.json',s=>new Map(JSON.parse(s).map(u=>[u.id,u.forms.map(f=>f.valid?f.name:'')]))).catch(()=>null):null;
+  return {...info,cc,ref,names,forms,shared:sharedData,detail:row,difficulty:summary[id].d?.[index],opts:sharedData.opts[id]||[]};
  }
  async function load(ref,cc){
   try{return await fetchStage(ref,cc)}
   catch(e){if(cc==='ja')throw e;return fetchStage(ref,'ja')}
  }
- return {load,url,path,mapBundle,shared,details};
+ return {load,url,path,mapBundle,shared,details,spawn,dropRows,extraStages,orbName};
 })();
 function stageInfoPage(key,star){
  const selection=stageSelection(key,star);if(!selection)return none();
@@ -93,15 +139,17 @@ function renderStageInfo(host,d,selection,wanted){
   const result=[];
   for(const [m,s,stage,mask,cap,line,min,max,group] of shared.limits){
    if(m!==id||(s!==-1&&s!==crown-1)||(stage!==-1&&stage!==index))continue;
-   if(mask)result.push(tr('등급','レア度','Rarity')+' · '+rarity.filter((_,i)=>mask&(1<<i)).join(' / '));
+   if(mask>0)result.push(tr('등급','レア度','Rarity')+' · '+rarity.filter((_,i)=>mask&(1<<i)).join(' / '));
    if(cap)result.push(tr('출격 제한','出撃制限','Deployment limit')+' · '+cap);
    if(line)result.push(tr('편성 줄 수','編成列数','Lineup rows')+' · '+line);
    if(min||max)result.push(tr('생산 비용','生産コスト','Cost')+' · '+(min||0)+'–'+(max||'∞'));
-   if(group)result.push(tr('편성 그룹','編成グループ','Unit group')+' #'+group);
+   if(group>0)result.push(tr('편성 그룹','編成グループ','Unit group')+' · '+(shared.strings.get('stage_restriction_charagroup_'+group)||'#'+group));
   }
-  const lock=d.map[0]?.[3],unlock=shared.unlocks.get(lock);
-  if(unlock&&lock!==-1)result.push(unlock);
-  for(const [m,stage,key] of shared.requirements)if(m===id&&stage===index)result.push(shared.unlocks.get(key)||tr('개방 조건','解放条件','Unlock condition')+' #'+key);
+  const requirements=new Set(d.map[0].slice(3,5).filter(n=>n>=0));
+  for(const [m,stage,key] of shared.requirements)if(m===id&&stage===index)requirements.add(key);
+  for(const key of requirements)result.push(shared.unlocks.get(key)||tr('개방 조건','解放条件','Unlock condition')+' #'+key);
+  const rule=shared.rules[id],special=shared.strings.get(rule?.RuleExplanationLabel);
+  if(special)result.push(special.replace(/<br\s*\/?>/gi,' ').replace(/<[^>]*>/g,''));
   if(ref.parent!==id)result.push(tr('선행 맵 클리어 후 EX 진입','先行マップクリア後にEXへ','Clear the parent map to enter EX'));
   if(opts[11]>0)result.push(tr('재도전 간격','再挑戦間隔','Cooldown')+' · '+opts[11]+tr('분','分',' min'));
   if(opts[14])result.push(tr('클리어 후 숨김','クリア後非表示','Hidden after clearing'));
@@ -110,30 +158,53 @@ function renderStageInfo(host,d,selection,wanted){
  }
  function enemyTable(){
   const header=[enemy,tr('배율','倍率','Multiplier'),tr('수','数','Count'),tr('성 체력','城体力','Base HP'),tr('첫 등장','初登場','First spawn'),tr('재등장','再登場','Respawn'),tr('레이어','レイヤー','Layer'),tr('처치 수','撃破数','Kills')];
-  const rows=d.enemies.map(([e,count,first,lo,hi,hp,front,back,boss,power,atk,kill])=>{
-   const value=Math.floor((power||100)*mult(crown)/100);
-   const multi=value+'%'+(atk>0&&atk!==power&&detail?.tokusyuZyoken?.bairitiDiffFlg?' / '+Math.floor(atk*mult(crown)/100)+'%':'');
+  const entries=d.enemies.map(row=>StageDB.spawn(row,mult(crown),field[6],crown));
+  if(entries.some(x=>x.attack!==x.health))header[1]=tr('체력 / 공격력','体力 / 攻撃力','HP / Attack');
+  const showScore=entries.some(x=>x.score);
+  if(showScore)header.push(tr('기본 점수','基礎点','Base score'));
+  const rows=entries.map(({enemy:e,count,first,lo,hi,hp,front,back,boss,health,attack,kills,score})=>{
+   const multi=health+'%'+(attack!==health?' / '+attack+'%':'');
    const href='https://jarjarblink.github.io/JDB/t000.html?cc='+cc+'&unit='+(e-2);
    const name=`<a target="_blank" rel="noopener" href="${esc(href)}">${esc(names(e))}</a>`;
    const firstCell=(boss?'<small class="boss">BOSS</small> ':'')+name;
-   const data=[multi,count||'∞',hp+'%',t(first),count===1?'—':timeRange(lo,hi),range(front,back),kill||'—'];
+   const data=[multi,count||'∞',hp+'%',t(first),count===1?'—':timeRange(lo,hi),range(front,back),kills||'—'];
+   if(showScore)data.push(number(score||0));
    return '<tr><th scope="row">'+firstCell+'</th>'+data.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>';
   });
   return `<div class="db-table-wrap" tabindex="0"><table><thead><tr>${header.map(x=>'<th>'+esc(x)+'</th>').join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
  }
  function itemName(item){
-  const cid=item>=10000?item-10001:shared.drops.get(item);
+  if(item>=30000)return StageDB.orbName(item)||tr('본능옥','本能玉','Talent Orb')+' #'+item;
+  const evolution=item>=10001&&item<11000;
+  const cid=evolution?item-10001:shared.drops.get(item);
   if(cid!=null&&cid>=0){
    const entry=unitRepresentatives.get('id:'+cid);
-   return (entry?unitLabel(entry):tr('캐릭터','キャラ','Unit')+' #'+cid)+(item>=10000?tr(' · 3단 진화',' · 第3形態',' · True Form'):'');
+   const name=d.forms?.get(cid)?.[evolution?2:0]||(entry?unitLabel(entry):tr('캐릭터','キャラ','Unit')+' #'+cid);
+   return name+(evolution?tr(' · 3단 진화',' · 第3形態',' · True Form'):'');
   }
-  return shared.items[item]||tr('아이템','アイテム','Item')+' #'+item;
+  return shared.items[StageDB.dropRows[item]??item]||tr('아이템','アイテム','Item')+' #'+item;
+ }
+ const pct=n=>Number(n.toFixed(3))+'%';
+ const material=shared.materials.find(a=>a[0]===id);
+ function materialDrops(){
+  if(!material)return '';
+  const advanced=id>=34000,first=advanced?22:14,weights=material.slice(first,first+8);
+  const total=weights.reduce((a,b)=>a+b,0),miss=material[13]||0;
+  const draws=Math.floor(material[crown]*material[5+index]);
+  if(!total||!draws)return '';
+  const items=[tr('추첨 횟수','抽選回数','Draws')+' · '+draws];
+  weights.forEach((n,i)=>{
+   if(n>0)items.push(itemName(advanced?187+i:i===7?140:85+i)+' · '+pct((100-miss)*n/total));
+  });
+  if(miss)items.push(tr('미획득','ハズレ','No drop')+' · '+pct(miss));
+  return panel(tr('재료 드롭','素材ドロップ','Material drops'),lines(items));
  }
  function rewards(){
   const list=[],drops=detail?.drop||[stats.slice(5,8)];
   for(const [chance,item,qty] of drops){
    if(chance<=0||item<0||!qty)continue;
-   const rate=stats[8]===-3||stats[8]===-4?tr('추첨 가중치 ','抽選比率 ','Weight ')+chance:chance+'%';
+   const total=drops.reduce((n,a)=>n+a[0],0);
+   const rate=[-3,-4].includes(stats[8])?pct(100*chance/total):pct(chance);
    list.push(itemName(item)+' × '+number(qty)+' · '+rate);
   }
   for(const [score,item,qty] of detail?.time||[])list.push(tr('스코어 ','スコア ','Score ')+number(score)+' · '+itemName(item)+' × '+qty);
@@ -157,16 +228,11 @@ function renderStageInfo(host,d,selection,wanted){
    [tr('적 성','敵城','Enemy base'),field[6]>1?names(field[6]):'#'+castle[0]],
    [tr('BGM 전환','BGM切替','BGM change'),'#'+stats[2]+(stats[2]!==stats[4]&&stats[3]?' → #'+stats[4]+' ('+stats[3]+'%)':'')]
   ];
-  const ex=shared.ex.filter(row=>row[1]===id&&row[2]===index).flatMap(a=>{
-   const entries=[];
-   for(let i=3;i<a.length;i+=2){
-    const [map,stage]=shared.lottery[a[i]]||[];
-    if(map!=null)entries.push('EX '+map+' / '+(stage+1)+' · '+a[i+1]+'%');
-   }
-   return entries;
-  });
+  const ex=StageDB.extraStages(d).map(({map,stage,name,rate})=>
+   (name||'EX '+map+' / '+(stage+1))+' · '+pct(rate));
   const original={MapID:id,StageID:index,MapStageData:[...d.map,stats],Map_option:opts,Stage_option:shared.limits.filter(a=>a[0]===id&&(a[2]===index||a[2]===-1)),Stage:[castle,field,...d.enemies],
-    DropItem:shared.materials.find(a=>a[0]===id),SpecialRules:shared.rules[id],ScoreBonus:shared.score[id],StageDetail:detail};
+    DropItem:material,EX:shared.ex.filter(a=>a[1]===id&&a[2]===index),PlayStageLimit:shared.requirements.filter(a=>a[0]===id&&a[1]===index),
+    ClearRewards:shared.clear[id]?.[index],SpecialRules:shared.rules[id],ScoreBonus:shared.score[id],StageDetail:detail};
   host.innerHTML=`<div class="db-meta"><span>${cc==='ja'?'JP':cc.toUpperCase()} · ${id} / ${index+1}</span>
    <a class="db-source" href="${esc(StageDB.url(ref,cc))}" rel="noopener" target="_blank">${tr('JDB 원문','JDBで見る','Open in JDB')} ↗</a></div>`+
    (cc!==wanted?'<p class="lab-muted">'+tr('해당 버전의 정보가 없어 일본판 데이터를 표시합니다.','日本版のデータを表示しています。','Showing Japanese data because this version is unavailable.')+'</p>':'')+
@@ -175,7 +241,7 @@ function renderStageInfo(host,d,selection,wanted){
    panel(tr('출현 적','出現する敵','Enemy spawns'),`<button type="button" class="db-frame" data-frame aria-pressed="${frames}">${tr('프레임 표시','フレーム表示','Show frames')} · 30 fps</button>`+enemyTable()+
     '<p class="lab-muted">'+tr('좌우로 밀어 전체 출현 정보를 확인하세요.','横にスクロールして出現情報を確認できます。','Scroll across for all spawn details.')+'</p>')+
    panel(tr('도전 조건 및 출격 제한','挑戦条件と出撃制限','Requirements & restrictions'),restrictions())+
-   panel(tr('클리어 보상','クリア報酬','Rewards'),rewards())+
+   panel(tr('클리어 보상','クリア報酬','Rewards'),rewards())+materialDrops()+
    (ex.length?panel(tr('추가 스테이지','追加ステージ','Extra stages'),lines(ex)):'')+
    `<details class="lab-panel db-raw"><summary>${tr('DB 원본 수치','DBの元データ','Source data')}</summary><pre>${esc(JSON.stringify(original,null,2))}</pre></details>`;
   host.querySelectorAll('[data-db-star]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.dbStar===crown)));

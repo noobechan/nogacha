@@ -34,6 +34,17 @@ assert.equal(run("unitLabel('ネコ')"),'Mohawk Cat');
 assert(run("searchResults('unit','Eraser Cat').direct.length>0"));
 assert.equal(run("labRangeText('max',3,10)").replace(/\s/g,''),'3slots~10slots');
 assert.equal(run("labRangeText('crown',2,4)").replace(/\s/g,''),'Crown2~Crown4');
+const spawn=run("StageDB.spawn([7,1,90,10,30,100,0,4,1,200,5,125,1,60],150,0,2)");
+assert.equal(spawn.health,300);
+assert.equal(spawn.attack,187);
+assert.equal(spawn.first,-90);
+assert.equal(spawn.kills,60);
+assert.equal(spawn.score,5);
+assert.equal(run("StageDB.dropRows[12]"),21);
+assert.match(run('StageDB.orbName(30006)'),/Red.*Defense.*C/);
+const extra=run('StageDB.extraStages({shared:{exNames:[],ex:[[100,24020,10,1,1,0,34]],lottery:[[4043,0],[4043,1]]},castle:[],ref:{id:24020,index:10}})');
+assert.equal(extra[0].rate,1);
+assert.equal(extra[1].rate,33.66);
 const sheet=require('../sheet-source.js'),cal=require('../calendar.js');
 const csv='マップ,冠,ステージ,枠,URL,キャラ1,キャラ2,キャラ3,キャラ4,キャラ5,日付,プレイヤー\r\nM,1,S,2,,"a,b",,,,,26/12/26,"Test ""Alpha"""\r\n,2,T,1,,c,,,,,26/12/26,Player';
 const parsed=sheet.parse('旧レ',sheet.csv(csv));
@@ -63,8 +74,9 @@ if(process.env.NOGACHA_FIXTURES){
   assert(live.direct);assert.equal(live.records.filter((r,i)=>r.id!==data.records[i]?.id).length,0);console.log('real sheet tabs',live.records.length,live.records.filter((r,i)=>r.slots!==data.records[i]?.slots).map(r=>r.stage));
   const refs=run('[...stages.values()].map(x=>stageIdentity(x.row))');
   const details=run('StageDB.details')(fs.readFileSync(path.join(root,'jdb/static/data/ja/stage_detail.json'),'utf8'));
-  console.log('mismatched refs',refs.filter(r=>!details.has(r.id*1000+r.index)).slice(0,8));
+  assert(!refs.some(r=>!r||!details.has(r.id*1000+r.index)));
   for(const cc of ['kr','ja','en']){
+   run("lang='"+(cc==='ja'?'jp':cc)+"'");
    const feed=await run("Calendar.load('"+cc+"')");
    const clock=cal.clock(cc,Date.parse('2026-12-26T22:15:00+09:00'));
    const rows=run('scheduleRows')(feed,{kind:'event',q:''},clock);
@@ -77,7 +89,9 @@ if(process.env.NOGACHA_FIXTURES){
     const host={querySelectorAll:()=>[]};run('renderStageInfo')(host,db,selection,cc);
     assert(!/NaN|undefined/.test(host.innerHTML));
     if(!db.enemies.length)throw Error('No enemies');
-    if(id===1376&&cc==='kr')console.log('Sample',host.innerHTML.replace(/<[^>]*>/g,' ').slice(0,460));
+    if(cc==='kr'&&id===1376)assert.match(host.innerHTML,/레어 티켓/);
+    if(cc==='kr'&&id===1095)assert.match(host.innerHTML,/미래편 제1장[\s\S]*냥웨이/);
+    if(cc==='en'&&id===0)assert.match(host.innerHTML,/Material drops/);
    }
   }
   console.log('PASS: live dataset fixtures');
