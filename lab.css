@@ -37,8 +37,7 @@
 .lab-range-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;margin-bottom:5px}
 .lab-range-head output{display:inline-flex;align-items:center;justify-content:center;font-size:12px;border:1px solid var(--line);background:var(--raised);border-radius:6px;padding:3px 8px;white-space:nowrap}
 /* Keep the badge fixed while centering the ink of Zen Maru's figures and kanji. */
-html[lang="ja"] .lab-range-head output{padding-block:3px;line-height:1.4}
-html[lang="ja"] .lab-range-head output>span{position:relative;top:.075em}
+html[lang="ja"] .lab-range-head output{padding-block:calc(3px + .075em) calc(3px - .075em);line-height:1.4}
 .lab-range{appearance:none;-webkit-appearance:none;width:100%;height:28px;background:transparent;margin:0;cursor:pointer;touch-action:pan-y}
 .lab-range::-webkit-slider-runnable-track{height:6px;border-radius:8px;background:linear-gradient(90deg,var(--accent) 0 var(--fill),var(--line) var(--fill) 100%)}
 .lab-range::-moz-range-track{height:6px;border-radius:8px;background:linear-gradient(90deg,var(--accent) 0 var(--fill),var(--line) var(--fill) 100%)}
