@@ -1506,3 +1506,66 @@ html[lang="ja"] .player-detail-table .date-reference-label::before{font-weight:5
  .player-detail-table .date-reference-label::before{font-size:inherit}
 }
 .player-detail-table .tablebox tr>:nth-child(4){text-align:center;text-indent:0}
+
+/* Use Zen Maru Gothic's own Latin figures beside its Japanese glyphs. */
+@font-face{font-family:JapaneseFigures;src:url("./fonts/zen-maru-gothic-latin-500-normal.woff2") format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+002B-003A,U+0025,U+007E}
+@font-face{font-family:JapaneseFigures;src:url("./fonts/zen-maru-gothic-latin-700-normal.woff2") format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+002B-003A,U+0025,U+007E}
+:root[lang="ja"]{
+ --jp-unified-font:JapaneseFigures,KRMixedJapanese,SquareRound,"Zen Maru Gothic",system-ui,sans-serif;
+ font-family:var(--jp-unified-font)
+}
+:root[lang="ja"] :is(.stage-slot,.stage-record-date,.lab-range-head output,.lab-range-ticks,.lab-muted,.lab-choice,.directory .entry,.lab-status-stamp){
+ font-family:var(--jp-unified-font)
+}
+:root[lang="ja"] .stage-slot{display:inline-flex;align-items:center;justify-content:center;line-height:1.45}
+:root[lang="en"]{font-family:SquareRound,KRMixedJapanese,"Zen Maru Gothic",system-ui,sans-serif;font-synthesis:none}
+:root[lang="en"] body{-webkit-text-stroke:calc(.2px + var(--light-ink-boost,0px)) currentColor}
+:root[lang="en"] .smart-name-part{overflow-wrap:anywhere}
+:root[lang="en"] .home-categories .card span{line-height:1.24;word-break:normal;text-wrap:balance}
+#language-toggle{grid-template-columns:repeat(3,var(--segment-width));--segment-width:33px}
+#language-toggle>#en{--language-label:"EN"}
+#language-toggle[data-active="third"]::before{transform:translateX(calc(200% + 2px))}
+#language-toggle:is([data-active="first"],[data-active="second"])>#en::after{clip-path:inset(0 100% 0 0)}
+#language-toggle[data-active="third"]>:is(#kr,#jp)::after{clip-path:inset(0 0 0 100%)}
+#language-toggle[data-active="third"]>#en::after{clip-path:inset(0)}
+@media(max-width:410px){
+ #language-toggle{--segment-width:31px}
+ .brand{font-size:clamp(14px,4.25vw,17px)}
+ html[lang="en"] .brand{font-size:clamp(13px,4vw,16px)}
+}
+@media(max-width:355px){
+ #language-toggle{--segment-width:27px}
+ .controls .theme{--segment-width:25px}
+ .brand::before{width:22px;height:22px}
+ .brand{font-size:13px}
+ #language-toggle>button{font-size:12px}
+}
+@media(max-width:800px){
+ html[lang="en"] .site-nav{display:flex;flex-wrap:nowrap}
+ html[lang="en"] .site-nav a{flex:1 1 auto;font-size:clamp(11px,3.35vw,13px);padding-inline:5px}
+}
+html,body{overscroll-behavior-y:none}
+#quick-nav,#to-top{translate:0 var(--dock-offset,0px);backface-visibility:hidden}
+#to-top{position:fixed;z-index:940;will-change:transform}
+#quick-nav:not(.is-tucked,.is-dragging,.keyboard-open){transform:none}
+@media(max-width:800px) and (pointer:coarse){#to-top{width:36px;height:36px}}
+@media(display-mode:standalone){#to-top{bottom:var(--quick-edge)}}
+
+.directory .stage-preview,.directory .group-entry{display:flex;align-items:center;gap:10px;min-width:0}
+.group-entry>span,.preview-title{flex:1;min-width:0;overflow-wrap:anywhere}
+.group-entry>small,.preview-title>small,.preview-team>small{font-size:12px;color:var(--muted)}
+.preview-title>small{display:block;line-height:1.4;margin:0 0 3px}
+.preview-title .record-crown{margin-inline-start:5px;vertical-align:middle;font-size:11px}
+.preview-team{flex:none;display:flex;align-items:center;gap:3px}
+.preview-team img{width:34px;height:auto;aspect-ratio:104/79;object-fit:cover;border-radius:3px;box-shadow:0 0 0 1px var(--line)}
+.preview-count{font-size:13px;text-align:right;white-space:nowrap;flex:none}
+.stage-info-link{display:inline;color:inherit;text-decoration:none;padding-inline-end:3px}
+.stage-info-link::after{content:"";display:inline-block;width:.41em;height:.41em;transform:rotate(45deg);border:solid var(--muted);border-width:1.6px 1.6px 0 0;vertical-align:.14em;margin-inline:8px 3px}
+.stage-info-link:focus-visible{outline-offset:-1px}
+@media(max-width:800px){
+ .directory .stage-preview,.directory .group-entry{gap:7px}
+ .preview-team{gap:2px}
+ .preview-team img{width:clamp(21px,7.1vw,30px)}
+ .preview-count{font-size:12px}
+ .group-entry>small,.preview-team>small,.preview-title>small{font-size:11px}
+}

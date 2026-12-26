@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=n=>fs.readFileSync(path.join(__dirname,'..',n),'utf8');
 const app=read('app.js'),lab=read('lab.js'),sw=read('sw.js'),html=read('index.html');
-for(const f of ['app.js','lab.js','quick-nav.js','sw.js','site-upgrade.js'])new vm.Script(read(f),{filename:f});
+for(const f of ['app.js','lab.js','quick-nav.js','sw.js','site-upgrade.js','sheet-source.js','calendar.js','reference.js','directory.js','stage-db.js'])new vm.Script(read(f),{filename:f});
 const core=JSON.parse(sw.match(/const CORE=(\[[^\n]+\]);/)[1]);
 for(const m of html.matchAll(/(?:href|src)="([^"]+)"/g)){
  const url=m[1];if(/^(?:fonts\/.+\.woff2|[\w.-]+\.(?:css|js|png|webmanifest)(?:\?v=[\w.]+)?)$/.test(url))assert(core.includes(url),url+' missing from SW CORE');
@@ -54,9 +54,9 @@ console.log('PASS: single-line footer controls, mobile creator spacing and no ex
 const footerFn=lab.slice(lab.indexOf('function labFooterControls(){'),lab.indexOf('function labEnhance(c,r){'));
 for(const locale of ['kr','jp']){
  const html=new Function('esc','href','tr',footerFn+';return labFooterControls()')(s=>s,(v,k)=>'#/'+v+'/'+k,(kr,jp)=>locale==='kr'?kr:jp);
- assert.equal((html.match(/class="lab-footer-control"/g)||[]).length,4);
- assert.equal((html.match(/class="lab-footer-label"/g)||[]).length,4);
- assert.equal((html.match(/<a class="lab-footer-control"/g)||[]).length,4);
+ assert.equal((html.match(/class="lab-footer-control"/g)||[]).length,3);
+ assert.equal((html.match(/class="lab-footer-label"/g)||[]).length,3);
+ assert.equal((html.match(/<a class="lab-footer-control"/g)||[]).length,3);
  assert(html.includes('href="#footer-install" role="button" data-lab-action="install"'));
  assert(html.includes(locale==='kr'?'앱으로 추가':'アプリとして追加'));
 }
@@ -68,7 +68,7 @@ console.log('PASS: identical footer label wrappers and shared metrics in both lo
 
 assert(lab.includes("if(a==='install'){e.preventDefault();"));
 assert(lab.includes("if(!e.repeat)e.target.click()"));
-console.log('PASS: all four footer items use anchor layout, install preserves keyboard activation');
+console.log('PASS: all three footer items use anchor layout, install preserves keyboard activation');
 
 /* Exercise the actual progress frame coalescer, including final/error flush. */
 {
@@ -170,5 +170,7 @@ console.log('PASS: decoded first-view artwork gate, restored footer, removed gui
 console.log('PASS: screenshot-reference deck heading offset, original numeric and date geometry');
 assert(read('style-upgrade.css').includes('.back-label{display:inline-block;position:relative;top:.5px;font-size:.96em;line-height:inherit}'));
 
-assert(read('lab.css').includes('#lab-toast[data-kind="install"]{bottom:calc(var(--quick-clear,73px) + 8px);z-index:951}'));
+assert(read('lab.css').includes('#lab-toast{position:fixed;z-index:1100;bottom:calc(var(--quick-edge) + 4px)'));
+assert(lab.includes("el.addEventListener('click',()=>dismissToast(el))")&&lab.includes("dismissToast(el),2500"));
+assert(!lab.includes("href('tools','report')")&&app.includes('SheetSource.load(categories,records,validSheetSnapshot)'));
 assert(read('lab.js').includes('el.dataset.kind=kind;el.textContent=s'));

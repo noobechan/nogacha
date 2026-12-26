@@ -30,8 +30,9 @@ const runScripts=async()=>{
  const fontLoads=[];
  ctx.document.fonts={load:async(...args)=>fontLoads.push(args)};
  await run("lang='kr';bootPreloadFonts()");assert.equal(fontLoads.length,2);
- await run("lang='jp';bootPreloadFonts()");assert.equal(fontLoads.length,6);
- assert.deepEqual(fontLoads.slice(-2).map(x=>x[0]),['400 16px "KRMixedJapanese"','700 16px "KRMixedJapanese"']);
+ await run("lang='jp';bootPreloadFonts()");assert.equal(fontLoads.length,8);
+ assert.deepEqual(fontLoads.filter(x=>x[0].includes('KRMixedJapanese')).map(x=>x[0]),['400 16px "KRMixedJapanese"','700 16px "KRMixedJapanese"']);
+ assert.equal(fontLoads.filter(x=>x[0].includes('JapaneseFigures')).length,2);
  assert(!fontLoads.some(x=>x[0].includes('M PLUS')));
  console.log('PASS: KR/JP startup typefaces');
  const avatars=[];
@@ -43,7 +44,7 @@ const runScripts=async()=>{
  await run("Promise.all(avatarPending.values())");
  assert.equal(avatars.length,2);assert.equal(run("avatarPending.size"),0);
  console.log('PASS: profile lookup deduplication and detached-row protection');
- const box={innerHTML:''},button={closest:()=>box,insertAdjacentHTML:(at,html)=>box.more=html,remove:()=>{}};
+ const box={innerHTML:'',querySelectorAll:()=>[]},button={closest:()=>box,insertAdjacentHTML:(at,html)=>box.more=html,remove:()=>{}};
  ctx.fakeBox=box;ctx.moreButton=button;
  run("document.getElementById=k=>fakeBox;location.hash='#/tools/combo';labResults()");
  const initial=box.innerHTML;

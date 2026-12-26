@@ -4,8 +4,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const hanText=value=>{
   const raw=String(value??'');
   if(lang!=='jp')return raw.split(/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆〻・･]+)/u).map((part,i)=>i%2?'<span class="han-glyph" lang="ja">'+esc(part)+'</span>':esc(part)).join('');
-  // Use the original Korean face for Hangul and Latin text, not the Japanese fallback.
-  return raw.split(/(\p{Script=Han}+|[\p{Script=Hangul}]+|[A-Za-z0-9]+(?:[._'-][A-Za-z0-9]+)*)/u).map((part,index)=>{
+  // Keep numbers on the same baseline as the surrounding Japanese.
+  return raw.split(/(\p{Script=Han}+|[\p{Script=Hangul}]+)/u).map((part,index)=>{
     if(index%2===0)return esc(part);
     const cls=/^\p{Script=Han}/u.test(part)?'han-glyph':'ko-font-run';
     return '<span class="'+cls+'">'+esc(part)+'</span>';
@@ -99,10 +99,6 @@ async function warmRankingArtwork(serial=startupSerial){
   for(const row of (g?.crowns.get(crown)||[]).slice(0,12))for(const id of recordUnitKeys(row.units))if(isUnit(id))addUnit(id,'high');
  }
  if(route.view==='player')addPlayer(players.find(p=>p.key===route.key),'high');
- if(route.view==='tools'&&route.key==='history')for(const item of labRead('recent',[])){
-  if(item.view==='unit')addUnit(item.key,'high');
-  if(item.view==='player')addPlayer(players.find(p=>p.key===item.key),'high');
- }
  for(const entry of unitRanking().slice(0,40))addUnit(entry.id,route.view==='units'?'high':'auto');
  for(const p of players.slice(0,32))addPlayer(p,route.view==='players'?'high':'auto');
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),6500);
@@ -249,6 +245,7 @@ async function bootJson(path,validate,{allowCache=true,rawFirst=false}={}){
  if(allowCache&&globalThis.navigator?.onLine===false){
   const saved=await readCache();if(saved){bootCacheFallbacks.add(path);return saved}
  }
+ const direct=path==='data.json'&&allowCache?await readCache():null;
  const raw='https://raw.githubusercontent.com/noobechan/nogacha/main/'+path;
  const nonce=Date.now()+'-'+Math.random().toString(36).slice(2);
  for(const url of (rawFirst?[raw,path]:[path,raw])){
@@ -257,6 +254,7 @@ async function bootJson(path,validate,{allowCache=true,rawFirst=false}={}){
    const r=await fetch(url+'?fresh='+nonce,{cache:'no-store',signal:ctrl.signal});
    if(!r.ok)continue;
    const copy=r.clone(),v=await r.json();if(!validate(v))continue;
+   if(direct?.direct&&Date.parse(direct.updated)>Date.parse(v.updated))return direct;
    try{const cache=await caches.open(cacheName);await cache.put(path,copy)}catch(_){}
    bootCacheFallbacks.delete(path);return v;
   }catch(_){}finally{clearTimeout(timer)}
@@ -326,19 +324,20 @@ async function bootPreloadFonts(){
  if(!document.fonts?.load)return;
  const load=(weight,family,sample)=>document.fonts.load(weight+' 16px "'+family+'"',sample).catch(()=>[]);
  const tasks=[load(400,'SquareRound','기캐플'),load(700,'SquareRound','기캐플')];
- if(lang==='jp')for(const weight of [400,700])tasks.push(load(weight,'KRMixedJapanese','日本語かな'));
+ if(lang==='jp')for(const weight of [400,700])tasks.push(load(weight,'KRMixedJapanese','日本語かな'),load(weight,'JapaneseFigures','0123456789'));
  let timer;
  try{await Promise.race([Promise.all(tasks),new Promise(resolve=>{timer=setTimeout(resolve,2200)})])}
  finally{clearTimeout(timer)}
 }
 
-const tr=(kr,jp)=>lang==='kr'?kr:jp;
+const tr=(kr,jp,en)=>lang==='kr'?kr:lang==='jp'?jp:en??Reference.ui[kr]??kr;
+const slotLabelFor=n=>tr(n+'덱',n+'枠',n+(+n===1?' slot':' slots'));
 function navItems(){return [
   ['',tr('홈','ホーム')],['decks',tr('스테이지 랭킹','ステージランキング')],
   ['units',tr('유닛 순위','キャラランキング')],['players',tr('플레이어 순위','プレイヤーランキング')]];}
 const title=v=>navItems().find(([key])=>key===v)?.[1]||'';
 // Compact Japanese navigation labels; preserve complete page titles.
-const navLabel=(view,name)=>lang==='jp'?({'decks':'ステージ順位','units':'キャラ順位','players':'プレイヤー順位'})[view]||name:name;
+const navLabel=(view,name)=>lang==='en'?({decks:'Stages',units:'Units',players:'Players'})[view]||name:lang==='jp'?({'decks':'ステージ順位','units':'キャラ順位','players':'プレイヤー順位'})[view]||name:name;
 function syncTimestamp(raw){
   if(!raw)return '';
   // Display the source snapshot's actual timestamp in the common KR/JP UTC+9 timezone.
@@ -364,7 +363,7 @@ function stageIcon(r){
 }
 const crownIcon='<svg class="crown-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 4 4-6 4 6 5-4-2 13H5z"/></svg>';
 const crownCount=r=>Number(r?.crown)||1;
-const crownLabel=n=>tr(n+'성','冠'+n);
+const crownLabel=n=>tr(n+'관','冠'+n,'Crown '+n);
 function hasCrowns(r){
   const group=stages.get(stageKey(r));
   return !!group&&[...group.crowns.keys()].some(n=>n>1);
@@ -378,7 +377,7 @@ function crownRange(values){
   for(let i=0;i<ns.length;){let end=i;while(end+1<ns.length&&ns[end+1]===ns[end]+1)end++;ranges.push(end===i?String(ns[i]):ns[i]+'~'+ns[end]);i=end+1;}
   return ranges.join(', ');
 }
-function crownRangeLabel(range){return tr('왕관 '+range,range.replace(/\d+/g,n=>'冠'+n));}
+function crownRangeLabel(range){return tr('왕관 '+range,range.replace(/\d+/g,n=>'冠'+n),'Crowns '+range);}
 function crownRangeBadge(values){
   const levels=[...new Set([...values].map(Number).filter(n=>Number.isInteger(n)&&n>0))];
   if(levels.length===1)return crownBadge(levels[0]);
@@ -425,7 +424,7 @@ function playerRankingView(scope=region){
 }
 const catLabel=c=>names[lang][c]||c;
 const backCopy=label=>'<span class="back-copy"><span class="back-chevron">‹</span> <span class="back-label">'+hanText(label)+'</span></span>';
-const back=(v,k,s)=>'<div class="detail-back-nav"><a class="back" href="'+esc(href(v,k))+'" data-previous-page>'+backCopy(tr('이전','前へ'))+'</a><a class="back" href="'+esc(href(v,k))+'">'+backCopy(s)+'</a></div>';
+const back=(v,k,s,star)=>'<div class="detail-back-nav"><a class="back" href="'+esc(href(v,k,star))+'" data-previous-page>'+backCopy(tr('이전','前へ'))+'</a><a class="back" href="'+esc(href(v,k,star))+'">'+backCopy(s)+'</a></div>';
 const queryLabel=k=>({stage:tr('스테이지 검색','ステージ検索'),unit:tr('유닛 검색','キャラ検索'),player:tr('플레이어 검색','プレイヤー検索')})[k];
 const queryBox=k=>`<label class="query"><span>${esc(queryLabel(k))}</span><input type="search" data-query="${k}" aria-label="${esc(queryLabel(k))}" placeholder="${esc(queryLabel(k))}" autocomplete="off"></label><div class="suggestions" id="results-${k}"></div>`;
 // Search ignores spacing, punctuation, case, width and hiragana/katakana differences.
@@ -483,7 +482,7 @@ function searchIndex(kind){
     for(const [id,{row:r}] of stages){
       if(cats.length&&!cats.includes(r.category))continue;
       const map=mapLabel(r);
-      add(id,stageLabel(r),[r.stage,r.names?.kr,translated('stages',id),r.map,map,translated('maps',r.map)],map,ranks.get(id)??null);
+      add(id,stageLabel(r),[r.stage,r.names?.kr,r.names?.en,translated('stages',id),translated('stages',id,'en'),r.map,map,translated('maps',r.map),translated('maps',r.map,'en')],map,ranks.get(id)??null);
     }
   }else if(kind==='unit'){
     for(const {id:u,rank} of unitRanking())add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja'),...unitAliases(u)],'',rank);
@@ -515,7 +514,7 @@ function searchResults(kind,input){
     if(score<Infinity)similar.push({...item,score});
   }
   // Relevance first, then rank; preserve Korean-first ordering among tied ranks.
-  const order=(a,b)=>a.score-b.score||(a.rank??Infinity)-(b.rank??Infinity)||Number(b.korean)-Number(a.korean)||a.label.localeCompare(b.label,lang==='jp'?'ja':'ko');
+  const order=(a,b)=>a.score-b.score||(a.rank??Infinity)-(b.rank??Infinity)||Number(b.korean)-Number(a.korean)||a.label.localeCompare(b.label,lang==='jp'?'ja':lang==='en'?'en':'ko');
   // Keep tied players together and Korean members first inside each tied group,
   // even when spelling relevance differs. Group order follows its best match.
   const grouped=items=>{
@@ -598,17 +597,28 @@ function home(){
   return `<div class="hero"><div class="hero-copy">${heading(tr('기캐플 공략 기록','無課金攻略記録'))}${['stage','unit','player'].map(queryBox).join('')}</div></div>
     <section class="home-categories"><div class="grid">${cards.join('')}</div></section>`;
 }
-function categoryDirectorySource(c){return listSource([...maps].filter(([,ids])=>stages.get(ids[0]).row.category===c),([key,ids])=>anchor('map',key,mapLabel(stages.get(ids[0]).row),'entry'))}
-function mapDirectorySource(key){return listSource(maps.get(key)||[],id=>anchor('stage',id,stageLabel(stages.get(id).row),'entry'))}
+function categoryDirectorySource(c){
+ const entries=[...maps].filter(([,ids])=>stages.get(ids[0]).row.category===c);
+ if(categories.slice(0,3).includes(c))return listSource(entries,([key,ids],i)=>anchor('map',key,(i+1)+'. '+mapLabel(stages.get(ids[0]).row),'entry'));
+ return categoryGroups(c,entries);
+}
+function mapDirectorySource(key,star){
+ const ids=maps.get(key)||[];
+ return listSource(star?ids.filter(id=>stages.get(id).crowns.has(+star)):ids,id=>previewEntry(id,star));
+}
 function progressiveDirectory(kind,source){
  const first=source.rows(0,source.batch);
  return '<div class="directory" data-list-kind="'+kind+'" data-stage-rank-count="'+first.length+'">'+(first.join('')||none())+(source.length>first.length?moreListMarkup():'')+'</div>';
 }
 function categoryPage(c){return back('','',title(''))+heading(catLabel(c),true)+progressiveDirectory('category-directory',categoryDirectorySource(c))}
-function mapPage(key){
+function mapPage(key,star){
  const ids=maps.get(key)||[];if(!ids.length)return none();
  const r=stages.get(ids[0]).row;
- return back('category',r.category,catLabel(r.category))+heading(mapLabel(r),true)+progressiveDirectory('map-directory',mapDirectorySource(key));
+ const crowns=[...new Set(ids.flatMap(id=>[...stages.get(id).crowns.keys()]))].sort((a,b)=>a-b);
+ const selected=crowns.includes(+star)?+star:null;
+ const picker=crowns.length<2?'':'<div class="schedule-tabs map-crowns">'+[null,...crowns].map(c=>
+  '<a href="'+esc(href('map',key,c||''))+'" aria-current="'+(c===selected?'page':'false')+'">'+esc(c?crownLabel(c):tr('전체','すべて','All'))+'</a>').join('')+'</div>';
+ return mapBreadcrumb(r)+heading(mapLabel(r),true)+picker+progressiveDirectory('map-directory',mapDirectorySource(key,selected));
 }
 function starSelector(key,stars,selected){
   if(stars.length===1&&stars[0]===1)return '';
@@ -635,7 +645,7 @@ function stageCardsSource(key,requested){
     const slots=esc(record.slots),date=esc(valueLabel(record.date));
     const chips=recordUnitKeys(record.units).map(u=>isUnit(u)?unitLink(u,'unit-chip'):'<span class="unit-chip unit-visual-link">'+unitIcon(u)+'<span class="unit-visual-label">'+hanText(unitLabel(u))+'</span></span>').join('');
     const lineup='<div class="stage-unit-chips">'+(chips||'<span class="stage-empty-units">—</span>')+'</div>';
-    const slotLabel=/^\d+$/.test(String(record.slots))?slots+tr('덱','枠'):slots;
+    const slotLabel=/^\d+$/.test(String(record.slots))?slotLabelFor(slots):slots;
     return '<article class="stage-record-card"><div class="stage-record-head"><span class="stage-slot" aria-label="'+esc(countText()+': '+record.slots)+'">'+slotLabel+'</span><span class="stage-record-player" aria-label="'+esc(playerText()+': '+valueLabel(record.player))+'">'+name+'</span><span class="stage-record-date" aria-label="'+esc(dateText()+': '+valueLabel(record.date))+'">'+date+'</span><span class="stage-record-post">'+url+'</span></div>'+lineup+'</article>';
   },12);
 }
@@ -643,7 +653,7 @@ function stagePage(key,requested){
  const selection=stageSelection(key,requested);if(!selection)return none();
  const {g,stars,selected}=selection,r=g.row,starTabs=starSelector(selection.key,stars,selected),source=stageCardsSource(key,requested),entries=source.rows(0,source.batch);
  const cards='<div class="stage-record-cards" data-list-kind="stage-record-cards" data-stage-rank-count="'+entries.length+'">'+(entries.length?entries.join(''):'<div class="stage-record-card">'+esc(none())+'</div>')+(source.length>entries.length?moreListMarkup():'')+'</div>';
-  return back('map',mapKey(r),mapLabel(r))+`<div class="unit-detail-hero stage-detail-hero"><span class="stage-detail-icon" aria-hidden="true">${stageIcon(r)}</span><div class="unit-detail-copy stage-detail-title">${heading(stageLabel(r),true)}</div>${starTabs}</div>`+
+  return back('map',mapKey(r),mapLabel(r))+`<div class="unit-detail-hero stage-detail-hero"><span class="stage-detail-icon" aria-hidden="true">${stageIcon(r)}</span><div class="unit-detail-copy stage-detail-title"><h1><a class="stage-info-link" href="${esc(href('info',selection.key,selected))}" aria-label="${esc(stageLabel(r)+' · '+tr('스테이지 정보','ステージ情報','Stage details'))}">${wrapName(stageLabel(r))}</a></h1></div>${starTabs}</div>`+
     cards+'<p class="stage-evolution-note">'+esc(tr('진화 형태는 고려하지 않습니다.','進化形態は考慮しません。'))+'</p>';
 }
 const STAGE_RANK_BATCH=40;
@@ -667,8 +677,9 @@ function progressiveSource(container){
   case 'unit-detail-table':source=unitDetailSource(r.key,labState(r));break;
   case 'player-detail-table':source=playerDetailSource(r.key,labState(r)).source;break;
   case 'stage-record-cards':source=stageCardsSource(r.key,r.star);break;
+  case 'group-directory':source=groupMaps(r.key,r.star);break;
   case 'category-directory':source=categoryDirectorySource(r.key);break;
-  case 'map-directory':source=mapDirectorySource(r.key);break;
+  case 'map-directory':source=mapDirectorySource(r.key,r.star);break;
   default:source=stageRankSourceForPage();
  }
  if(source)progressiveSources.set(container,source);return source;
@@ -1094,17 +1105,17 @@ function cachedPageMarkup(route,build){
 }
 let pendingLanguage=null,languageFrame=0;
 function updateLanguageToggle(language){
-  const segment=language==='jp'?'second':'first';
+  const segment=language==='jp'?'second':language==='en'?'third':'first';
   if($('language-toggle').dataset.active!==segment)$('language-toggle').dataset.active=segment;
-  for(const l of ['kr','jp']) if($(l).getAttribute('aria-pressed')!==String(l===language))$(l).setAttribute('aria-pressed',l===language);
+  for(const l of ['kr','jp','en']) if($(l).getAttribute('aria-pressed')!==String(l===language))$(l).setAttribute('aria-pressed',l===language);
 }
 function render(){
   const route=locationRoute(),{view:v,key,star}=route;
   if(activePageKey!==labKey(route)){syncHistoryRoute();return;}
-  const active=({stage:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:'',tools:''})[v]??v;
+  const active=({stage:'',info:'',group:'',category:'',map:'',unit:'units',catalog:'units',player:'players',translations:'',tools:''})[v]??v;
   const brand=tr('기캐플 공략 기록','無課金攻略記録');
   $('to-top').setAttribute('aria-label',tr('맨 위로','ページの先頭へ'));$('to-top').title=tr('맨 위로','ページの先頭へ');
-  const locale=lang==='kr'?'ko':'ja';
+  const locale=lang==='kr'?'ko':lang==='jp'?'ja':'en';
   if(document.documentElement.lang!==locale)document.documentElement.lang=locale;
   if(document.title!==brand)document.title=brand;
   if($('brand').textContent!==brand)$('brand').textContent=brand;
@@ -1112,7 +1123,7 @@ function render(){
   updateLanguageToggle(pendingLanguage??lang);
   updateNav(active);
   window.quickNavigation?.sync(v,lang);
-  const pages={'':home,category:()=>categoryPage(key),map:()=>mapPage(key),stage:()=>stagePage(key,star),decks:rankPage,tools:()=>labPage(key),
+  const pages={'':home,category:()=>categoryPage(key),group:()=>groupPage(key,star),info:()=>stageInfoPage(key,star),map:()=>mapPage(key,star),stage:()=>stagePage(key,star),decks:rankPage,tools:()=>labPage(key),
     units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key)};
   const content=document.createElement('div');content.className='page-content';
   content.innerHTML=loaded?(v==='tools'?labPage(key):cachedPageMarkup(route,Object.hasOwn(pages,v)?pages[v]:home)):loadError?'<div class="lab-panel">'+tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。')+' <button data-lab-action="retry">'+tr('다시 시도','再試行')+'</button></div>':tr('기록을 불러오는 중…','読み込み中…');
@@ -1132,7 +1143,11 @@ function render(){
   observePlayerAvatars(v==='players'||v==='player'?content:null);
   renderedRoute=route;
   applyTheme();
-  if(loaded)labEnhance(content,route);
+  if(loaded){
+    labEnhance(content,route);
+    if(v==='info')hydrateStageInfo(content,key,star);
+    if(v==='tools'&&key==='schedule')mountSchedule(content);
+  }
   restoreHistoryPage(route);
 }
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
@@ -1177,7 +1192,7 @@ function enterVisiblePage(reason='route'){
     if(targets.length>=limit)break;
     const rect=section.getBoundingClientRect();
     if(!rect.height||rect.bottom<=0||rect.top>=viewport)continue;
-    const rows=section.matches('.directory,.stage-record-cards,.lab-history-list,#lab-results')?section.children:
+    const rows=section.matches('.directory,.stage-record-cards,#lab-results')?section.children:
       section.querySelector('tbody')?.rows||section.querySelector('.grid,.lab-home-grid')?.children;
     if(!rows){collect(section);continue}
     collect(section.querySelector('thead'));
@@ -1285,7 +1300,7 @@ document.addEventListener('click',event=>{
     {duration:310,easing:'ease-out'}).finished.then(()=>pulse.remove(),()=>pulse.remove());
 },true);
 systemTheme.addEventListener('change',applyTheme);
-for(const l of ['kr','jp']) $(l).onclick=()=>{
+for(const l of ['kr','jp','en']) $(l).onclick=()=>{
   if((pendingLanguage??lang)===l)return;
   if(languageFrame)cancelAnimationFrame(languageFrame);
   pendingLanguage=l;
@@ -1439,8 +1454,13 @@ function refreshData(){
  const wasCached=bootCacheFallbacks.has('data.json');
  refreshPromise=(async()=>{
   try{
-   const data=await bootJson('data.json',v=>validSheetSnapshot(v)&&(!updated||Date.parse(v.updated)>=Date.parse(updated)),{allowCache:false,rawFirst:true});
-   if(data.updated!==updated){
+   const data=await SheetSource.load(categories,records,validSheetSnapshot);
+   bootCacheFallbacks.delete('data.json');
+   try{
+    const cache=await caches.open('nogacha-startup-data-v1');
+    await cache.put('data.json',new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}}));
+   }catch(_){}
+   if(data.direct||data.updated!==updated){
     clearPageMotion();++filterSerial;if(pendingRegion)region=pendingRegion;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
     labSnapshot(data);rebuild(data.records);updated=data.updated;clearRenderCache();
    }

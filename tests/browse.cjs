@@ -1,0 +1,85 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+const data=JSON.parse(read('data.json')),overlay=JSON.parse(read('jdb-translations.json'));
+const context={data,overlay,URL,URLSearchParams,AbortController,setTimeout,clearTimeout,console,
+ location:{hash:'#/'},document:{addEventListener(){}},navigator:{},addEventListener(){},
+ localStorage:{getItem(){return null},setItem(){},removeItem(){}}};
+context.window=context;
+vm.createContext(context);
+const run=code=>vm.runInContext(code,context);
+for(const file of ['manual-review','unit-catalog','site-upgrade','lab','sheet-source','reference','directory','calendar','stage-db','app']){
+ run(read(file+'.js').split('const systemTheme=')[0]);
+}
+run('window.NogachaJDBResult=overlay;jdb=overlay.translations;jdbFamilies=overlay.unitFamilies;rebuild(data.records);loaded=true');
+assert.equal(run('validSheetSnapshot(data)'),true);
+const coverage=run('[...stages.values()].filter(g=>stageIdentity(g.row)).length');
+console.log('DB links',coverage,'/',run('stages.size'));
+assert.equal(run("stageIdentity(stages.get('他|天使と般若|修羅の道 極ムズ').row).id"),4039);
+assert.equal(run("stageIdentity(stages.get('他|古代研究所|太古の力[EX]').row).id"),4026);
+assert.equal(run("categoryDirectorySource('旧レ').rows(0,1)[0].replace(/<[^>]*>/g,'').trim()"),'1. 전설의 시작');
+assert.equal(run("groupMaps('降臨','boss-1215').length"),2);
+assert.equal(run("groupMaps('強襲','monthly').length"),24);
+for(const l of ['kr','jp','en']){
+ run("lang='"+l+"'");
+ for(const expr of ["home()","labPage('schedule')","labPage('combo')","labPage('status')","playerPage()","unitPage()","rankPage()","stagePage([...stages.keys()][0],1)","stageInfoPage([...stages.keys()][0],1)"]){
+  const page=run(expr);assert(!/undefined|NaN/.test(page),l+' '+expr);
+ }
+ run("for(const c of categories)categoryPage(c);for(const key of maps.keys())mapPage(key)");
+ assert(run("stagePage([...stages.keys()][0],1).includes('#/info/')"));
+ assert.equal(run("labFooterControls().includes('report')"),false);
+}
+assert.equal(run("stageLabel(stages.values().next().value.row)"),'Earthshaker');
+assert.equal(run("unitLabel('ネコ')"),'Mohawk Cat');
+assert(run("searchResults('unit','Eraser Cat').direct.length>0"));
+assert.equal(run("labRangeText('max',3,10)").replace(/\s/g,''),'3slots~10slots');
+assert.equal(run("labRangeText('crown',2,4)").replace(/\s/g,''),'Crown2~Crown4');
+const sheet=require('../sheet-source.js'),cal=require('../calendar.js');
+const csv='マップ,冠,ステージ,枠,URL,キャラ1,キャラ2,キャラ3,キャラ4,キャラ5,日付,プレイヤー\r\nM,1,S,2,,"a,b",,,,,26/12/26,"Test ""Alpha"""\r\n,2,T,1,,c,,,,,26/12/26,Player';
+const parsed=sheet.parse('旧レ',sheet.csv(csv));
+assert.deepEqual(parsed[0].units,['a','b']);assert.equal(parsed[0].player,'Test "Alpha"');assert.equal(parsed[1].map,'M');
+assert.throws(()=>sheet.parse('塔',[]));assert.throws(()=>cal.parse('[start]\n[end]'));
+const rule={min:120000,max:999999,start:202612010000,end:202701010000,blocks:[{days:[26],times:[[1100,1300]],week:64,windows:[]}]};
+const at=iso=>cal.clock('kr',Date.parse('2026-12-26T'+iso+':00+09:00'));
+assert(cal.active(rule,at('11:00'),160000));assert(!cal.active(rule,at('13:00'),160000));assert(!cal.active(rule,at('12:00'),119999));
+assert.equal(cal.isOpen({parent:0,id:0,index:0},2,{crowns:{0:1},counts:{0:8}},at('12:00')),'');
+console.log('PASS: localized directories, previews, stage links, sheet parser, date, edition and crown boundaries');
+if(process.env.NOGACHA_FIXTURES){
+ const root=process.env.NOGACHA_FIXTURES;
+ context.fetch=async url=>{
+  const u=new URL(url);
+  if(u.hostname==='docs.google.com'){
+   const tab=u.searchParams.get('sheet');
+   const a=JSON.parse(fs.readFileSync(path.join(root,'sheets',Object.keys(data.stats).indexOf(tab)+'.json')));
+   const text=a.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
+   return {ok:true,text:()=>text};
+  }
+  const m=u.pathname.match(/JarJarBlink\/(JDB|BE)(?:@|\/)main\/(.+)/);
+  const p=path.join(root,m[1].toLowerCase(),m[2]);if(!fs.existsSync(p))throw Error(p);
+  return {ok:true,text:()=>fs.readFileSync(p,'utf8')};
+ };
+ (async()=>{
+  const live=await run('SheetSource.load(categories,records,validSheetSnapshot)');
+  assert(live.direct);assert.equal(live.records.filter((r,i)=>r.id!==data.records[i]?.id).length,0);console.log('real sheet tabs',live.records.length,live.records.filter((r,i)=>r.slots!==data.records[i]?.slots).map(r=>r.stage));
+  const refs=run('[...stages.values()].map(x=>stageIdentity(x.row))');
+  const details=run('StageDB.details')(fs.readFileSync(path.join(root,'jdb/static/data/ja/stage_detail.json'),'utf8'));
+  console.log('mismatched refs',refs.filter(r=>!details.has(r.id*1000+r.index)).slice(0,8));
+  for(const cc of ['kr','ja','en']){
+   const feed=await run("Calendar.load('"+cc+"')");
+   const clock=cal.clock(cc,Date.parse('2026-12-26T22:15:00+09:00'));
+   const rows=run('scheduleRows')(feed,{kind:'event',q:''},clock);
+   console.log(cc,feed.rules.size,rows.length,rows.slice(0,1));
+   assert(rows.length>0);
+   assert(rows.every(x=>x.kind==='event'));
+   for(const id of [0,1095,1196,1376,24020,13000,34038]){
+    const selection=run('stageSelection([...stages].find(([,g])=>stageIdentity(g.row).id==='+id+')[0])');
+    const ref=run('stageIdentity')(selection.g.row),db=await run('StageDB.load')(ref,cc);
+    const host={querySelectorAll:()=>[]};run('renderStageInfo')(host,db,selection,cc);
+    assert(!/NaN|undefined/.test(host.innerHTML));
+    if(!db.enemies.length)throw Error('No enemies');
+    if(id===1376&&cc==='kr')console.log('Sample',host.innerHTML.replace(/<[^>]*>/g,' ').slice(0,460));
+   }
+  }
+  console.log('PASS: live dataset fixtures');
+ })().catch(e=>{console.error(e);process.exitCode=1});
+}

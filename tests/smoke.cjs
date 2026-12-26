@@ -234,7 +234,9 @@ assert(uirun("labControls({view:'player',key:'sample',star:''}).includes('정렬
 assert(uirun("labState({view:'decks',key:'',star:''}).category=['塔'];labStageRanking().every(({g})=>g.row.category==='塔')"));
 assert(uirun("labState({view:'decks',key:'',star:''}).category=[];labStageRanking().length===stageRanking().length"));
 assert(read('lab.css').includes('padding-block:17px')&&read('lab.css').includes('padding-block:16px'));
-assert(read('lab.js').includes('https://github.com/noobechan/nogacha/issues/new'));
+assert(!read('lab.js').includes('https://github.com/noobechan/nogacha/issues/new'));
+assert(!read('lab.js').includes("k==='report'")&&!read('lab.js').includes('function labTrack('));
+assert(read('lab.js').includes("k==='schedule'"));
 assert(!read('index.html').includes('github.io/uilab/'));
 console.log('PASS: migrated detail filters, category ranking, symmetric gaps and production links');
 

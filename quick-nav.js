@@ -33,13 +33,13 @@
   body.classList.toggle('quick-tucked',next);
  }
  function sync(view,locale){
-  const ja=locale==='jp';
-  nav.setAttribute('aria-label',ja?'クイックナビ':'빠른 이동');
-  opener.setAttribute('aria-label',ja?'ランキング一覧':'순위 메뉴');
-  home.setAttribute('aria-label',ja?'ホーム':'홈으로 이동');
-  back.setAttribute('aria-label',ja?'戻る':'뒤로 가기');
-  bar.title=ja?'下にドラッグして隠す · 余白をダブルタップして表示':'아래로 당겨 숨기기 · 빈 곳을 두 번 눌러 표시';
-  restore.textContent=ja?'ナビを表示':'하단 바 다시 표시';
+  const ja=locale==='jp',en=locale==='en';
+  nav.setAttribute('aria-label',en?'Quick navigation':ja?'クイックナビ':'빠른 이동');
+  opener.setAttribute('aria-label',en?'Rankings':ja?'ランキング一覧':'순위 메뉴');
+  home.setAttribute('aria-label',en?'Home':ja?'ホーム':'홈으로 이동');
+  back.setAttribute('aria-label',en?'Back':ja?'戻る':'뒤로 가기');
+  bar.title=en?'Drag down to hide · Double-tap empty space to show':ja?'下にドラッグして隠す · 余白をダブルタップして表示':'아래로 당겨 숨기기 · 빈 곳을 두 번 눌러 표시';
+  restore.textContent=en?'Show bottom bar':ja?'ナビを表示':'하단 바 다시 표시';
   for(const link of shortcuts){
    const source=document.querySelector('#nav a[data-view="'+link.dataset.page+'"]');
    // Match the compact tab text on screen and the full title for screen readers.
@@ -90,9 +90,10 @@
  bar.addEventListener('pointermove',e=>{
   if(!drag||drag.id!==e.pointerId)return;
   const y=e.clientY-drag.y;
+  if(!drag.moved&&y<=0)return;
   if(!drag.moved&&Math.abs(y)<6&&Math.abs(e.clientX-drag.x)<8)return;
   if(!drag.moved){close();drag.moved=true;ignoreClick=true;nav.classList.add('is-dragging')}
-  nav.style.setProperty('--pull',Math.max(-3,Math.min(110,y<0?y*.12:y))+'px');
+  nav.style.setProperty('--pull',Math.max(0,Math.min(110,y))+'px');
  });
  function endDrag(e){
   if(!drag||drag.id!==e.pointerId)return;
@@ -129,7 +130,29 @@
   const typing=document.activeElement?.matches('input,textarea,[contenteditable="true"]');
   nav.classList.toggle('keyboard-open',!!(typing&&viewport&&viewport.height<innerHeight*.8));
  }
+ // Safari can keep the pre-resize fixed layer after collapsing the toolbar.
+ // Recheck both controls together after scrolling or keyboard changes have settled.
+ const topButton=document.getElementById('to-top');
+ let dockTimer;
+ function settle(){
+  clearTimeout(dockTimer);
+  dockTimer=setTimeout(()=>{
+   keyboard();
+   if(!viewport||viewport.scale!==1||drag||tucked||nav.classList.contains('keyboard-open'))return;
+   const bottom=viewport.offsetTop+viewport.height;
+   if(bottom<innerHeight*.75)return;
+   const edge=parseFloat(getComputedStyle(nav).bottom);
+   const previous=parseFloat(nav.style.getPropertyValue('--dock-offset'))||0;
+   const dy=bottom-edge-nav.getBoundingClientRect().bottom+previous;
+   if(!Number.isFinite(dy)||Math.abs(dy)>innerHeight*.35)return;
+   const amount=Math.abs(dy)>1?Math.round(dy)+'px':'0px';
+   for(const node of [nav,topButton])node?.style.setProperty('--dock-offset',amount);
+  },160);
+ }
  viewport?.addEventListener('resize',keyboard);
+ viewport?.addEventListener('resize',settle);
+ viewport?.addEventListener('scroll',settle);
+ for(const event of ['pageshow','orientationchange','scrollend','resize','scroll'])window.addEventListener(event,settle,{passive:true});
  document.addEventListener('focusin',keyboard);
  document.addEventListener('focusout',keyboard);
 })();

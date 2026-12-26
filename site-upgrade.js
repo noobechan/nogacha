@@ -1,5 +1,6 @@
 const categories=["旧レ","真レ","零レ","塔","降臨","強襲","超獣","開眼","コラボ","他"];
 const names={kr:{"旧レ":"레전드 스토리","真レ":"신 레전드 스토리","零レ":"레전드 스토리 제로","塔":"탑 스테이지","降臨":"강림 스테이지","強襲":"강습 스테이지","超獣":"초수 스테이지","開眼":"각성 및 광란","コラボ":"콜라보 스테이지","他":"기타"},jp:{"旧レ":"旧レジェンド","真レ":"真レジェンド","零レ":"零レジェンド","塔":"塔ステージ","降臨":"降臨ステージ","強襲":"強襲ステージ","超獣":"超獣ステージ","開眼":"開眼と狂乱","コラボ":"コラボステージ","他":"その他"}};
+names.en=Object.fromEntries(categories.map((c,i)=>[c,['Stories of Legend','Uncanny Legends','Zero Legends','Towers','Advent Stages','Gauntlets','Behemoth Stages','Awakening & Crazed','Collabs','Other'][i]]));
 const PLAYER_ALIASES={"brack rabbit":"black rabbit","black rabbit":"black rabbit","被神眷顾的小初":"被神眷顧的小初"};
 const PLAYER_DISPLAY={"black rabbit":"Black Rabbit","sour":"기플","hmmm":"Hmmm"};
 const KOREAN_PLAYERS=new Set(["퓨츄","싱싱한뉴비","black rabbit","ノノ","sour","푸하하","hmmm","윾띵","프츠","light","인사","포적"]);
@@ -50,15 +51,18 @@ function formatStageLabel(value) {
   return String(value??'').replace(/(\S)[^\S\r\n]*([\[［][^\]］]*[\]］])(?=\s|[\[［]|$)/gu,'$1 $2');
 }
 function stageLabel(r) {
+  if(lang==='en')return formatStageLabel(translated('stages',stageKey(r),'en')||r.names?.en||Reference.stages[stageKey(r)]||r.stage);
   const label=lang === 'jp' ? (JP_STAGE_OVERRIDES[stageKey(r)]||r.stage) : correctKrLabel(manual.translations.stages[stageKey(r)]?.kr ||
     r.names?.kr || translated('stages',stageKey(r)) || r.stage);
   return formatStageLabel(label);
 }
 function mapLabel(r) {
+  if(lang==='en')return Reference.maps[r.map]||translated('maps',mapKey(r),'en')||translated('maps',r.map,'en')||r.map;
   return lang === 'jp' ? r.map : manual.translations.maps[r.map]?.kr ||
     translated('maps',mapKey(r)) || translated('maps',r.map) || r.map;
 }
 function valueLabel(v) {
+  if(lang==='en')return ({'推定':'Estimated','不明':'Unknown','未出':'Unrecorded'})[v]||v||'—';
   return (lang === 'kr' && ({'推定':'추정','不明':'불명'})[v]) || v || '—';
 }
 // Group only verified identical JDB IDs. Unknown source keys remain separate.
@@ -70,6 +74,8 @@ function canonicalUnit(u){u=correctedUnitKey(u);return unitRepresentatives.get(u
 function unitLabel(u) {
   u=canonicalUnit(u);
   const locale=lang==='jp'?'ja':'kr', family=unitFamily(u);
+  if(lang==='en')return Reference.units[family?.id]?.at(-1)||translated('units',u,'en')||
+    (u==='脱獄ちび'?"Prison Break Li'l Cat":family?.final?.ja||valueLabel(u));
   const fixed=manual.translations.units?.[u]?.[locale];
   const label=fixed || family?.final?.[locale] || family?.final?.ja || family?.final?.kr || translated('units',u,locale) || valueLabel(u);
   return locale==='kr'?correctKrLabel(label):label;
@@ -308,11 +314,11 @@ const UNIT_SEARCH_ALIAS_IDS=Object.freeze({"1億ドル":635,"Hyper Mr.":11,"あ�
 function communityUnitAliases(u){const id=unitFamily(u)?.id??UNIT_SEARCH_ALIAS_IDS[u];return UNIT_SEARCH_ALIASES[id]||[];}
 function unitAliases(u){
   const canonical=canonicalUnit(u),keys=unitGroups.get(unitIdentity(canonical))||[canonical];
-  return [...new Set(keys.flatMap(k=>[k,translated('units',k),translated('units',k,'ja'),...(unitFamily(k)?.aliases||[]),...communityUnitAliases(k)]).filter(Boolean))];
+  return [...new Set(keys.flatMap(k=>[k,translated('units',k,'en'),...(window.Reference?.units[unitFamily(k)?.id]||[]),translated('units',k),translated('units',k,'ja'),...(unitFamily(k)?.aliases||[]),...communityUnitAliases(k)]).filter(Boolean))];
 }
 function unitRarity(u){
   const r=unitFamily(canonicalUnit(u))?.rarity;
-  const labels=lang==='jp'?['基本','EX','レア','激レア','超激レア','伝説レア']:['기본','EX','레어','슈퍼 레어','울트라 슈퍼 레어','레전드 레어'];
+  const labels=lang==='en'?['Normal','Special','Rare','Super Rare','Uber Rare','Legend Rare']:lang==='jp'?['基本','EX','レア','激レア','超激レア','伝説レア']:['기본','EX','레어','슈퍼 레어','울트라 슈퍼 레어','레전드 레어'];
   return Number.isInteger(r)?labels[r]||'':'';
 }
 function unitDisplayLabel(u){return unitLabel(u);}
