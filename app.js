@@ -397,7 +397,7 @@ function unitArtwork(u){
 }
 function unitIcon(u,eager=false){
   const src=unitArtwork(u);
-  return '<span class="unit-icon-frame" aria-hidden="true"><span class="unit-icon-placeholder">?</span>'+(src?'<img class="unit-icon" src="'+esc(src)+'" alt="" width="104" height="79" '+(eager?'loading="eager"':'loading="lazy"')+' decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true" onload="this.classList.add(\'is-loaded\')">':'')+'</span>';
+  return '<span class="unit-icon-frame" aria-hidden="true"><img class="unit-icon-placeholder unit-icon-unknown" src="assets/unknown-unit.png?v=1" alt="" width="104" height="79" decoding="async">'+(src?'<img class="unit-icon" src="'+esc(src)+'" alt="" width="104" height="79" '+(eager?'loading="eager"':'loading="lazy"')+' decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true" onload="this.classList.add(\'is-loaded\')">':'')+'</span>';
 }
 function unitRarityMarkup(u){const rarity=unitRarity(u);return rarity?'<small class="unit-rarity">'+hanText(rarity)+'</small>':''}
 function unitLink(u,cls='link'){
