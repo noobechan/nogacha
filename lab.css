@@ -542,4 +542,4 @@ html[lang="ja"] .lab-choice strong{line-height:1.4}
  @keyframes choice-feedback{0%{scale:.88}55%{scale:1.07}100%{scale:1}}
 }
 .page-content .is-panning{user-select:none;cursor:grabbing}
-.schedule-tabs.is-panning::before{transition-duration:.12s}
+.schedule-tabs.is-panning::before{transition-duration:.12s} :root .lab-home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px} @media(max-width:800px) and (pointer:coarse){:root:not([data-home-compact]) .lab-home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}:root:not([data-home-compact]) .lab-home-grid>.lab-home-card:nth-child(2){margin-block-start:0}} .stage-category-icon[src*="assets/categories/other.svg"]{transform:scale(1.08)} .home-categories .grid>.card .category-icon:not([src*="assets/categories/other.svg"]){transform:scale(.9)}
