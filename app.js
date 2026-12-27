@@ -720,7 +720,7 @@ function stageCardsSource(key,requested){
     const url=postLink(record.url);
     const slots=esc(record.slots),date=esc(valueLabel(record.date));
     const chips=recordUnitKeys(record.units).map(u=>isUnit(u)?unitLink(u,'unit-chip'):'<span class="unit-chip unit-visual-link">'+unitIcon(u)+'<span class="unit-visual-label">'+hanText(unitLabel(u))+'</span></span>').join('');
-    const lineup='<div class="stage-unit-chips">'+(chips||'<span class="stage-empty-units">—</span>')+'</div>';
+    const lineup='<div class="stage-unit-chips">'+(chips||((/^\d+$/.test(String(record.slots))&&Number(record.slots)>0)?('<span class="unit-chip unit-visual-link">'+unitIcon('')+'<span class="unit-visual-label">'+hanText(tr('불명','不明','Unknown'))+'</span></span>').repeat(Math.min(10,Math.floor(Number(record.slots)))):'<span class="stage-empty-units">—</span>'))+'</div>';
     const slotLabel=/^\d+$/.test(String(record.slots))?slotLabelFor(slots):slots;
     return '<article class="stage-record-card"><div class="stage-record-head"><span class="stage-slot" aria-label="'+esc(countText()+': '+record.slots)+'">'+slotLabel+'</span><span class="stage-record-player" aria-label="'+esc(playerText()+': '+valueLabel(record.player))+'">'+name+'</span><span class="stage-record-date" aria-label="'+esc(dateText()+': '+valueLabel(record.date))+'">'+date+'</span><span class="stage-record-post">'+url+'</span></div>'+lineup+'</article>';
   },12);
