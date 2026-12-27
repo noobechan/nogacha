@@ -109,7 +109,10 @@ function mapBreadcrumb(r){
 }
 function previewUnits(record){
  const units=recordUnitKeys(record.units||[]);
- if(!units.some(isUnit))return ['不明'];
+ if(!units.some(isUnit)){
+  const n=/^\d+$/.test(String(record.slots))?Math.min(10,Math.max(1,Number(record.slots))):1;
+  return Array.from({length:n},()=>'不明');
+ }
  return units;
 }
 function previewLineup(best){
