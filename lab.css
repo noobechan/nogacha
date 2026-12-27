@@ -394,6 +394,10 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-s
 .lab-result-units{display:flex;align-items:center;gap:5px;flex-wrap:wrap;line-height:1;padding-top:10px}
 .lab-result-units>a,.lab-result-units>span{display:flex;align-items:center}
 .lab-result-units .unit-icon-frame{width:clamp(32px,10vw,48px);aspect-ratio:104/79}
+/* Enlarge only the painted portrait. The unknown and loading glyphs keep their size. */
+.lab-result-units .unit-icon.is-loaded{transform:scale(1.16)}
+.lab-result-units>a+a{margin-inline-start:-2px}
+#lab-results>.lab-result{margin-block:7px}
 .lab-result-units a{transition:transform .2s var(--ui-ease)}
 .lab-result-units a:active{transform:scale(.94)}
 .result-count{display:flex;align-items:center;justify-content:space-between}

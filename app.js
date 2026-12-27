@@ -644,16 +644,16 @@ function search(input){
   if(kind==='player')observePlayerAvatars(box,true);
 }
 const catAssets = {
-  "旧レ": "assets/categories/legend.svg",
-  "真レ": "assets/categories/true-legend.svg",
-  "零レ": "assets/categories/zero-legend.svg",
-  "他": "assets/categories/other.svg",
-  "超獣": "assets/categories/behemoth.svg",
-  "強襲": "assets/categories/gauntlet.svg",
-  "コラボ": "assets/categories/collab.svg",
-  "塔": "assets/categories/tower.svg",
-  "開眼": "assets/categories/crazed.svg",
-  "降臨": "assets/categories/advent.svg"
+  "旧レ": "assets/categories/legend.svg?v=2",
+  "真レ": "assets/categories/true-legend.svg?v=2",
+  "零レ": "assets/categories/zero-legend.svg?v=2",
+  "他": "assets/categories/other.svg?v=2",
+  "超獣": "assets/categories/behemoth.svg?v=2",
+  "強襲": "assets/categories/gauntlet.svg?v=2",
+  "コラボ": "assets/categories/collab.svg?v=2",
+  "塔": "assets/categories/tower.svg?v=2",
+  "開眼": "assets/categories/crazed.svg?v=2",
+  "降臨": "assets/categories/advent.svg?v=2"
 };
 function home(){
   const cards=categories.map(c=>`<a class="card" href="${esc(href('category',c))}"><img class="category-icon" src="${esc(bootCategorySrc(catAssets[c]))}" alt=""><span>${wrapName(catLabel(c))}</span></a>`);
@@ -1352,8 +1352,8 @@ function transitionPlayerFilter(next){
   };
   Promise.all(exit.map(a=>a.finished.catch(()=>{}))).then(finish);
 }
-// Names use native touch scrolling. Short lineup strips also capture horizontal
-// pointer drags so a swipe can continue outside the strip without following a link.
+// Touch scrolls names and lineups natively. Only mouse drags need pointer capture.
+// The crown picker is a separate single-value gesture.
 const panSelectors='.preview-team.has-more,.scroll-name,.stage-map-name,.stage-map-title,.unit-detail-table .stage-item-text,.map-scroll,.search-name,.search-meta,.unit-visual-name,.player-ranking-name,.stage-record-player,.unit-detail-copy h1,.page-content>h1';
 function panTarget(target){
  const el=target.closest(panSelectors);
@@ -1388,11 +1388,11 @@ $('app').addEventListener('pointerdown',e=>{
  dragClick=null;
  if(e.button!==0||!e.isPrimary)return;
  const strip=e.target.closest('.crown-picker');
- const team=e.target.closest('.preview-team.has-more');
- const el=strip||team||(e.pointerType==='mouse'&&panTarget(e.target));
+ const el=strip||(e.pointerType==='mouse'&&panTarget(e.target));
  if(!el)return;
  const rect=el.getBoundingClientRect();
- if(team)team.scrollTo({left:team.scrollLeft,behavior:'instant'});
+ const team=el.matches('.preview-team.has-more');
+ if(team)el.scrollTo({left:el.scrollLeft,behavior:'instant'});
  panGesture={el,team,strip,id:e.pointerId,x:e.clientX,y:e.clientY,left:el.scrollLeft,scale:el.offsetWidth/rect.width,active:false};
 });
 $('app').addEventListener('dragstart',e=>{if(panGesture)e.preventDefault()});
@@ -1400,7 +1400,7 @@ document.addEventListener('pointermove',e=>{
  const p=panGesture;if(!p||e.pointerId!==p.id||!p.el.isConnected)return;
  const dx=e.clientX-p.x;
  if(!p.active){
-  if(Math.abs(dx)<5||Math.abs(dx)<Math.abs(e.clientY-p.y))return;
+  if(Math.abs(dx)<(p.team?2:5)||Math.abs(dx)<Math.abs(e.clientY-p.y))return;
   p.active=true;
   if(p.el.isConnected)p.el.setPointerCapture(e.pointerId);
   window.getSelection()?.removeAllRanges();
@@ -1411,11 +1411,12 @@ document.addEventListener('pointermove',e=>{
   p.index=Math.max(0,Math.min(n-1,Math.floor(n*(e.clientX-rect.left)/rect.width)));
   p.el.style.setProperty('--choice',p.index);
  }else{
-  p.el.scrollLeft=p.left-dx*p.scale;
-  if(p.team){
-   previewFade(p.team);
-   if(p.lastTime&&e.timeStamp>p.lastTime)p.speed=(p.lastX-e.clientX)*p.scale/(e.timeStamp-p.lastTime);
-   p.lastX=e.clientX;p.lastTime=e.timeStamp;
+  const left=p.left-dx*p.scale;
+  p.el.scrollLeft=left;
+  // A short strip can reach either edge before the pointer stops.
+  // Reset the origin there so reversing direction responds immediately.
+  if(p.team&&(left<0||left>p.el.scrollWidth-p.el.clientWidth)){
+   p.left=p.el.scrollLeft;p.x=e.clientX;
   }
  }
 });
@@ -1426,13 +1427,6 @@ function finishPan(e){
  if(!p.active)return;
  p.el.classList.remove('is-panning');
  dragClick=p.el;
- if(p.team&&p.team.isConnected){
-  if(!reducedMotion.matches&&e.pointerType==='touch'&&e.type==='pointerup'&&e.timeStamp-p.lastTime<70&&Math.abs(p.speed)>.35){
-   const dx=Math.min(p.team.clientWidth,Math.max(-p.team.clientWidth,p.speed*82));
-   p.team.scrollBy({left:dx,behavior:'smooth'});
-  }
-  previewFade(p.team);
- }
  if(p.strip){
   if(e.type==='pointerup')p.el.children[p.index].click();
   else moveChoice(p.el.querySelector('[aria-pressed="true"]'));
@@ -1442,8 +1436,10 @@ $('app').addEventListener('wheel',e=>{
  const team=e.target.closest('.preview-team.has-more');
  if(!team||e.ctrlKey||e.metaKey||e.deltaX||e.shiftKey||!e.deltaY)return;
  const before=team.scrollLeft;
- team.scrollLeft+=e.deltaY*(e.deltaMode===1?16:1);
- if(team.scrollLeft!==before)e.preventDefault();
+ const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?team.clientWidth:1);
+ if(delta<0?before<=0:before+team.clientWidth>=team.scrollWidth-1)return;
+ e.preventDefault();
+ team.scrollBy({left:delta,behavior:!reducedMotion.matches&&Math.abs(delta)>32?'smooth':'instant'});
 },{passive:false});
 document.addEventListener('pointerup',finishPan);
 document.addEventListener('pointercancel',finishPan);

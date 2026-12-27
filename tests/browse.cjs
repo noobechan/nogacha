@@ -13,6 +13,20 @@ for(const file of ['manual-review','unit-catalog','site-upgrade','lab','sheet-so
 }
 run('window.NogachaJDBResult=overlay;jdb=overlay.translations;jdbFamilies=overlay.unitFamilies;rebuild(data.records);loaded=true');
 assert.equal(run('validSheetSnapshot(data)'),true);
+// All surfaces use the same versioned category art. Check the original
+// bitmap behind each icon as well as the category-to-file mapping.
+const categoryArt=run('catAssets'),html=read('index.html');
+const sourceIcons={'旧レ':'legend.png','真レ':'true-legend.png','零レ':'zero-legend.png','塔':'tower.webp',
+ '降臨':'advent.webp','強襲':'gauntlet.webp','超獣':'behemoth.webp','開眼':'crazed.webp','コラボ':'collab.png','他':'other.png'};
+for(const [category,source] of Object.entries(sourceIcons)){
+ const url=categoryArt[category],file=url.split('?')[0];
+ assert.equal(file,'assets/categories/'+source.split('.')[0]+'.svg');
+ assert(html.includes('href="'+url+'"'));
+ assert(run('stageIcon({category:'+JSON.stringify(category)+'})').includes(url));
+ assert(read(file).includes('Scaled from '+source+' '));
+ assert.match(read(file),/data:image\/webp;base64,UklGR/);
+}
+console.log('PASS: all ten category assets match their supplied source and preload');
 const coverage=run('[...stages.values()].filter(g=>stageIdentity(g.row)).length');
 console.log('DB links',coverage,'/',run('stages.size'));
 assert.equal(run("stageIdentity(stages.get('他|天使と般若|修羅の道 極ムズ').row).id"),4039);

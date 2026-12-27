@@ -45,7 +45,7 @@ bar.fire('pointerdown',at(10,0,true));bar.fire('pointermove',at(55,100,true));ba
 assert(nav.inert&&body.classList.contains('quick-tucked'));
 assert(!hint.classList.contains('is-visible'));
 nav.fire('transitionend',{target:nav,propertyName:'transform'});
-assert.equal(hint.textContent,'허공을 두 번 클릭하면 바를 불러올 수 있습니다.');
+assert.equal(hint.textContent,'빈 공간을 두 번 클릭하면 바를 불러올 수 있습니다.');
 assert(hint.classList.contains('is-visible'));
 hint.fire('click',{});assert(!hint.classList.contains('is-visible'));
 let suppressed=false;

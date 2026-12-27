@@ -60,7 +60,7 @@
   back.setAttribute('aria-label',en?'Back':ja?'戻る':'뒤로 가기');
   bar.title=en?'Drag down to hide · Double-tap empty space to show':ja?'下にドラッグして隠す · 余白をダブルタップして表示':'아래로 당겨 숨기기 · 빈 곳을 두 번 눌러 표시';
   restore.textContent=en?'Show bottom bar':ja?'ナビを表示':'하단 바 다시 표시';
-  hint.textContent=en?'Double-tap empty space to bring the bar back.':ja?'余白をダブルタップするとバーを再表示できます。':'허공을 두 번 클릭하면 바를 불러올 수 있습니다.';
+  hint.textContent=en?'Double-tap empty space to bring the bar back.':ja?'余白をダブルタップするとバーを再表示できます。':'빈 공간을 두 번 클릭하면 바를 불러올 수 있습니다.';
   for(const link of shortcuts){
    const source=document.querySelector('#nav a[data-view="'+link.dataset.page+'"]');
    // Match the compact tab text on screen and the full title for screen readers.

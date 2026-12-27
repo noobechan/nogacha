@@ -16,6 +16,8 @@ To test locally, serve the repository using python -m http.server 8000 and open 
 
 When changing static assets, keep versioned resource URLs in index.html and the CORE array/cache version in sw.js synchronized. Do not put secrets in the repository, configuration or browser code.
 
+The PNG and WebP files in `assets/categories` are the original artwork. To rebuild the high-density SVG display files, run `node scripts/build-category-icons.cjs` with `sharp` installed (tested with 0.35.6). Only the build uses this package.
+
 ## Rights and corrections
 
 This is an unofficial fan project, not affiliated with PONOS. Game assets, player posts, avatars, fonts and third-party datasets remain subject to their respective rights. Attribution is not permission; redistribution and reuse permissions must be confirmed separately. No general license for this repository is granted by this notice. Report corrections and takedown requests via GitHub Issues; avoid posting personal information in public issues.
