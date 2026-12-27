@@ -1,5 +1,5 @@
-const CACHE='nogacha-v113';
-const CORE=["./","index.html","icon-book-256.png?v=1","icon-book.png?v=9","manifest.webmanifest?v=9","fonts/NanumSquareRoundR.woff2","fonts/NanumSquareRoundB.woff2","style-upgrade.css?v=0.22.0","lab.css?v=61","config.js","manual-review.js?v=0.11","unit-catalog.js?v=2","site-upgrade.js?v=0.19.0","lab.js?v=54","sheet-source.js?v=1","reference.js?v=1","directory.js?v=1","calendar.js?v=1","stage-db.js?v=2","app.js?v=0.23.0","quick-nav.js?v=3"];
+const CACHE='nogacha-v114';
+const CORE=["./","index.html","icon-book-256.png?v=1","icon-book.png?v=9","manifest.webmanifest?v=9","fonts/NanumSquareRoundR.woff2","fonts/NanumSquareRoundB.woff2","style-upgrade.css?v=0.23.0","lab.css?v=62","config.js","manual-review.js?v=0.11","unit-catalog.js?v=2","site-upgrade.js?v=0.19.0","lab.js?v=55","sheet-source.js?v=1","reference.js?v=2","directory.js?v=2","calendar.js?v=2","stage-db.js?v=3","app.js?v=0.24.0","quick-nav.js?v=3"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('nogacha-v')&&k!==CACHE).map(k=>caches.delete(k))))));
 self.addEventListener('fetch',e=>{

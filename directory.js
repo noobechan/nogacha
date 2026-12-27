@@ -82,37 +82,85 @@ function categoryGroups(c,entries){
  const result=new Map();
  for(const [key,ids] of entries){
   const r=stages.get(ids[0]).row,group=mapFamily(r),id=group?.key||key;
-  if(!result.has(id))result.set(id,{group,key,r,count:0});
-  result.get(id).count++;
+  if(!result.has(id))result.set(id,{group,key,ids,count:0});
+  // Each map stores distinct stage keys, independent of crowns and clear count.
+  result.get(id).count+=ids.length;
  }
- return listSource([...result.values()],({group,key,r,count})=>group?
-  '<a class="entry group-entry" href="'+esc(href('group',c,group.key))+'"><span>'+hanText(group.label())+'</span><small>'+count+'</small></a>':
-  anchor('map',key,mapLabel(r),'entry'));
+ return listSource([...result.values()],({group,key,ids,count})=>group?
+  directoryEntry(href('group',c,group.key),group.label(),count):mapEntry(key,ids));
 }
 function groupMaps(c,group){
  const entries=[...maps].filter(([,ids])=>{const r=stages.get(ids[0]).row;return r.category===c&&mapFamily(r)?.key===group});
  if(c==='強襲'&&group==='monthly')entries.sort((a,b)=>parseInt(stageMonth(a))-parseInt(stageMonth(b)));
  function stageMonth(entry){return stages.get(entry[1][0]).row.map.match(/\d+/)?.[0]||99}
- return listSource(entries,([key,ids])=>anchor('map',key,mapLabel(stages.get(ids[0]).row),'entry'));
+ return listSource(entries,([key,ids])=>mapEntry(key,ids));
+}
+function directoryGroup(c,key){
+ return [...mapGroups.values()].find(g=>g.category===c&&g.key===key);
 }
 function groupPage(c,key){
- const group=[...mapGroups.values()].find(g=>g.category===c&&g.key===key);
+ const group=directoryGroup(c,key);
  return back('category',c,catLabel(c))+(group?heading(group.label(),true)+progressiveDirectory('group-directory',groupMaps(c,key)):none());
 }
 function mapBreadcrumb(r){
  const group=mapFamily(r);
  return group?back('group',r.category,group.label(),group.key):back('category',r.category,catLabel(r.category));
 }
-function previewEntry(key,star,showMap=false,tag=''){
+function previewLineup(best){
+ if(!best)return '';
+ const team=recordUnitKeys(best.units);
+ // A single estimate/unknown marker can stand for the entire lineup.
+ while(team.length<Math.min(10,best.slots))team.push('不明');
+ if(!team.length)return '';
+ const scroll=team.length>3;
+ const label=esc(team.map(unitLabel).join(' · '));
+ return '<span class="preview-team'+(scroll?' has-more fade-end':'')+'" title="'+label+'"'+
+  (scroll?' tabindex="0" role="group" aria-label="'+label+'"':'')+'>'+team.map(u=>unitIcon(u)).join('')+'</span>';
+}
+function previewEntry(key,star,showMap=false,ex=false){
  const {g,selected}=stageSelection(key,star),r=g.row;
  const best=[...g.crowns.get(selected)].sort((a,b)=>a.slots-b.slots||Number(labProven(b))-Number(labProven(a))||b.units.filter(isUnit).length-a.units.filter(isUnit).length)[0];
- const team=best?recordUnitKeys(best.units).filter(isUnit):[];
- const icons=team.slice(0,3).map(u=>{
-  const src=unitArtwork(u);
-  return src?'<img alt="" loading="lazy" decoding="async" src="'+esc(src)+'" onerror="this.hidden=true">':'';
- }).join('');
  const count=best?slotLabelFor(best.slots):'—';
- const label=showMap?'<small>'+hanText(mapLabel(r))+(tag?' · '+esc(tag):'')+'</small>':'';
- const sub=g.crowns.size>1||selected>1?crownBadge(selected):'';
- return '<a class="entry stage-preview" href="'+esc(href('stage',key,selected))+'"><span class="preview-title">'+label+hanText(stageLabel(r))+sub+'</span><span class="preview-team" title="'+esc(team.map(unitLabel).join(' · '))+'">'+icons+(team.length>3?'<small>+'+(team.length-3)+'</small>':'')+'</span><b class="preview-count">'+esc(count)+'</b></a>';
+ const label=showMap?'<small class="scroll-name">'+hanText(mapLabel(r))+(ex?' · EX':'')+'</small>':'';
+ const badge=showMap&&(g.crowns.size>1||selected>1)?crownBadge(selected):'';
+ return '<a class="entry stage-preview" href="'+esc(href('stage',key,selected))+'">'+(showMap?stageIcon(r):'')+
+  '<span class="preview-title">'+label+'<span class="preview-stage scroll-name">'+hanText(stageLabel(r))+badge+'</span></span>'+
+  previewLineup(best)+'<b class="preview-count">'+esc(count)+'</b></a>';
+}
+
+// The moving indicator stays mounted while only the underlying results change.
+function choiceStrip(cls,label,items,current,attr,format){
+ const index=items.indexOf(current);
+ return '<div class="schedule-tabs '+cls+'" role="group" aria-label="'+esc(label)+'" style="--choices:'+items.length+';--choice:'+Math.max(0,index)+'">'+
+  items.map((value,i)=>'<button type="button" '+attr+' value="'+esc(value)+'" aria-pressed="'+(index===i)+'"'+
+   (cls.includes('crown-picker')?' aria-label="'+esc(crownLabel(value))+'"':'')+'>'+format(value)+'</button>').join('')+'</div>';
+}
+function moveChoice(button){
+ const group=button.parentElement;
+ const buttons=[...group.children];
+ group.style.setProperty('--choice',buttons.indexOf(button));
+ for(const b of buttons)b.setAttribute('aria-pressed',String(b===button));
+}
+function crownPicker(cls,levels,current){
+ if(levels.length<2)return '';
+ return choiceStrip('crown-picker '+cls,tr('왕관 선택','冠の選択'),levels,current,'data-crown',
+  n=>crownIcon+'<span>'+n+'</span>');
+}
+function mountMapPicker(content,route){
+ const strip=content.querySelector('.map-crowns');
+ if(!strip)return;
+ strip.addEventListener('click',e=>{
+  const b=e.target.closest('[data-crown]');
+  if(!b||b.getAttribute('aria-pressed')==='true')return;
+  const selected=+b.value;
+  labState(route).mapCrown=selected;
+  moveChoice(b);
+  stopStageRankLoading();
+  const old=content.querySelector('[data-list-kind="map-directory"]');
+  old.outerHTML=progressiveDirectory('map-directory',mapDirectorySource(route.key,selected));
+  const list=content.querySelector('[data-list-kind="map-directory"]');
+  observeStageRanking(list);
+  animateFreshItems(list.children);
+  rememberPage({...route,star:String(selected)});
+ });
 }

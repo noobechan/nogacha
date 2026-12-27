@@ -30,9 +30,10 @@ const runScripts=async()=>{
  const fontLoads=[];
  ctx.document.fonts={load:async(...args)=>fontLoads.push(args)};
  await run("lang='kr';bootPreloadFonts()");assert.equal(fontLoads.length,2);
- await run("lang='jp';bootPreloadFonts()");assert.equal(fontLoads.length,8);
+ await run("lang='jp';bootPreloadFonts()");assert.equal(fontLoads.length,6);
  assert.deepEqual(fontLoads.filter(x=>x[0].includes('KRMixedJapanese')).map(x=>x[0]),['400 16px "KRMixedJapanese"','700 16px "KRMixedJapanese"']);
- assert.equal(fontLoads.filter(x=>x[0].includes('JapaneseFigures')).length,2);
+ assert.equal(fontLoads.filter(x=>x[0].includes('SquareRound')).length,4);
+ assert(!read('style-upgrade.css').includes('JapaneseFigures'));
  assert(!fontLoads.some(x=>x[0].includes('M PLUS')));
  console.log('PASS: KR/JP startup typefaces');
  const avatars=[];

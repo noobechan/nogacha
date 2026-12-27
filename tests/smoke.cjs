@@ -235,7 +235,7 @@ assert(uirun("labState({view:'decks',key:'',star:''}).category=['塔'];labStageR
 assert(uirun("labState({view:'decks',key:'',star:''}).category=[];labStageRanking().length===stageRanking().length"));
 assert(read('lab.css').includes('padding-block:17px')&&read('lab.css').includes('padding-block:16px'));
 assert(!read('lab.js').includes('https://github.com/noobechan/nogacha/issues/new'));
-assert(!read('lab.js').includes("k==='report'")&&!read('lab.js').includes('function labTrack('));
+assert(!read('lab.js').includes("k==='report'")&&read('lab.js').includes('function rememberPage('));
 assert(read('lab.js').includes("k==='schedule'"));
 assert(!read('index.html').includes('github.io/uilab/'));
 console.log('PASS: migrated detail filters, category ranking, symmetric gaps and production links');
@@ -315,7 +315,7 @@ console.log('PASS: all 246 user-provided unit/alias pairs in both locales');
 
 // An explicitly selected empty-string sort is the standard order, not the default slot sort.
 assert(uirun("(()=>{const f=labState(),old=f.sort,had=Object.prototype.hasOwnProperty.call(f,'sort');try{for(const [locale,standard,slots] of [['kr','기본 정렬','덱 수 적은 순'],['jp','標準順','少ない枠数順']]){lang=locale;delete f.sort;if(!labPage('combo').includes('<strong>'+standard+'</strong>'))return false;f.sort='slots';if(!labPage('combo').includes('<strong>'+slots+'</strong>'))return false;f.sort='';if(!labPage('combo').includes('<strong>'+standard+'</strong>'))return false;}return labSort([{slots:5},{slots:1}],f.sort??'')[0].slots===5;}finally{if(had)f.sort=old;else delete f.sort;}})()"));
-assert(read('lab.js').includes("recent?'recent':(f.sort??'')"));
+assert(read('lab.js').includes("labSort(matched,f.sort??'')"));
 assert(!read('lab.js').includes("k==='sort'&&r.key==='combo'?'slots'"));
 console.log('PASS: explicit standard sort label and ordering in both locales');
 

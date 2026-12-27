@@ -110,13 +110,13 @@ if(typeof module!=='undefined')module.exports=Calendar;
 const feedCache=new Map();
 function schedulePage(f){
  f.cc??=lang==='jp'?'ja':lang;f.kind??='all';f.q??='';f.limit??=40;
- const tabs=(key,rows)=>'<div class="schedule-tabs" role="group">'+rows.map(([v,label])=>
-  '<button type="button" data-choice="'+key+'" value="'+v+'" aria-pressed="'+(f[key]===v)+'">'+esc(label)+'</button>').join('')+'</div>';
- const search=tr('스테이지·맵 검색','ステージ・マップ検索','Search maps or stages');
+ const tabs=(key,label,rows)=>choiceStrip('schedule-'+key,label,rows.map(([v])=>v),f[key],
+  'data-choice="'+key+'"',v=>esc(rows.find(([id])=>id===v)[1]));
+ const search=tr('스테이지 검색','ステージ検索','Search stages');
  return '<section class="lab-panel lab-standard schedule">'+
-  tabs('cc',[['kr',tr('한국판','韓国版','KR')],['ja',tr('일본판','日本版','JP')],['en',tr('영문판','英語版','EN')]])+
+  tabs('cc',tr('게임 버전','ゲーム版','Edition'),[['kr',tr('한국판','韓国版','KR')],['ja',tr('일본판','日本版','JP')],['en',tr('영문판','英語版','EN')]])+
   '<label class="query"><span>'+esc(search)+'</span><input data-schedule type="search" autocomplete="off" placeholder="'+esc(search)+'" aria-label="'+esc(search)+'" value="'+esc(f.q)+'"></label>'+
-  tabs('kind',[['all',tr('전체','すべて','All')],['event',tr('기간 한정','期間限定','Events')],['permanent',tr('상시','常設','Permanent')]])+
+  tabs('kind',tr('개최 기간','開催期間','Availability'),[['all',tr('전체','すべて','All')],['event',tr('기간 한정','期間限定','Events')],['permanent',tr('상시','常設','Permanent')]])+
   labSelect('category',tr('스테이지 분류','ステージ区分','Category'),labCats(),f.category)+
   '<p class="schedule-status" role="status"></p></section><div id="open-stages"></div>'+
   '<p class="lab-muted schedule-note">'+esc(tr('공개 일정 기준입니다. 진도·클리어 제한은 계정마다 다르며 EX는 선행 스테이지 클리어가 필요합니다.','公開日程に基づきます。進行度やクリア制限はアカウントごとに異なります。EXには前のステージのクリアが必要です。','Based on published schedules. Progress and clear limits vary by account. EX stages require clearing their parent stage.'))+
@@ -135,45 +135,87 @@ function scheduleRows(feed,f,clock){
  }
  return events.concat(permanent);
 }
-function drawSchedule(){
+const scheduleRenderState=new WeakMap();
+function drawSchedule(reason='refresh'){
  const box=$('open-stages');if(!box)return;
  const f=labState(),feed=feedCache.get(f.cc),note=$('app').querySelector('.schedule-status');
- if(!feed){note.textContent=tr('일정을 불러오는 중…','開催情報を読み込み中…','Loading schedule…');box.replaceChildren();return}
+ const status=label=>{
+  if(label===note.textContent)return;
+  note.textContent=label;
+  animateFreshItems([note]);
+ };
+ // Keep the old height and scroll position until the next edition has loaded.
+ // Inert rows cannot be opened as if they belonged to the selected edition.
+ box.inert=!feed;
+ box.setAttribute('aria-busy',String(!feed));
+ note.classList.toggle('is-loading',!feed);
+ if(!feed){
+  status(tr('일정을 불러오는 중…','開催情報を読み込み中…','Loading schedule…'));
+  return;
+ }
  const c=Calendar.clock(f.cc),rows=scheduleRows(feed,f,c);
  const zone=f.cc==='en'?tr('기기 시간','端末時刻','Local time'):'UTC+9';
- note.textContent=c.label+' '+zone+' · '+tr('검색 결과 ','検索結果 ','Results · ')+rows.length;
- box.innerHTML=rows.length?'<div class="directory">'+rows.slice(0,f.limit).map(x=>previewEntry(x.key,x.crown,true,(x.ex?'EX · ':'')+(x.kind==='event'?tr('기간 한정','期間限定','Event'):tr('상시','常設','Permanent')))).join('')+
-  (rows.length>f.limit?'<div class="stage-rank-more"><button type="button" data-open-more>'+tr('더 보기','もっと見る','Show more')+'</button></div>':'')+'</div>':
-  '<p class="lab-muted">'+tr('검색 결과 없음','検索結果なし','No results')+'</p>';
+ status(c.label+' '+zone+' · '+tr('검색 결과 ','検索結果 ','Results · ')+rows.length);
+ const visible=rows.slice(0,f.limit),previous=scheduleRenderState.get(box);
+ const key=JSON.stringify([f.cc,rows.length,visible.map(r=>r.key)]);
+ if(previous?.key===key)return;
+ const more=rows.length>f.limit?'<div class="stage-rank-more"><button type="button" data-open-more>'+tr('더 보기','もっと見る','Show more')+'</button></div>':'';
+ const entry=x=>previewEntry(x.key,x.crown,true,x.ex);
+ const list=box.querySelector('.directory');
+ const append=reason==='more'&&list&&previous&&previous.rows.every((r,i)=>r.key===visible[i]?.key);
+ const start=append?previous.rows.length:0;
+ if(append){
+  list.querySelector('.stage-rank-more')?.remove();
+  list.insertAdjacentHTML('beforeend',visible.slice(start).map(entry).join('')+more);
+ }else{
+  box.innerHTML=rows.length?'<div class="directory">'+visible.map(entry).join('')+more+'</div>':
+   '<p class="lab-muted">'+tr('검색 결과 없음','検索結果なし','No results')+'</p>';
+ }
+ scheduleRenderState.set(box,{key,rows:visible});
+ animateFreshItems([...box.querySelectorAll('.stage-preview,.lab-muted')].slice(start));
 }
 let scheduleTimer=0;
 function mountSchedule(content){
  const f=labState(),box=content.querySelector('#open-stages'),note=content.querySelector('.schedule-status');
  const search=content.querySelector('[data-schedule]');
- search.addEventListener('input',()=>{f.q=search.value;f.limit=40;drawSchedule()});
+ let serial=0,frame=0;
+ search.addEventListener('input',()=>{
+  f.q=search.value;f.limit=40;
+  cancelAnimationFrame(frame);
+  frame=requestAnimationFrame(()=>{if(content.isConnected)drawSchedule('filter')});
+ });
  async function refresh(){
   clearTimeout(scheduleTimer);
-  const cc=f.cc;
+  const cc=f.cc,request=++serial;
   if(Date.now()-(feedCache.get(cc)?.when||0)>=300000)feedCache.delete(cc);
-  drawSchedule();
   try{
-   if(!feedCache.has(cc))feedCache.set(cc,await Calendar.load(cc));
-   if(!content.isConnected||cc!==f.cc)return;
+   if(!feedCache.has(cc)){
+    drawSchedule();
+    feedCache.set(cc,await Calendar.load(cc));
+   }
+   if(!content.isConnected||request!==serial)return;
    drawSchedule();
   }catch(_){
-   if(!content.isConnected||cc!==f.cc)return;
+   if(!content.isConnected||request!==serial)return;
+   scheduleRenderState.delete(box);
+   box.inert=false;
+   box.setAttribute('aria-busy','false');
+   note.classList.remove('is-loading');
    note.textContent=tr('일정을 확인할 수 없습니다.','開催情報を取得できません。','Schedule unavailable.');
    box.innerHTML='<button data-open-retry class="lab-action" type="button">'+tr('다시 시도','再試行','Retry')+'</button>';
+   animateFreshItems([note,box]);
   }
   scheduleTimer=setTimeout(()=>{if(content.isConnected)refresh()},60100-Date.now()%60000);
  }
  content.addEventListener('click',e=>{
   const tab=e.target.closest('[data-choice]');
   if(tab){
-   const key=tab.dataset.choice;f[key]=tab.value;f.limit=40;
-   for(const b of tab.parentNode.children)b.setAttribute('aria-pressed',String(b===tab));
+   const key=tab.dataset.choice;
+   if(f[key]===tab.value)return;
+   f[key]=tab.value;f.limit=40;
+   moveChoice(tab);
    refresh();
-  }else if(e.target.closest('[data-open-more]')){f.limit+=60;drawSchedule()}
+  }else if(e.target.closest('[data-open-more]')){f.limit+=60;drawSchedule('more')}
   else if(e.target.closest('[data-open-retry]'))refresh();
  });
  box.syncTime=refresh;

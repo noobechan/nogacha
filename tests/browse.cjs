@@ -17,7 +17,8 @@ const coverage=run('[...stages.values()].filter(g=>stageIdentity(g.row)).length'
 console.log('DB links',coverage,'/',run('stages.size'));
 assert.equal(run("stageIdentity(stages.get('他|天使と般若|修羅の道 極ムズ').row).id"),4039);
 assert.equal(run("stageIdentity(stages.get('他|古代研究所|太古の力[EX]').row).id"),4026);
-assert.equal(run("categoryDirectorySource('旧レ').rows(0,1)[0].replace(/<[^>]*>/g,'').trim()"),'1. 전설의 시작');
+const firstMap=run("categoryDirectorySource('旧レ').rows(0,1)[0]");
+assert.match(firstMap,/class="map-number">1<\/span>.*전설의 시작.*<small[^>]*>8<\/small>/);
 assert.equal(run("groupMaps('降臨','boss-1215').length"),2);
 assert.equal(run("groupMaps('強襲','monthly').length"),24);
 for(const l of ['kr','jp','en']){
@@ -32,8 +33,56 @@ for(const l of ['kr','jp','en']){
 assert.equal(run("stageLabel(stages.values().next().value.row)"),'Earthshaker');
 assert.equal(run("unitLabel('ネコ')"),'Mohawk Cat');
 assert(run("searchResults('unit','Eraser Cat').direct.length>0"));
-assert.equal(run("labRangeText('max',3,10)").replace(/\s/g,''),'3slots~10slots');
-assert.equal(run("labRangeText('crown',2,4)").replace(/\s/g,''),'Crown2~Crown4');
+assert.equal(run("labRangeText('max',3,10)").replace(/\s/g,''),'3~10');
+assert.equal(run("labRangeText('crown',2,4)").replace(/\s/g,''),'2~4');
+// Directory and preview behavior must not depend on the order of crown rows.
+assert.equal(run("directoryEntry('#/map/x','x',1).includes('>1</small>')"),true);
+assert(run(`[...maps].every(([,ids])=>{
+ const {levels,selected}=mapSelection(ids);
+ return levels.every(n=>n>=1&&n<=3)&&selected===(levels[0]||4)&&
+  ids.every(id=>[...levels,selected].some(v=>stages.get(id).crowns.has(v)));
+})`));
+const multi=run("mapPage([...maps].find(([,ids])=>mapSelection(ids).levels.length===3)[0])");
+assert.equal((multi.match(/data-crown/g)||[]).length,3);
+assert.match(multi,/value="1" aria-pressed="true"/);
+assert.doesNotMatch(multi,/record-crown|value="0"|value="4"/);
+const preview=run("previewLineup({slots:7,units:['不明']})");
+assert.equal((preview.match(/unit-icon-placeholder/g)||[]).length,7);
+assert.match(preview,/has-more fade-end/);
+assert.doesNotMatch(preview,/\+4|<img/);
+assert.doesNotMatch(run("previewLineup({slots:3,units:['不明']})"),/has-more/);
+assert.match(run("previewEntry([...stages.keys()][0],1,true)"),/stage-category-icon/);
+assert.equal(run("searchCount('stage',{id:'missing'})"),'—');
+assert(run(`searchIndex('stage').every(({item})=>{
+ const slots=[...stages.get(item.id).crowns.values()].flat().map(r=>r.slots);
+ const lo=Math.min(...slots),hi=Math.max(...slots);
+ return searchCount('stage',item)===(!slots.length?'—':slotLabelFor(lo===hi?lo:lo+'~'+hi));
+})`));
+assert(run("searchIndex('unit').every(({item})=>item.count===units.get(item.id).count)"));
+assert(run("searchIndex('player').every(({item})=>item.count===players.find(p=>p.key===item.id).count)"));
+assert.equal(run("lang='jp';slotLabelFor(3)"),'3 枠');
+assert.equal(run("lang='kr';labRangeText('max',3,10)"),'3 ~ 10');
+assert.equal(run("labRangeText('crown',2,4)"),'2 ~ 4');
+assert.equal(run("labRangeText('crown',1,4)"),'전체');
+assert.doesNotMatch(run("labPage('combo')"),/초기화|검색 결과 보기/);
+assert.match(run("labPage('schedule')"),/placeholder="스테이지 검색"/);
+assert.equal(run('enemyColumnWidth([45,49,55,46],12)'),59);
+assert.equal(run('enemyColumnWidth([45,49,55,46,205],12)'),91);
+assert.equal(run('enemyColumnWidth([],12)'),0);
+const saved=new Map();
+context.localStorage={getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)};
+context.document.getElementById=()=>({querySelector:()=>({textContent:'example'})});
+run(`labWrite('recent',[{link:'javascript:ignored'},{link:'#/map/%Q'},{link:href('category','旧レ')}])`);
+assert.equal(run("recentPages().length"),1);
+assert.match(run("labPage('history')"),/레전드 스토리/);
+run(`for(const key of [...maps.keys()].slice(0,25))rememberPage({view:'map',key})`);
+assert.equal(run("recentPages().length"),20);
+run("rememberPage({view:'map',key:[...maps.keys()][20],star:'2'})");
+assert.equal(run("recentPages().filter(x=>x.key===[...maps.keys()][20]).length"),1);
+assert.equal(run("recentPages()[0].star"),'2');
+run("labWrite('recent',[]);lang='en'");
+assert.match(run("labHistory()"),/No recently viewed pages/);
+console.log('PASS: crowns, complete lineups, search metrics, range labels, column sizing and stored visits');
 const spawn=run("StageDB.spawn([7,1,90,10,30,100,0,4,1,200,5,125,1,60],150,0,2)");
 assert.equal(spawn.health,300);
 assert.equal(spawn.attack,187);
@@ -90,7 +139,7 @@ if(process.env.NOGACHA_FIXTURES){
     assert(!/NaN|undefined/.test(host.innerHTML));
     if(!db.enemies.length)throw Error('No enemies');
     if(cc==='kr'&&id===1376)assert.match(host.innerHTML,/레어 티켓/);
-    if(cc==='kr'&&id===1095)assert.match(host.innerHTML,/미래편 제1장[\s\S]*냥웨이/);
+    if(cc==='kr'&&id===1095)assert.match(host.innerHTML,/냥웨이/);
     if(cc==='en'&&id===0)assert.match(host.innerHTML,/Material drops/);
    }
   }

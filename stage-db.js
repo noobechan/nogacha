@@ -2,7 +2,6 @@
 const StageDB=(()=>{
  const roots={0:'N',1:'S',2:'C',4:'E',7:'V',13:'NA',22:'2Z',24:'A',25:'H',27:'CA',31:'Q',34:'ND',37:'G',38:'2Z_Inv'};
  const path=id=>roots[Math.floor(id/1000)]+'/'+id%1000;
- const url=(ref,cc)=>'https://jarjarblink.github.io/JDB/map.html?cc='+cc+'&id='+ref.id+'&stage='+ref.index;
  const lines=s=>s.replace(/^\uFEFF/,'').split(/\r?\n/);
  const csv=s=>lines(s).map(l=>l.split('//')[0].trim().replace(/[,\s]+$/,'')).filter(l=>/^-?\d/.test(l)).map(l=>l.split(',').map(Number));
  function mapBundle(bundle,index){
@@ -21,10 +20,9 @@ const StageDB=(()=>{
   const strings=new Map(lines(val('localizable.tsv')).filter(x=>/^(?:stage_restriction_charagroup_|SpecialRule)/.test(x)).map(l=>l.split('\t')));
   const exNames=lines(val('StageName_RE_'+(cc==='kr'?'ko':cc)+'.csv')).map(l=>l.split(delimiter));
   return {strings,exNames,opts:gameOptions(val('Map_option.csv')),limits:csv(val('Stage_option.csv')),items:lines(val('GatyaitemName.csv')).map(l=>l.split(delimiter)[0].trim()),
-    unlocks:new Map(lines(val('MapStageLimitMessage.csv')).filter(Boolean).map(l=>{const [id,...text]=l.split(delimiter);return [+id,text.filter(Boolean).join(cc==='ja'?'':' ')]})),
     drops:new Map(csv(val('drop_chara.csv')).map(([item,,id])=>[item,id])),
-    ex:csv(val('EX_group.csv')),lottery:csv(val('EX_lottery.csv')),requirements:csv(val('PlayStageLimit.csv')),
-    materials:csv(val('DropItem.csv')),clear:json('MapStageDataClearCountReward.json'),rules:json('SpecialRulesMap.json'),score:json('ScoreBonusMap.json')};
+    ex:csv(val('EX_group.csv')),lottery:csv(val('EX_lottery.csv')),
+    materials:csv(val('DropItem.csv')),clear:json('MapStageDataClearCountReward.json'),rules:json('SpecialRulesMap.json')};
  }
  function extraStages({shared,castle,ref:{id,index}}){
   const results=[];
@@ -92,13 +90,13 @@ const StageDB=(()=>{
   try{return await fetchStage(ref,cc)}
   catch(e){if(cc==='ja')throw e;return fetchStage(ref,'ja')}
  }
- return {load,url,path,mapBundle,shared,details,spawn,dropRows,extraStages,orbName};
+ return {load,path,mapBundle,shared,details,spawn,dropRows,extraStages,orbName};
 })();
 function stageInfoPage(key,star){
  const selection=stageSelection(key,star);if(!selection)return none();
  const {g,selected}=selection,r=g.row;
  return back('stage',key,tr('공략 기록','攻略記録','Clear records'),selected)+
-  `<div class="unit-detail-hero stage-detail-hero db-title"><span class="stage-detail-icon">${stageIcon(r)}</span><div class="unit-detail-copy"><small>${esc(mapLabel(r))}</small>${heading(stageLabel(r),true)}</div></div>`+
+  `<div class="unit-detail-hero stage-detail-hero db-title"><span class="stage-detail-icon">${stageIcon(r)}</span><div class="unit-detail-copy"><small class="scroll-name">${hanText(mapLabel(r))}</small>${heading(stageLabel(r),true)}</div></div>`+
   `<section id="stage-db" aria-busy="true"><p class="lab-muted" role="status">${tr('스테이지 정보를 불러오는 중…','ステージ情報を読み込み中…','Loading stage details…')}</p></section>`;
 }
 async function hydrateStageInfo(content,key,star){
@@ -113,8 +111,8 @@ async function hydrateStageInfo(content,key,star){
  }catch(_){
   if(!host.isConnected)return;
   host.innerHTML=`<div class="lab-panel"><p>${ref?tr('데이터를 가져올 수 없습니다.','データを取得できません。','Unable to load this stage.'):tr('DB에서 일치하는 스테이지를 찾지 못했습니다.','対応するステージが見つかりません。','No matching stage in the database.')}</p>
-  <button class="lab-action" type="button">${tr('다시 시도','再試行','Retry')}</button>
-  <a class="db-source" href="${esc(ref?StageDB.url(ref,'ja'):'https://jarjarblink.github.io/JDB/map_search.html')}" rel="noopener" target="_blank">JDB ↗</a></div>`;
+  <button class="lab-action" type="button">${tr('다시 시도','再試行','Retry')}</button></div>`;
+  animateFreshItems([host.firstElementChild]);
   host.querySelector('button').onclick=()=>{host.setAttribute('aria-busy','true');renderPreservingSearch()};
  }finally{host.setAttribute('aria-busy','false')}
 }
@@ -124,14 +122,15 @@ function renderStageInfo(host,d,selection,wanted){
  const yes=tr('있음','あり','Yes'),no=tr('없음','なし','No');
  const panel=(title,inner)=>`<section class="lab-panel lab-standard db-panel"><h2>${esc(title)}</h2>${inner}</section>`;
  const kv=rows=>'<dl class="db-stats">'+rows.filter(a=>a&&a[1]!=null).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')+'</dl>';
- const lines=rows=>'<ul class="db-lines">'+rows.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>';
+ const lines=rows=>'<ul class="db-lines">'+rows.map(s=>'<li>'+hanText(s)+'</li>').join('')+'</ul>';
  const selectable=Math.max(1,Math.min(4,opts[1]||1));
- let crown=Math.min(selection.selected,selectable),frames=false;
+ const state=labState();
+ let crown=Math.min(state.dbCrown||selection.selected,selectable),frames=state.frames??true;
  const range=(a,b)=>a===b||b==null?String(a):a+'–'+b;
  const t=value=>frames?(value*2)+'F':Number((value/15).toFixed(2))+'s';
  const timeRange=(a,b)=>a===b?t(a):t(a)+'–'+t(b);
  const names=n=>d.names[n-2]||'#'+(n-2);
- const starOptions=Array.from({length:selectable},(_,i)=>`<button type="button" data-db-star="${i+1}" aria-pressed="${i+1===crown}">${esc(crownLabel(i+1))}</button>`).join('');
+ const levels=Array.from({length:selectable},(_,i)=>i+1);
  const mult=n=>opts[2+n]||100;
  const enemy=tr('적','敵','Enemy');
  const rarity=lang==='kr'?['기본','EX','레어','슈퍼 레어','울트라 슈퍼 레어','레전드 레어']:lang==='jp'?['基本','EX','レア','激レア','超激レア','伝説レア']:['Normal','Special','Rare','Super Rare','Uber Rare','Legend Rare'];
@@ -145,12 +144,8 @@ function renderStageInfo(host,d,selection,wanted){
    if(min||max)result.push(tr('생산 비용','生産コスト','Cost')+' · '+(min||0)+'–'+(max||'∞'));
    if(group>0)result.push(tr('편성 그룹','編成グループ','Unit group')+' · '+(shared.strings.get('stage_restriction_charagroup_'+group)||'#'+group));
   }
-  const requirements=new Set(d.map[0].slice(3,5).filter(n=>n>=0));
-  for(const [m,stage,key] of shared.requirements)if(m===id&&stage===index)requirements.add(key);
-  for(const key of requirements)result.push(shared.unlocks.get(key)||tr('개방 조건','解放条件','Unlock condition')+' #'+key);
   const rule=shared.rules[id],special=shared.strings.get(rule?.RuleExplanationLabel);
   if(special)result.push(special.replace(/<br\s*\/?>/gi,' ').replace(/<[^>]*>/g,''));
-  if(ref.parent!==id)result.push(tr('선행 맵 클리어 후 EX 진입','先行マップクリア後にEXへ','Clear the parent map to enter EX'));
   if(opts[11]>0)result.push(tr('재도전 간격','再挑戦間隔','Cooldown')+' · '+opts[11]+tr('분','分',' min'));
   if(opts[14])result.push(tr('클리어 후 숨김','クリア後非表示','Hidden after clearing'));
   if(castle[1])result.push(tr('컨티뉴 불가','コンティニュー不可','No continues'));
@@ -165,8 +160,8 @@ function renderStageInfo(host,d,selection,wanted){
   const rows=entries.map(({enemy:e,count,first,lo,hi,hp,front,back,boss,health,attack,kills,score})=>{
    const multi=health+'%'+(attack!==health?' / '+attack+'%':'');
    const href='https://jarjarblink.github.io/JDB/t000.html?cc='+cc+'&unit='+(e-2);
-   const name=`<a target="_blank" rel="noopener" href="${esc(href)}">${esc(names(e))}</a>`;
-   const firstCell=(boss?'<small class="boss">BOSS</small> ':'')+name;
+   const name='<div class="enemy-scroll scroll-name"><a target="_blank" rel="noopener" href="'+esc(href)+'">'+hanText(names(e))+'</a></div>';
+   const firstCell=(boss?'<small class="boss">BOSS</small>':'')+name;
    const data=[multi,count||'∞',hp+'%',t(first),count===1?'—':timeRange(lo,hi),range(front,back),kills||'—'];
    if(showScore)data.push(number(score||0));
    return '<tr><th scope="row">'+firstCell+'</th>'+data.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>';
@@ -212,48 +207,76 @@ function renderStageInfo(host,d,selection,wanted){
   bonuses.forEach(({DropItemID:item,Quantity:qty},i)=>{if(item>=0&&qty)list.push(tr((i+1)+'회 클리어',(i+1)+'回クリア','Clear '+(i+1))+' · '+itemName(item)+' × '+qty)});
   return list.length?lines(list):'<p>'+no+'</p>';
  }
- function draw(){
+ function overview(){
   const additional=detail?.tokusyuZyoken||{};
-  const general=[
+  return kv([
    [tr('통솔력','統率力','Energy'),number(stats[0])],
    [tr('난이도','難易度','Difficulty'),d.difficulty?'★ '+d.difficulty:'—'],
-   [tr('적 성 체력','敵城体力','Enemy base HP'),number(field[1])],
    [tr('스테이지 길이','ステージ幅','Stage width'),number(field[0])],
+   [tr('적 성 체력','敵城体力','Base HP'),number(field[1])],
    [tr('적 출현 한도','敵出現上限','Enemy limit'),field[5]],
-   [tr('기본 경험치','基本経験値','Base XP'),number(stats[1])],
-   [tr('적 배율','敵倍率','Enemy magnification'),mult(crown)+'%'],
-   [tr('출현 간격','出現間隔','Spawn interval'),timeRange(field[2],field[3])],
-   [tr('성 배리어','城バリア','Base barrier'),(additional.siroBarrierFlg??field[8])?yes:no],
-   [tr('배경','背景','Background'),'#'+field[4]],
-   [tr('적 성','敵城','Enemy base'),field[6]>1?names(field[6]):'#'+castle[0]],
-   [tr('BGM 전환','BGM切替','BGM change'),'#'+stats[2]+(stats[2]!==stats[4]&&stats[3]?' → #'+stats[4]+' ('+stats[3]+'%)':'')]
-  ];
-  const ex=StageDB.extraStages(d).map(({map,stage,name,rate})=>
-   (name||'EX '+map+' / '+(stage+1))+' · '+pct(rate));
-  const original={MapID:id,StageID:index,MapStageData:[...d.map,stats],Map_option:opts,Stage_option:shared.limits.filter(a=>a[0]===id&&(a[2]===index||a[2]===-1)),Stage:[castle,field,...d.enemies],
-    DropItem:material,EX:shared.ex.filter(a=>a[1]===id&&a[2]===index),PlayStageLimit:shared.requirements.filter(a=>a[0]===id&&a[1]===index),
-    ClearRewards:shared.clear[id]?.[index],SpecialRules:shared.rules[id],ScoreBonus:shared.score[id],StageDetail:detail};
-  host.innerHTML=`<div class="db-meta"><span>${cc==='ja'?'JP':cc.toUpperCase()} · ${id} / ${index+1}</span>
-   <a class="db-source" href="${esc(StageDB.url(ref,cc))}" rel="noopener" target="_blank">${tr('JDB 원문','JDBで見る','Open in JDB')} ↗</a></div>`+
-   (cc!==wanted?'<p class="lab-muted">'+tr('해당 버전의 정보가 없어 일본판 데이터를 표시합니다.','日本版のデータを表示しています。','Showing Japanese data because this version is unavailable.')+'</p>':'')+
-   (selectable>1?'<div class="schedule-tabs db-stars">'+starOptions+'</div>':'')+
-   panel(tr('기본 정보','基本情報','Stage overview'),kv(general))+
-   panel(tr('출현 적','出現する敵','Enemy spawns'),`<button type="button" class="db-frame" data-frame aria-pressed="${frames}">${tr('프레임 표시','フレーム表示','Show frames')} · 30 fps</button>`+enemyTable()+
-    '<p class="lab-muted">'+tr('좌우로 밀어 전체 출현 정보를 확인하세요.','横にスクロールして出現情報を確認できます。','Scroll across for all spawn details.')+'</p>')+
-   panel(tr('도전 조건 및 출격 제한','挑戦条件と出撃制限','Requirements & restrictions'),restrictions())+
-   panel(tr('클리어 보상','クリア報酬','Rewards'),rewards())+materialDrops()+
-   (ex.length?panel(tr('추가 스테이지','追加ステージ','Extra stages'),lines(ex)):'')+
-   `<details class="lab-panel db-raw"><summary>${tr('DB 원본 수치','DBの元データ','Source data')}</summary><pre>${esc(JSON.stringify(original,null,2))}</pre></details>`;
-  host.querySelectorAll('[data-db-star]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.dbStar===crown)));
+   [tr('적 배율','敵倍率','Multiplier'),mult(crown)+'%'],
+   [tr('성 배리어','城バリア','Base barrier'),(additional.siroBarrierFlg??field[8])?yes:no]
+  ]);
  }
+ const ex=StageDB.extraStages(d).map(({map,stage,name,rate})=>
+  (name||'EX '+map+' / '+(stage+1))+' · '+pct(rate));
+ const details=()=>panel(tr('출격 제한','出撃制限','Restrictions'),restrictions())+
+  panel(tr('클리어 보상','クリア報酬','Rewards'),rewards())+materialDrops()+
+  (ex.length?panel(tr('추가 스테이지','追加ステージ','Extra stages'),lines(ex)):'');
+ const timePicker=choiceStrip('db-time',tr('시간 단위','時間単位','Time unit'),['F','s'],frames?'F':'s','data-frame',unit=>unit);
+ host.innerHTML=(cc!==wanted?'<p class="lab-muted">'+tr('해당 버전의 정보가 없어 일본판 데이터를 표시합니다.','日本版のデータを表示しています。','Showing Japanese data because this version is unavailable.')+'</p>':'')+
+  crownPicker('db-stars',levels,crown)+
+  panel(tr('기본 정보','基本情報','Stage overview'),overview())+
+  panel(tr('출현 적','出現する敵','Enemy spawns'),'<div class="db-clock"><small>30 fps</small>'+timePicker+'</div>'+enemyTable()+
+   '<p class="lab-muted">'+tr('좌우로 밀어 전체 출현 정보를 확인하세요.','横にスクロールして出現情報を確認できます。','Scroll across for all spawn details.')+'</p>')+
+  '<div class="db-details">'+details()+'</div>';
+ if(!host.isConnected)return;
+ const timeLabels=[tr('프레임','フレーム','Frames'),tr('초','秒','Seconds')];
+ host.querySelectorAll('[data-frame]').forEach((b,i)=>b.title=timeLabels[i]);
+ fitEnemyNames(host);
+ document.fonts?.ready.then(()=>{if(host.isConnected)fitEnemyNames(host)});
+ animateFreshItems(host.querySelectorAll('.crown-picker,.db-panel'));
  host.onclick=e=>{
-  const choice=e.target.closest('[data-db-star]'),toggle=e.target.closest('[data-frame]');
-  if(!choice&&!toggle)return;
-  const scroll=host.querySelector('.db-table-wrap').scrollLeft;
-  if(choice)crown=+choice.dataset.dbStar;
-  if(toggle)frames=!frames;
-  draw();host.querySelector('.db-table-wrap').scrollLeft=scroll;
-  host.querySelector(choice?'[data-db-star][aria-pressed="true"]':'[data-frame]').focus({preventScroll:true});
+  const button=e.target.closest('[data-crown],[data-frame]');
+  if(!button||button.getAttribute('aria-pressed')==='true')return;
+  moveChoice(button);
+  const changeLevel=button.hasAttribute('data-crown');
+  if(changeLevel){
+   crown=state.dbCrown=+button.value;
+   host.querySelector('.db-stats').outerHTML=overview();
+   host.querySelector('.db-details').innerHTML=details();
+  }else frames=state.frames=button.value==='F';
+  const wrapper=host.querySelector('.db-table-wrap');
+  const scroll=wrapper.scrollLeft;
+  const offsets=Array.from(wrapper.querySelectorAll('.enemy-scroll'),el=>el.scrollLeft);
+  // Keep both controls and the scrolling container alive across a unit change.
+  const next=document.createElement('template');
+  next.innerHTML=enemyTable();
+  wrapper.replaceChildren(next.content.querySelector('table'));
+  fitEnemyNames(host);
+  wrapper.scrollLeft=scroll;
+  wrapper.querySelectorAll('.enemy-scroll').forEach((el,i)=>{el.scrollLeft=offsets[i]||0});
+  animateFreshItems(host.querySelectorAll(changeLevel?'.db-stats,.db-table-wrap,.db-details>.db-panel':'.db-table-wrap'));
  };
- draw();
+}
+
+// Measure the actual localized glyphs. Only a conspicuously long minority
+// should trade part of its name for more visible spawn columns.
+function enemyColumnWidth(widths,em){
+ if(!widths.length)return 0;
+ const sorted=widths.slice().sort((a,b)=>a-b),n=sorted.length;
+ const mean=sorted.reduce((sum,x)=>sum+x,0)/n;
+ const median=(sorted[Math.floor((n-1)/2)]+sorted[Math.floor(n/2)])/2;
+ const long=sorted.filter(w=>w>=median*1.55&&w-median>=2.5*em);
+ const outlier=long.length&&long.length<=Math.max(1,Math.floor(n/3))&&sorted[n-1]>mean*1.3;
+ return Math.ceil(outlier?mean+.85*em:sorted[n-1]+.32*em);
+}
+function fitEnemyNames(host){
+ const table=host.querySelector('.db-table-wrap');
+ const names=[...table.querySelectorAll('.enemy-scroll a')];
+ if(!names.length)return;
+ const width=enemyColumnWidth(names.map(a=>a.offsetWidth),parseFloat(getComputedStyle(names[0]).fontSize));
+ table.style.setProperty('--enemy-width',width+'px');
+ for(const a of names)a.title=a.textContent;
 }

@@ -4,7 +4,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const hanText=value=>{
   const raw=String(value??'');
   if(lang!=='jp')return raw.split(/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆〻・･]+)/u).map((part,i)=>i%2?'<span class="han-glyph" lang="ja">'+esc(part)+'</span>':esc(part)).join('');
-  // Keep numbers on the same baseline as the surrounding Japanese.
+  // Isolate Hangul in mixed player names without altering the numbers.
   return raw.split(/(\p{Script=Han}+|[\p{Script=Hangul}]+)/u).map((part,index)=>{
     if(index%2===0)return esc(part);
     const cls=/^\p{Script=Han}/u.test(part)?'han-glyph':'ko-font-run';
@@ -324,14 +324,14 @@ async function bootPreloadFonts(){
  if(!document.fonts?.load)return;
  const load=(weight,family,sample)=>document.fonts.load(weight+' 16px "'+family+'"',sample).catch(()=>[]);
  const tasks=[load(400,'SquareRound','기캐플'),load(700,'SquareRound','기캐플')];
- if(lang==='jp')for(const weight of [400,700])tasks.push(load(weight,'KRMixedJapanese','日本語かな'),load(weight,'JapaneseFigures','0123456789'));
+ if(lang==='jp')for(const weight of [400,700])tasks.push(load(weight,'KRMixedJapanese','日本語かな'));
  let timer;
  try{await Promise.race([Promise.all(tasks),new Promise(resolve=>{timer=setTimeout(resolve,2200)})])}
  finally{clearTimeout(timer)}
 }
 
 const tr=(kr,jp,en)=>lang==='kr'?kr:lang==='jp'?jp:en??Reference.ui[kr]??kr;
-const slotLabelFor=n=>tr(n+'덱',n+'枠',n+(+n===1?' slot':' slots'));
+const slotLabelFor=n=>tr(n+'덱',n+' 枠',n+(+n===1?' slot':' slots'));
 function navItems(){return [
   ['',tr('홈','ホーム')],['decks',tr('스테이지 랭킹','ステージランキング')],
   ['units',tr('유닛 순위','キャラランキング')],['players',tr('플레이어 순위','プレイヤーランキング')]];}
@@ -465,7 +465,7 @@ function typoDistance(query,limit){
 const searchIndexes=new Map();
 function searchIndex(kind){
   const view=locationRoute().view;
-  const filtered=kind==='stage'&&view==='decks'||kind==='player'&&view==='players';
+  const filtered=kind==='stage'&&view==='decks'||kind==='player'&&view==='players'||kind==='unit'&&view==='units';
   const scope=kind==='player'&&filtered?region:'all';
   const cats=filtered?labCategories(labState().category):[];
   const source=kind==='stage'?stages:kind==='unit'?units:players;
@@ -473,9 +473,9 @@ function searchIndex(kind){
   const prior=searchIndexes.get(kind);
   if(prior&&prior.source===source&&prior.key===key)return prior.items;
   const items=[];
-  const add=(id,label,fields,meta='',rank=null,korean=false)=>{
+  const add=(id,label,fields,meta='',rank=null,korean=false,count=null)=>{
     const keys=[...new Set([label,...fields].map(searchKey).filter(Boolean))];
-    items.push({item:{id,label,meta,rank,korean},keys});
+    items.push({item:{id,label,meta,rank,korean,count},keys});
   };
   if(kind==='stage'){
     const ranks=new Map((filtered?labStageRanking():stageRanking()).map(({g,rank})=>[stageKey(g.row),rank]));
@@ -485,9 +485,9 @@ function searchIndex(kind){
       add(id,stageLabel(r),[r.stage,r.names?.kr,r.names?.en,translated('stages',id),translated('stages',id,'en'),r.map,map,translated('maps',r.map),translated('maps',r.map,'en')],map,ranks.get(id)??null);
     }
   }else if(kind==='unit'){
-    for(const {id:u,rank} of unitRanking())add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja'),...unitAliases(u)],'',rank);
+    for(const {id:u,rank,entry} of (filtered?labUnitRanking():unitRanking()))add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja'),...unitAliases(u)],'',rank,false,entry.count);
   }else if(kind==='player'){
-    for(const p of playerRankingView(scope))add(p.key,p.name,[p.key,...p.raws],'',p.rank,KOREAN_PLAYERS.has(p.key));
+    for(const p of playerRankingView(scope))add(p.key,p.name,[p.key,...p.raws],'',p.rank,KOREAN_PLAYERS.has(p.key),p.count);
   }
   searchIndexes.set(kind,{key,source,items});return items;
 }
@@ -564,20 +564,54 @@ function searchResultLead(kind,item){
   if(kind==='player'){const p=players.find(x=>x.key===item.id);return p?playerAvatar(p):'';}
   return '';
 }
+function searchCount(kind,item){
+  if(kind==='stage'){
+    const group=stages.get(item.id);
+    const counts=group?[...group.crowns.values()].flatMap(rows=>rows.map(r=>Number(r.slots))).filter(n=>n>0&&n<=10):[];
+    if(!counts.length)return '—';
+    const low=Math.min(...counts),high=Math.max(...counts);
+    return slotLabelFor(low===high?low:low+'~'+high);
+  }
+  const n=item.count??0;
+  return kind==='unit'?tr(n+'회',n+'回',n+(n===1?' use':' uses')):tr(n+'개',n+'件',n+(n===1?' clear':' clears'));
+}
+const closingSearches=new WeakMap();
+function closeSearch(box){
+  if(!box.firstElementChild||!box.animate||reducedMotion.matches){
+    box.innerHTML='';return;
+  }
+  if(closingSearches.has(box))return;
+  box.inert=true;
+  const style=getComputedStyle(box);
+  const motion=box.animate([
+    {maxHeight:box.offsetHeight+'px',marginTop:style.marginTop,marginBottom:style.marginBottom,opacity:1},
+    {maxHeight:'0px',marginTop:'0px',marginBottom:'0px',opacity:0}
+  ],{duration:190,easing:'cubic-bezier(.25,.7,.25,1)'});
+  closingSearches.set(box,motion);
+  motion.onfinish=()=>{
+    if(closingSearches.get(box)!==motion)return;
+    closingSearches.delete(box);box.replaceChildren();box.inert=false;
+  };
+}
 function search(input){
   // Keep the input face independent of the search results and current locale.
   input.dataset.inputScript=/\p{Script=Hangul}/u.test(input.value)?'ko':'default';
   const kind=input.dataset.query,box=$('results-'+kind);
-  if(!searchKey(input.value)){box.innerHTML='';return}
+  if(!searchKey(input.value)){closeSearch(box);return}
+  if(closingSearches.has(box)){
+    closingSearches.get(box).cancel();closingSearches.delete(box);box.inert=false;
+  }
   const {direct,similar}=searchResults(kind,input.value);
   const group=(label,items,cls)=>'<div class="search-group '+cls+'"><div class="search-group-title">'+esc(label)+'</div>'+(items.length?items.map(item=>{
-    const meta=searchResultMeta(kind,item);
-    return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+wrapName(item.label)+'</span>'+(meta?'<small class="search-meta">'+hanText(meta)+'</small>':'')+'</a>';
+    const meta=searchResultMeta(kind,item),count=searchCount(kind,item);
+    const field=kind==='unit'?tr('사용 횟수','使用回数'):kind==='player'?tr('공략 개수','攻略数','Clears'):countText();
+    const metric='<b class="search-count" aria-label="'+esc(field+' '+count)+'">'+esc(count)+'</b>';
+    return '<a class="search-result search-result-'+kind+'" href="'+esc(href(kind,item.id))+'">'+searchResultLead(kind,item)+'<span class="search-name">'+wrapName(item.label)+'</span>'+(meta?'<small class="search-meta">'+hanText(meta)+'</small>':'')+metric+'</a>';
   }).join(''):'<span class="search-empty">'+esc(tr('검색 결과 없음','検索結果なし'))+'</span>')+'</div>';
   const markup=group(tr('검색 결과','検索結果'),[...direct,...similar],'direct-results');
   if(box.innerHTML===markup)return;
-  const hadResults=!!box.firstElementChild;box.innerHTML=markup;
-  if(hadResults&&box.querySelectorAll)animateFreshItems(box.querySelectorAll('.search-result'),6);
+  box.innerHTML=markup;
+  if(box.querySelectorAll)animateFreshItems(box.querySelectorAll('.search-result,.search-empty'),6);
   if(kind==='player')observePlayerAvatars(box,true);
 }
 const catAssets = {
@@ -597,14 +631,30 @@ function home(){
   return `<div class="hero"><div class="hero-copy">${heading(tr('기캐플 공략 기록','無課金攻略記録'))}${['stage','unit','player'].map(queryBox).join('')}</div></div>
     <section class="home-categories"><div class="grid">${cards.join('')}</div></section>`;
 }
+function directoryEntry(url,label,count,number){
+ const badge=number?'<span class="map-number">'+number+'</span>':'';
+ const desc=tr('스테이지 '+count+'개',count+'ステージ',count+(count===1?' stage':' stages'));
+ return '<a class="entry group-entry" href="'+esc(url)+'">'+badge+'<span class="directory-label scroll-name">'+hanText(label)+'</span>'+
+  '<small aria-label="'+esc(desc)+'">'+count+'</small></a>';
+}
+function mapEntry(key,ids,number){
+ return directoryEntry(href('map',key),mapLabel(stages.get(ids[0]).row),ids.length,number);
+}
 function categoryDirectorySource(c){
  const entries=[...maps].filter(([,ids])=>stages.get(ids[0]).row.category===c);
- if(categories.slice(0,3).includes(c))return listSource(entries,([key,ids],i)=>anchor('map',key,(i+1)+'. '+mapLabel(stages.get(ids[0]).row),'entry'));
+ if(categories.slice(0,3).includes(c))return listSource(entries,([key,ids],i)=>mapEntry(key,ids,i+1));
  return categoryGroups(c,entries);
 }
+function mapSelection(ids,star){
+ // Maps show the recorded levels up to 3. Some regional maps contain
+ // only a 4-crown record. Keep those stages reachable without an empty tab.
+ const all=[...new Set(ids.flatMap(id=>[...stages.get(id).crowns.keys()]))].sort((a,b)=>a-b);
+ const levels=all.filter(n=>n<=3);
+ return {levels,selected:levels.includes(+star)?+star:levels[0]??all[0]};
+}
 function mapDirectorySource(key,star){
- const ids=maps.get(key)||[];
- return listSource(star?ids.filter(id=>stages.get(id).crowns.has(+star)):ids,id=>previewEntry(id,star));
+ const ids=maps.get(key)||[],{selected}=mapSelection(ids,star);
+ return listSource(ids.filter(id=>stages.get(id).crowns.has(selected)),id=>previewEntry(id,selected));
 }
 function progressiveDirectory(kind,source){
  const first=source.rows(0,source.batch);
@@ -614,11 +664,8 @@ function categoryPage(c){return back('','',title(''))+heading(catLabel(c),true)+
 function mapPage(key,star){
  const ids=maps.get(key)||[];if(!ids.length)return none();
  const r=stages.get(ids[0]).row;
- const crowns=[...new Set(ids.flatMap(id=>[...stages.get(id).crowns.keys()]))].sort((a,b)=>a-b);
- const selected=crowns.includes(+star)?+star:null;
- const picker=crowns.length<2?'':'<div class="schedule-tabs map-crowns">'+[null,...crowns].map(c=>
-  '<a href="'+esc(href('map',key,c||''))+'" aria-current="'+(c===selected?'page':'false')+'">'+esc(c?crownLabel(c):tr('전체','すべて','All'))+'</a>').join('')+'</div>';
- return mapBreadcrumb(r)+heading(mapLabel(r),true)+picker+progressiveDirectory('map-directory',mapDirectorySource(key,selected));
+ const {levels,selected}=mapSelection(ids,star);
+ return mapBreadcrumb(r)+heading(mapLabel(r),true)+crownPicker('map-crowns',levels,selected)+progressiveDirectory('map-directory',mapDirectorySource(key,selected));
 }
 function starSelector(key,stars,selected){
   if(stars.length===1&&stars[0]===1)return '';
@@ -679,7 +726,7 @@ function progressiveSource(container){
   case 'stage-record-cards':source=stageCardsSource(r.key,r.star);break;
   case 'group-directory':source=groupMaps(r.key,r.star);break;
   case 'category-directory':source=categoryDirectorySource(r.key);break;
-  case 'map-directory':source=mapDirectorySource(r.key,r.star);break;
+  case 'map-directory':source=mapDirectorySource(r.key,labState(r).mapCrown??r.star);break;
   default:source=stageRankSourceForPage();
  }
  if(source)progressiveSources.set(container,source);return source;
@@ -1095,7 +1142,7 @@ const pageMarkupCache=new Map();
 function clearRenderCache(){pageMarkupCache.clear();smartNameCache.clear();searchIndexes.clear()}
 function cachedPageMarkup(route,build){
   const filters=['player','unit'].includes(route.view)?labState(route):null;
-  const key=JSON.stringify([lang,route.view,route.key,route.star,filters?[labCategories(filters.category),filters.sort||'recent',filters.max,filters.crown,!!filters.proven]:['players','decks','units','catalog'].includes(route.view)?[route.view==='players'?region:'',labCategories(labState(route).category)]:'']);
+  const key=JSON.stringify([lang,route.view,route.key,route.star,route.view==='map'?labState(route).mapCrown:null,filters?[labCategories(filters.category),filters.sort||'recent',filters.max,filters.crown,!!filters.proven]:['players','decks','units','catalog'].includes(route.view)?[route.view==='players'?region:'',labCategories(labState(route).category)]:'']);
   if(pageMarkupCache.has(key)){
     const html=pageMarkupCache.get(key);pageMarkupCache.delete(key);pageMarkupCache.set(key,html);return html;
   }
@@ -1123,7 +1170,7 @@ function render(){
   updateLanguageToggle(pendingLanguage??lang);
   updateNav(active);
   window.quickNavigation?.sync(v,lang);
-  const pages={'':home,category:()=>categoryPage(key),group:()=>groupPage(key,star),info:()=>stageInfoPage(key,star),map:()=>mapPage(key,star),stage:()=>stagePage(key,star),decks:rankPage,tools:()=>labPage(key),
+  const pages={'':home,category:()=>categoryPage(key),group:()=>groupPage(key,star),info:()=>stageInfoPage(key,star),map:()=>mapPage(key,labState(route).mapCrown??star),stage:()=>stagePage(key,star),decks:rankPage,tools:()=>labPage(key),
     units:unitPage,catalog:unitPage,unit:()=>unitDetail(key),players:playerPage,player:()=>playerDetail(key)};
   const content=document.createElement('div');content.className='page-content';
   content.innerHTML=loaded?(v==='tools'?labPage(key):cachedPageMarkup(route,Object.hasOwn(pages,v)?pages[v]:home)):loadError?'<div class="lab-panel">'+tr('기록을 불러오지 못했습니다.','記録を読み込めませんでした。')+' <button data-lab-action="retry">'+tr('다시 시도','再試行')+'</button></div>':tr('기록을 불러오는 중…','読み込み中…');
@@ -1145,6 +1192,7 @@ function render(){
   applyTheme();
   if(loaded){
     labEnhance(content,route);
+    if(v==='map')mountMapPicker(content,route);
     if(v==='info')hydrateStageInfo(content,key,star);
     if(v==='tools'&&key==='schedule')mountSchedule(content);
   }
@@ -1174,7 +1222,7 @@ function animatePage(reason='route'){
   const restoring=!!pendingPageSnapshot;
   render();
   if(reason==='route'&&!restoring)window.scrollTo({top:0,left:0,behavior:'instant'});
-  if(!(restoring&&window.scrollY>0))enterVisiblePage();
+  enterVisiblePage();
 }
 // Start at the moment the loader lets the real page show. Keep one batch of
 // layout reads separate from compositor writes, even on a restored long list.
@@ -1192,7 +1240,7 @@ function enterVisiblePage(reason='route'){
     if(targets.length>=limit)break;
     const rect=section.getBoundingClientRect();
     if(!rect.height||rect.bottom<=0||rect.top>=viewport)continue;
-    const rows=section.matches('.directory,.stage-record-cards,#lab-results')?section.children:
+    const rows=section.matches('.directory,.stage-record-cards,#lab-results,.lab-history-list')?section.children:
       section.querySelector('tbody')?.rows||section.querySelector('.grid,.lab-home-grid')?.children;
     if(!rows){collect(section);continue}
     collect(section.querySelector('thead'));
@@ -1239,11 +1287,90 @@ function transitionPlayerFilter(next){
   };
   Promise.all(exit.map(a=>a.finished.catch(()=>{}))).then(finish);
 }
+// Horizontal names and lineups use native touch scrolling. Add mouse dragging
+// and arrow keys without turning a finished drag into an accidental page visit.
+const panSelectors='.preview-team.has-more,.scroll-name,.stage-map-name,.stage-map-title,.unit-detail-table .stage-item-text,.map-scroll,.search-name,.search-meta,.unit-visual-name,.player-ranking-name,.stage-record-player,.unit-detail-copy h1,.page-content>h1';
+function panTarget(target){
+ const el=target.closest(panSelectors);
+ return el&&el.scrollWidth>el.clientWidth+1?el:null;
+}
+function previewFade(el){
+ el.classList.toggle('fade-start',el.scrollLeft>1);
+ el.classList.toggle('fade-end',el.scrollLeft+el.clientWidth<el.scrollWidth-1);
+}
+$('app').addEventListener('scroll',e=>{
+ if(e.target.matches?.('.preview-team.has-more'))previewFade(e.target);
+},{passive:true,capture:true});
+$('app').addEventListener('keydown',e=>{
+ if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key)||e.altKey||e.metaKey||e.ctrlKey)return;
+ const direction=e.key==='ArrowRight'?1:-1;
+ const b=e.target.closest('.schedule-tabs button');
+ if(b){
+  const buttons=[...b.parentElement.children];
+  const next=e.key==='Home'?buttons[0]:e.key==='End'?buttons.at(-1):buttons[buttons.indexOf(b)+direction];
+  e.preventDefault();
+  if(next){next.focus({preventScroll:true});next.click()}
+  return;
+ }
+ const target=panTarget(e.target)||[...e.target.querySelectorAll(panSelectors)].find(el=>el.scrollWidth>el.clientWidth+1);
+ if(!target)return;
+ e.preventDefault();
+ const left=e.key==='Home'?0:e.key==='End'?target.scrollWidth:target.scrollLeft+direction*target.clientWidth*.72;
+ target.scrollTo({left,behavior:reducedMotion.matches?'instant':'smooth'});
+});
+let panGesture=null,dragClick=null;
+$('app').addEventListener('pointerdown',e=>{
+ dragClick=null;
+ if(e.button!==0||!e.isPrimary)return;
+ const strip=e.target.closest('.crown-picker');
+ const el=strip||(e.pointerType==='mouse'&&panTarget(e.target));
+ if(!el)return;
+ const rect=el.getBoundingClientRect();
+ panGesture={el,strip,id:e.pointerId,x:e.clientX,y:e.clientY,left:el.scrollLeft,scale:el.offsetWidth/rect.width,active:false};
+});
+$('app').addEventListener('dragstart',e=>{if(panGesture)e.preventDefault()});
+document.addEventListener('pointermove',e=>{
+ const p=panGesture;if(!p||e.pointerId!==p.id||!p.el.isConnected)return;
+ const dx=e.clientX-p.x;
+ if(!p.active){
+  if(Math.abs(dx)<5||Math.abs(dx)<Math.abs(e.clientY-p.y))return;
+  p.active=true;p.el.setPointerCapture(e.pointerId);
+  window.getSelection()?.removeAllRanges();
+  p.el.classList.add('is-panning');
+ }
+ if(p.strip){
+  const rect=p.el.getBoundingClientRect(),n=p.el.children.length;
+  p.index=Math.max(0,Math.min(n-1,Math.floor(n*(e.clientX-rect.left)/rect.width)));
+  p.el.style.setProperty('--choice',p.index);
+ }else p.el.scrollLeft=p.left-dx*p.scale;
+});
+function finishPan(e){
+ const p=panGesture;if(!p||p.id!==e.pointerId)return;
+ panGesture=null;
+ if(!p.active)return;
+ p.el.classList.remove('is-panning');
+ dragClick=p.el;
+ if(p.strip){
+  if(e.type==='pointerup')p.el.children[p.index].click();
+  else moveChoice(p.el.querySelector('[aria-pressed="true"]'));
+ }
+}
+document.addEventListener('pointerup',finishPan);
+document.addEventListener('pointercancel',finishPan);
+document.addEventListener('lostpointercapture',finishPan);
+document.addEventListener('click',e=>{
+ if(!dragClick||!e.detail)return;
+ if(dragClick.contains(e.target)||e.target.contains(dragClick)){
+  e.preventDefault();e.stopImmediatePropagation();
+ }
+ dragClick=null;
+},true);
+
 // Native horizontal swipe gestures only on root pages; don't hijack tables, controls or text fields.
 let swipeStart=null;
 $('app').addEventListener('touchstart',event=>{
   const t=event.touches[0];
-  swipeStart=event.touches.length===1&&routeIndex(locationRoute().view)>=0&&t.clientX>22&&t.clientX<window.innerWidth-22&&!event.target.closest('.tablebox,.suggestions,.lab-dual-track,input,button,a')?{x:t.clientX,y:t.clientY}:null;
+  swipeStart=event.touches.length===1&&routeIndex(locationRoute().view)>=0&&t.clientX>22&&t.clientX<window.innerWidth-22&&!panTarget(event.target)&&!event.target.closest('.tablebox,.suggestions,.lab-dual-track,input,button,a')?{x:t.clientX,y:t.clientY}:null;
 },{passive:true});
 $('app').addEventListener('touchcancel',()=>{swipeStart=null},{passive:true});
 $('app').addEventListener('touchend',event=>{
@@ -1267,7 +1394,8 @@ $('app').addEventListener('keydown',e=>{
   const box=input?$('results-'+input.dataset.query):e.target.closest('.suggestions');
   if(!box)return;
   const field=input||$('app').querySelector('input[data-query="'+box.id.slice(8)+'"]');
-  if(e.key==='Escape'){field.value='';box.replaceChildren();field.focus();return}
+  if(e.key==='Escape'){field.value='';closeSearch(box);field.focus();return}
+  if(box.inert)return;
   if(!['ArrowDown','ArrowUp'].includes(e.key))return;
   const links=Array.from(box.querySelectorAll('.search-result'));
   if(!links.length)return;
@@ -1290,7 +1418,7 @@ if(document.fonts?.ready)document.fonts.ready.then(scheduleNavIndicator);
 // Keep tap feedback on the viewport when navigation replaces the original control.
 document.addEventListener('click',event=>{
   const control=event.target.closest('a,button,input[type="search"]');
-  if(!control||!event.detail||reducedMotion.matches||!control.animate||control.closest('#nav,#quick-nav,.controls,.star-selector,.lab-dual-track,.player-tabs'))return;
+  if(!control||!event.detail||reducedMotion.matches||!control.animate||control.closest('#nav,#quick-nav,.controls,.star-selector,.lab-dual-track,.player-tabs,.schedule-tabs'))return;
   const pulse=document.createElement('i');
   pulse.className='tap-pulse';pulse.setAttribute('aria-hidden','true');
   pulse.style.left=event.clientX+'px';
@@ -1462,7 +1590,7 @@ function refreshData(){
    }catch(_){}
    if(data.direct||data.updated!==updated){
     clearPageMotion();++filterSerial;if(pendingRegion)region=pendingRegion;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
-    labSnapshot(data);rebuild(data.records);updated=data.updated;clearRenderCache();
+    rebuild(data.records);updated=data.updated;clearRenderCache();
    }
    refreshNotice='success';
   }catch(err){
@@ -1502,7 +1630,6 @@ function load(){
    curated=labels;jdb=overlay.translations;jdbFamilies=bootMergeFamilies(seed,overlay.unitFamilies);
    window.NogachaJDBResult={...overlay,unitFamilies:jdbFamilies};
    avatarManifest=avatars.players||{};
-   labSnapshot(data);
    bootOverallProgress(tr('공략 데이터를 정리하는 중…','攻略データを整理中…'),60);
    await bootYieldPaint();
    rebuild(data.records);updated=data.updated||'';
