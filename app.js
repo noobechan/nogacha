@@ -397,7 +397,7 @@ function unitArtwork(u){
 }
 function unitIcon(u,eager=false){
   const src=unitArtwork(u);
-  return '<span class="unit-icon-frame" aria-hidden="true"><span class="unit-icon-placeholder">?</span>'+(src?'<img class="unit-icon" src="'+esc(src)+'" alt="" width="104" height="79" '+(eager?'loading="eager"':'loading="lazy"')+' decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true" onload="this.classList.add(\'is-loaded\')">':'')+'</span>';
+  return '<span class="unit-icon-frame" aria-hidden="true"><img class="unit-icon-placeholder unit-icon-unknown" src="assets/unknown-unit.png?v=5" alt="" width="104" height="79" decoding="async">'+(src?'<img class="unit-icon" src="'+esc(src)+'" alt="" width="104" height="79" '+(eager?'loading="eager"':'loading="lazy"')+' decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true" onload="this.classList.add(\'is-loaded\')">':'')+'</span>';
 }
 function unitRarityMarkup(u){const rarity=unitRarity(u);return rarity?'<small class="unit-rarity">'+hanText(rarity)+'</small>':''}
 function unitLink(u,cls='link'){
@@ -719,7 +719,10 @@ function stageCardsSource(key,requested){
     const name=p&&p!=='__unknown__'?anchor('player',p,valueLabel(record.player)):hanText(valueLabel(record.player));
     const url=postLink(record.url);
     const slots=esc(record.slots),date=esc(valueLabel(record.date));
-  const chips=recordUnitKeys(record.units).map(u=>isUnit(u)?unitLink(u,'unit-chip'):'<span class="unit-chip unit-visual-link">'+unitIcon(u)+'<span class="unit-visual-label">'+hanText(unitLabel(u))+'</span></span>').join('');
+  const rawUnits=recordUnitKeys(record.units);
+  const slotCount=/^\d+$/.test(String(record.slots))&&Number(record.slots)>0?Math.min(10,Number(record.slots)):0;
+  const unitItems=rawUnits.some(isUnit)?rawUnits:(slotCount?Array.from({length:slotCount},()=>rawUnits[0]||'不明'):rawUnits);
+  const chips=unitItems.map(u=>isUnit(u)?unitLink(u,'unit-chip'):'<span class="unit-chip unit-visual-link">'+unitIcon(u)+'<span class="unit-visual-label">'+hanText(unitLabel(u))+'</span></span>').join('');
     const lineup='<div class="stage-unit-chips">'+(chips||'<span class="muted">—</span>')+'</div>';
     const slotLabel=/^\d+$/.test(String(record.slots))?slotLabelFor(slots):slots;
     return '<article class="stage-record-card"><div class="stage-record-head"><span class="stage-slot" aria-label="'+esc(countText()+': '+record.slots)+'">'+slotLabel+'</span><span class="stage-record-player" aria-label="'+esc(playerText()+': '+valueLabel(record.player))+'">'+name+'</span><span class="stage-record-date" aria-label="'+esc(dateText()+': '+valueLabel(record.date))+'">'+date+'</span><span class="stage-record-post">'+url+'</span></div>'+lineup+'</article>';
