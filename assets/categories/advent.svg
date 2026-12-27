@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 64 64" fill="#fff" stroke="#050507" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <g id="sword" stroke-width="4.6">
+    <path d="M15.8 39.6 45.6 10.2C48.5 7.2 48.8 12.7 48 16.8C46.8 23 44.3 27.4 39 32.5L24.3 47Z"/>
+    <path d="M21.1 34.1C16.5 29.4 12.9 35.5 16.1 38.7L16.8 39.4 9.9 47.3C6.9 51.4 11.6 57.6 15.6 53.5L22.2 46.7 24.8 48.7C28.7 52 32.5 46 28.5 42.1Z"/>
+  </g>
+  <g transform="translate(64) scale(-1 1)" stroke-width="4.6">
+    <path d="M17.1 38.8 46.4 10.3C49.8 6.4 49.4 14.4 48.2 18.9C46.4 25.3 42.8 29.2 37.8 34L24.5 46.9Z"/>
+    <path d="M21.2 34.7C16.7 30.2 12.4 35.6 16.3 39.8L10.4 46.9C6.9 51.5 12.3 56.4 16 52.9L22.2 46.6 24 48C28.4 51.7 32.4 45.5 28.3 41.8" stroke-linecap="round"/>
+    <path d="m19 38 6.7 6.5" stroke="white" stroke-width="6"/>
+  </g>
+</svg>

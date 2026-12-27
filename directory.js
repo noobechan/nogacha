@@ -57,6 +57,7 @@ defineGroup('他','relay',[1251,1252,1253,1305,1306,1307,1377,1378,1379],'연속
 defineGroup('他','duel',[24053,24054],'결투 및 태그','決闘とタッグ','Duels & Tag Battles');
 defineGroup('他','season',[1234,1235,1236,1237,1410,1320,1321,1325],'시즌 이벤트','季節イベント','Seasonal Events');
 defineGroup('他','zombie',[22000,22001,22002,38000],'좀비 습격','ゾンビ襲撃','Zombie Outbreaks');
+defineGroup('コラボ','sonic',[27023],'소닉 더 헤지혹','ソニック・ザ・ヘッジホッグ','Sonic the Hedgehog');
 defineGroup('他','legend-ex',[48,13035,13048],'레전드 EX','レジェンドEX','Legend EX');
 for(const [key,ids,ko,ja,en] of [
  ['merc',[2007,2008,2085,2086,2047,27004],'메르크 스토리아','メルクストーリア','Merc Storia'],
@@ -83,11 +84,11 @@ function categoryGroups(c,entries){
  for(const [key,ids] of entries){
   const r=stages.get(ids[0]).row,group=mapFamily(r),id=group?.key||key;
   if(!result.has(id))result.set(id,{group,key,ids,count:0});
-  // Each map stores distinct stage keys, independent of crowns and clear count.
-  result.get(id).count+=ids.length;
+  // A group opens a list of maps. A map opens its distinct stages.
+  result.get(id).count++;
  }
  return listSource([...result.values()],({group,key,ids,count})=>group?
-  directoryEntry(href('group',c,group.key),group.label(),count):mapEntry(key,ids));
+  directoryEntry(href('group',c,group.key),group.label(),count,null,true):mapEntry(key,ids));
 }
 function groupMaps(c,group){
  const entries=[...maps].filter(([,ids])=>{const r=stages.get(ids[0]).row;return r.category===c&&mapFamily(r)?.key===group});
@@ -106,26 +107,26 @@ function mapBreadcrumb(r){
  const group=mapFamily(r);
  return group?back('group',r.category,group.label(),group.key):back('category',r.category,catLabel(r.category));
 }
+function previewUnits(record){
+ const units=recordUnitKeys(record.units||[]);
+ if(!units.some(isUnit))return ['不明'];
+ return units;
+}
 function previewLineup(best){
  if(!best)return '';
- const team=recordUnitKeys(best.units);
- // A single estimate/unknown marker can stand for the entire lineup.
- while(team.length<Math.min(10,best.slots))team.push('不明');
- if(!team.length)return '';
- const scroll=team.length>3;
+ const team=previewUnits(best),scroll=team.length>3;
  const label=esc(team.map(unitLabel).join(' · '));
  return '<span class="preview-team'+(scroll?' has-more fade-end':'')+'" title="'+label+'"'+
-  (scroll?' tabindex="0" role="group" aria-label="'+label+'"':'')+'>'+team.map(u=>unitIcon(u)).join('')+'</span>';
+  (scroll?' tabindex="0"':'')+' role="group" aria-label="'+label+'">'+team.map(u=>unitIcon(u)).join('')+'</span>';
 }
-function previewEntry(key,star,showMap=false,ex=false){
+function previewEntry(key,star){
  const {g,selected}=stageSelection(key,star),r=g.row;
  const best=[...g.crowns.get(selected)].sort((a,b)=>a.slots-b.slots||Number(labProven(b))-Number(labProven(a))||b.units.filter(isUnit).length-a.units.filter(isUnit).length)[0];
  const count=best?slotLabelFor(best.slots):'—';
- const label=showMap?'<small class="scroll-name">'+hanText(mapLabel(r))+(ex?' · EX':'')+'</small>':'';
- const badge=showMap&&(g.crowns.size>1||selected>1)?crownBadge(selected):'';
- return '<a class="entry stage-preview" href="'+esc(href('stage',key,selected))+'">'+(showMap?stageIcon(r):'')+
-  '<span class="preview-title">'+label+'<span class="preview-stage scroll-name">'+hanText(stageLabel(r))+badge+'</span></span>'+
-  previewLineup(best)+'<b class="preview-count">'+esc(count)+'</b></a>';
+ // Keep a real, full-height link under the row, but never make the
+ // horizontal scroll surface part of a draggable link on WebKit.
+ return '<div class="entry stage-preview"><a class="preview-title" href="'+esc(href('stage',key,selected))+'"><span class="preview-stage scroll-name">'+
+  hanText(stageLabel(r))+'</span></a>'+previewLineup(best)+'<b class="preview-count">'+esc(count)+'</b></div>';
 }
 
 // The moving indicator stays mounted while only the underlying results change.

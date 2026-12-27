@@ -98,7 +98,7 @@ ui:{
   "게임 이미지와 명칭, 공략 게시물 및 프로필 이미지의 권리는 각 권리자에게 있습니다. 출처 표시는 자료의 재사용 허락을 의미하지 않습니다.": "Game assets, names, posts and avatars belong to their owners. Attribution does not grant permission to reuse them.",
   "폰트 라이선스": "Font licenses",
   "집계 기준": "Ranking rules",
-  "스테이지 랭킹은 원본 기록의 최대 덱 수를 기준으로 내림차순 정렬하며, 동률일 때 날짜가 빠른 기록을 우선 표시합니다. 미출현 표시는 집계 대상에서 제외합니다.": "Stages are ranked by the largest recorded slot count, then by earliest date. Unrecorded entries are excluded.",
+  "스테이지 랭킹은 원본 기록의 최대 덱 수를 기준으로 내림차순 정렬하며, 동순위는 기본적으로 등록일이 빠른 순이며 최신순으로 바꿀 수 있습니다. 미출현 표시는 집계 대상에서 제외합니다.": "Stages are ranked by the largest recorded slot count, with ties shown oldest first by default. Switch to Newest to reverse dates within each rank. Unrecorded entries are excluded.",
   "유닛 순위는 유효 기록별 등장 횟수로 계산하며 동일 유닛의 진화·별칭은 확인된 범위에서 통합합니다. 플레이어 순위는 원본 시트의 플레이어명 기록 수를 기준으로 집계합니다.": "Unit rankings count appearances across valid records, combining known aliases and forms. Player rankings count credited rows.",
   "링크가 없거나 미확인인 기록도 원본에 따라 표시될 수 있으며, 외부 게시물의 유효성과 기록의 정확성을 보장하지 않습니다.": "Some clears are unverified or lack links. Records and external links may be inaccurate.",
   "데이터 및 브라우저 저장": "Browser storage",

@@ -157,7 +157,9 @@ console.log('PASS: decoded first-view artwork gate, restored footer, removed gui
  assert(css.includes('.player-detail-table .player-record-line{display:flex;align-items:center;justify-content:center;'));
  assert(css.includes(".stage-ranking-table .tablebox tr>:nth-child(3),\n.player-detail-table .tablebox tr>:nth-child(2){text-align:center;text-indent:0}"));
  assert(css.includes('.player-detail-table .tablebox thead tr>:nth-child(3){text-align:center;text-indent:0}'));
- assert(css.includes('.player-detail-table .tablebox tr>:nth-child(4){text-align:center;text-indent:0}'));
+ assert(css.includes('.player-detail-table .tablebox tr>:nth-child(n+2){text-align:center;text-indent:0;'));
+ assert(css.includes('.player-detail-table .tablebox>table{width:100%;min-width:0;table-layout:fixed}'));
+ assert(css.includes('.player-detail-table .tablebox tr>:nth-child(4){width:clamp(49px,12vw,74px);padding-inline-end:5px}'));
  assert(css.includes('.stage-ranking-table .deck-reference-label{display:inline-block;transform:translateX(-7px)}'));
  assert(css.includes('.player-detail-table .deck-reference-label{display:inline-block;transform:translateX(-7.4px)}'));
  assert(css.includes('content:"00/00/00";display:block;height:0;visibility:hidden'));
@@ -170,7 +172,7 @@ console.log('PASS: decoded first-view artwork gate, restored footer, removed gui
 console.log('PASS: screenshot-reference deck heading offset, original numeric and date geometry');
 assert(read('style-upgrade.css').includes('.back-label{display:inline-block;position:relative;top:.5px;font-size:.96em;line-height:inherit}'));
 
-assert(read('lab.css').includes('#lab-toast{position:fixed;z-index:1100;bottom:calc(var(--quick-edge) + 4px)'));
+assert(read('lab.css').includes('#lab-toast{position:fixed;z-index:1100;bottom:calc(var(--quick-edge) + 60px)'));
 assert(lab.includes("el.addEventListener('click',()=>dismissToast(el))")&&lab.includes("dismissToast(el),2500"));
 assert(!lab.includes("href('tools','report')")&&app.includes('SheetSource.load(categories,records,validSheetSnapshot)'));
 assert(read('lab.js').includes('el.dataset.kind=kind;el.textContent=s'));

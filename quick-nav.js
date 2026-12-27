@@ -23,6 +23,23 @@
   nav.classList.add('is-open');
   if(keyboard)shortcuts[0].focus({preventScroll:true});
  }
+ const hint=document.getElementById('quick-hint');
+ let hintShown=false,hintTimer;
+ function hideHint(){
+  clearTimeout(hintTimer);
+  hint.classList.remove('is-visible');
+ }
+ function showHint(){
+  if(!tucked||hintShown)return;
+  hintShown=true;
+  clearTimeout(hintTimer);
+  hint.classList.add('is-visible');
+  hintTimer=setTimeout(hideHint,5000);
+ }
+ hint.addEventListener('click',hideHint);
+ nav.addEventListener('transitionend',event=>{
+  if(event.target===nav&&event.propertyName==='transform')showHint();
+ });
  function setTucked(next){
   close();
   tucked=next;
@@ -31,6 +48,9 @@
   restore.hidden=!next;
   nav.classList.toggle('is-tucked',next);
   body.classList.toggle('quick-tucked',next);
+  hideHint();
+  // A drag can finish at the final transform without a transition event.
+  if(next&&!hintShown)hintTimer=setTimeout(showHint,reducedMotion.matches?0:320);
  }
  function sync(view,locale){
   const ja=locale==='jp',en=locale==='en';
@@ -40,6 +60,7 @@
   back.setAttribute('aria-label',en?'Back':ja?'戻る':'뒤로 가기');
   bar.title=en?'Drag down to hide · Double-tap empty space to show':ja?'下にドラッグして隠す · 余白をダブルタップして表示':'아래로 당겨 숨기기 · 빈 곳을 두 번 눌러 표시';
   restore.textContent=en?'Show bottom bar':ja?'ナビを表示':'하단 바 다시 표시';
+  hint.textContent=en?'Double-tap empty space to bring the bar back.':ja?'余白をダブルタップするとバーを再表示できます。':'허공을 두 번 클릭하면 바를 불러올 수 있습니다.';
   for(const link of shortcuts){
    const source=document.querySelector('#nav a[data-view="'+link.dataset.page+'"]');
    // Match the compact tab text on screen and the full title for screen readers.
@@ -146,7 +167,7 @@
    const dy=bottom-edge-nav.getBoundingClientRect().bottom+previous;
    if(!Number.isFinite(dy)||Math.abs(dy)>innerHeight*.35)return;
    const amount=Math.abs(dy)>1?Math.round(dy)+'px':'0px';
-   for(const node of [nav,topButton])node?.style.setProperty('--dock-offset',amount);
+   for(const node of [nav,topButton,hint,document.documentElement])node?.style.setProperty('--dock-offset',amount);
   },160);
  }
  viewport?.addEventListener('resize',keyboard);

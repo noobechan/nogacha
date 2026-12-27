@@ -4,7 +4,8 @@ const runScripts=async()=>{
  const ctx={window:{addEventListener(){}},document:{addEventListener(){}},navigator:{},location:{hash:'#/'},localStorage:{getItem(){return null},setItem(){}},clearTimeout,setTimeout,AbortController,URL,console};
  vm.createContext(ctx);
  ctx.source=Object.fromEntries(['data','jdb-translations','translations','unit-families','player-avatars'].map(k=>[k,JSON.parse(read(k+'.json'))]));
- const run=s=>vm.runInContext(s,ctx);run(['manual-review.js','unit-catalog.js','site-upgrade.js','lab.js','app.js'].map(read).join('\n').split('const systemTheme=')[0]);
+ const run=s=>vm.runInContext(s,ctx);run(['manual-review.js','unit-catalog.js','site-upgrade.js','lab.js','reference.js','directory.js','calendar.js','app.js'].map(read).join('\n').split('const systemTheme=')[0]);
+ ctx.Reference=ctx.window.Reference;
  run(`jdb=source['jdb-translations'].translations;jdbFamilies=bootMergeFamilies(source['unit-families'],source['jdb-translations'].unitFamilies);curated=source.translations;avatarManifest=source['player-avatars'].players;rebuild(source.data.records);stageRanking();unitRanking();`);
  let decoded=0;
  ctx.Image=class FakeImage{async decode(){decoded++} set src(url){this.url=url;setTimeout(()=>this.onload?.(),2)}};

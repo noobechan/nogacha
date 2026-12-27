@@ -29,7 +29,8 @@ assert(run('stages.size===1 && [...stages.values()][0].crowns.size===4'));
 // v0.11: render page functions without browser event wiring.
 const ui={window:{addEventListener(){}},document:{addEventListener(){}},navigator:{},localStorage:{getItem:()=>null},clearTimeout(){},console};vm.createContext(ui);
 const app=read('app.js').split('const systemTheme=')[0];
-vm.runInContext(read('manual-review.js')+'\n'+read('site-upgrade.js')+'\n'+read('lab.js')+'\n'+app,ui);
+vm.runInContext(read('manual-review.js')+'\n'+read('site-upgrade.js')+'\n'+read('lab.js')+'\n'+read('reference.js')+'\n'+read('directory.js')+'\n'+read('calendar.js')+'\n'+app,ui);
+ui.Reference=ui.window.Reference;
 const uirun=s=>vm.runInContext(s,ui);
 uirun("jdb="+read('jdb-translations.json')+".translations;rebuild("+read('data.json')+".records);lang='jp'");
 assert(uirun("unitLabel('ラッパー')==='ネコラッパー'"));
@@ -191,7 +192,7 @@ assert(read('style-upgrade.css').includes('padding-block:12.5px')&&read('style-u
 console.log('PASS: shortened player scope labels and subtle row typography');
 
 assert(uirun("lang='jp';JSON.stringify(smartNameParts('覚醒のネコムート','jp'))===JSON.stringify(['覚醒の','ネコムート'])"));
-assert(uirun("wrapName('覚醒のネコムート').includes('<wbr><span class=\"smart-name-part\">ネコムート')"));
+assert(uirun("wrapName('覚醒のネコムート').includes('<wbr><span class=\"smart-name-part\"><span class=\"han-glyph\" lang=\"ja\">ネコムート')"));
 assert(uirun("lang='kr';JSON.stringify(smartNameParts('각성의 고양이 무트','kr'))===JSON.stringify(['각성의',' ','고양이',' ','무트'])"));
 assert(uirun("smartNameParts('각성의 고양이 무트','kr').join('')==='각성의 고양이 무트'"));
 assert(uirun("!home().includes('스테이지 분류')&&home().includes('home-categories')"));
@@ -236,7 +237,7 @@ assert(uirun("labState({view:'decks',key:'',star:''}).category=[];labStageRankin
 assert(read('lab.css').includes('padding-block:17px')&&read('lab.css').includes('padding-block:16px'));
 assert(!read('lab.js').includes('https://github.com/noobechan/nogacha/issues/new'));
 assert(!read('lab.js').includes("k==='report'")&&read('lab.js').includes('function rememberPage('));
-assert(read('lab.js').includes("k==='schedule'"));
+assert(!read('lab.js').includes("k==='schedule'")&&read('lab.js').includes("editionControls(f)"));
 assert(!read('index.html').includes('github.io/uilab/'));
 console.log('PASS: migrated detail filters, category ranking, symmetric gaps and production links');
 

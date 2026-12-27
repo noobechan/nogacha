@@ -23,7 +23,7 @@ assert.equal(run("groupMaps('降臨','boss-1215').length"),2);
 assert.equal(run("groupMaps('強襲','monthly').length"),24);
 for(const l of ['kr','jp','en']){
  run("lang='"+l+"'");
- for(const expr of ["home()","labPage('schedule')","labPage('combo')","labPage('status')","playerPage()","unitPage()","rankPage()","stagePage([...stages.keys()][0],1)","stageInfoPage([...stages.keys()][0],1)"]){
+ for(const expr of ["home()","labPage('combo')","labPage('status')","playerPage()","unitPage()","rankPage()","stagePage([...stages.keys()][0],1)","stageInfoPage([...stages.keys()][0],1)"]){
   const page=run(expr);assert(!/undefined|NaN/.test(page),l+' '+expr);
  }
  run("for(const c of categories)categoryPage(c);for(const key of maps.keys())mapPage(key)");
@@ -47,11 +47,14 @@ assert.equal((multi.match(/data-crown/g)||[]).length,3);
 assert.match(multi,/value="1" aria-pressed="true"/);
 assert.doesNotMatch(multi,/record-crown|value="0"|value="4"/);
 const preview=run("previewLineup({slots:7,units:['不明']})");
-assert.equal((preview.match(/unit-icon-placeholder/g)||[]).length,7);
-assert.match(preview,/has-more fade-end/);
+assert.equal((preview.match(/unit-icon-placeholder/g)||[]).length,1);
+assert.doesNotMatch(preview,/has-more/);
+const full=run("previewLineup({slots:7,units:[...units.keys()].filter(isUnit).slice(0,7)})");
+assert.equal((full.match(/unit-icon-placeholder/g)||[]).length,7);
+assert.match(full,/has-more fade-end/);
 assert.doesNotMatch(preview,/\+4|<img/);
 assert.doesNotMatch(run("previewLineup({slots:3,units:['不明']})"),/has-more/);
-assert.match(run("previewEntry([...stages.keys()][0],1,true)"),/stage-category-icon/);
+assert.match(run("previewEntry([...stages.keys()][0],1)"),/<\/a><span class="preview-team/);
 assert.equal(run("searchCount('stage',{id:'missing'})"),'—');
 assert(run(`searchIndex('stage').every(({item})=>{
  const slots=[...stages.get(item.id).crowns.values()].flat().map(r=>r.slots);
@@ -65,7 +68,30 @@ assert.equal(run("lang='kr';labRangeText('max',3,10)"),'3 ~ 10');
 assert.equal(run("labRangeText('crown',2,4)"),'2 ~ 4');
 assert.equal(run("labRangeText('crown',1,4)"),'전체');
 assert.doesNotMatch(run("labPage('combo')"),/초기화|검색 결과 보기/);
-assert.match(run("labPage('schedule')"),/placeholder="스테이지 검색"/);
+const combo=run("labPage('combo')");
+assert.match(combo,/placeholder="스테이지 검색"/);
+assert.match(combo,/data-lab-field="proven"/);
+assert.equal((combo.match(/data-edition/g)||[]).length,4);
+assert.doesNotMatch(combo,/기간 한정|상시|suggestions/);
+assert.equal(run("location.hash='#/tools/schedule';locationRoute().key"),'combo');
+assert(run("matchingRecords({proven:true}).every(labProven)"));
+assert(run("matchingRecords({q:'정열의 나라'}).some(r=>mapLabel(r)==='정열의 나라')"));
+const card=run("labResultCard({...records.find(validRecord),url:''})");
+assert.match(card,/unit-icon-frame/);
+assert.doesNotMatch(card,/미확인 기록|post-link|—/);
+assert.match(run("unitDetail('ムート')"),/u000\.html\?cc=kr&amp;unit=25(?:&amp;form=2)?"/);
+assert.match(run("unitDetail('脱獄ちび')"),/u000\.html\?cc=ja&amp;unit=885&amp;form=1/);
+assert.equal(run("canonicalUnit('脱獄ちび')===canonicalUnit('catalog:885')"),true);
+assert.doesNotMatch(run("stageInfoPage([...stages.keys()][0],1)"),/<small>|stage-map-name/);
+assert.equal(run("groupMaps('コラボ','sonic').length"),1);
+for(const [l,name] of [['kr','소닉 더 헤지혹'],['jp','ソニック・ザ・ヘッジホッグ'],['en','Sonic the Hedgehog']]){
+ assert.equal(run("lang='"+l+"';directoryGroup('コラボ','sonic').label()"),name);
+}
+assert(run("lang='kr';[...mapGroups.values()].every(({category:c,key:k})=>{const rows=categoryDirectorySource(c).rows(0,2000),n=groupMaps(c,k).length;return !n||rows.some(x=>x.includes(href('group',c,k))&&x.includes('>'+n+'</small>'))})"));
+assert(run("location.hash='#/decks';rankPage().includes('data-tie-order=\"old\" aria-pressed=\"true\"')"));
+assert(run("(()=>{const f=labState(),first=labStageRanking(),original=first.map(x=>x.g);f.tieOrder='new';const result=labStageRanking();delete f.tieOrder;return result.some((x,i)=>x.g!==original[i])&&result.every((x,i)=>x.rank===first[i].rank&&x.g.best.slots===original[i].best.slots&&(!i||x.rank!==result[i-1].rank||labDate(x.g.best)<=labDate(result[i-1].g.best)))&&labStageRanking().every((x,i)=>x.g===original[i])})()"));
+run("location.hash='#/'");
+console.log('PASS: merged schedule and search, map counts, unit DB and stable date ordering inside tied ranks');
 assert.equal(run('enemyColumnWidth([45,49,55,46],12)'),59);
 assert.equal(run('enemyColumnWidth([45,49,55,46,205],12)'),91);
 assert.equal(run('enemyColumnWidth([],12)'),0);
@@ -128,10 +154,11 @@ if(process.env.NOGACHA_FIXTURES){
    run("lang='"+(cc==='ja'?'jp':cc)+"'");
    const feed=await run("Calendar.load('"+cc+"')");
    const clock=cal.clock(cc,Date.parse('2026-12-26T22:15:00+09:00'));
-   const rows=run('scheduleRows')(feed,{kind:'event',q:''},clock);
-   console.log(cc,feed.rules.size,rows.length,rows.slice(0,1));
+   run('feedCache').set(cc,feed);
+   const rows=run('matchingRecords')({cc},clock);
+   console.log(cc,feed.rules.size,rows.length);
    assert(rows.length>0);
-   assert(rows.every(x=>x.kind==='event'));
+   assert(rows.every(x=>cal.isOpen(run('stageIdentity')(x),run('crownCount')(x),feed,clock)));
    for(const id of [0,1095,1196,1376,24020,13000,34038]){
     const selection=run('stageSelection([...stages].find(([,g])=>stageIdentity(g.row).id==='+id+')[0])');
     const ref=run('stageIdentity')(selection.g.row),db=await run('StageDB.load')(ref,cc);

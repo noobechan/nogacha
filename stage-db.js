@@ -84,7 +84,7 @@ const StageDB=(()=>{
   const row=detail.get(id*1000+index),info=mapBundle(bundle,index);
   const hasUnit=(row?.drop||[info.stats.slice(5,8)]).some(([,item])=>item>=1000&&item<11000);
   const forms=hasUnit?await gameData(cc,'UnitData/search.json',s=>new Map(JSON.parse(s).map(u=>[u.id,u.forms.map(f=>f.valid?f.name:'')]))).catch(()=>null):null;
-  return {...info,cc,ref,names,forms,shared:sharedData,detail:row,difficulty:summary[id].d?.[index],opts:sharedData.opts[id]||[]};
+  return {...info,cc,ref,names,forms,shared:sharedData,detail:row,opts:sharedData.opts[id]||[]};
  }
  async function load(ref,cc){
   try{return await fetchStage(ref,cc)}
@@ -94,9 +94,7 @@ const StageDB=(()=>{
 })();
 function stageInfoPage(key,star){
  const selection=stageSelection(key,star);if(!selection)return none();
- const {g,selected}=selection,r=g.row;
- return back('stage',key,tr('공략 기록','攻略記録','Clear records'),selected)+
-  `<div class="unit-detail-hero stage-detail-hero db-title"><span class="stage-detail-icon">${stageIcon(r)}</span><div class="unit-detail-copy"><small class="scroll-name">${hanText(mapLabel(r))}</small>${heading(stageLabel(r),true)}</div></div>`+
+ return back('stage',key,tr('공략 기록','攻略記録','Clear records'),selection.selected)+stageHeader(selection,true)+
   `<section id="stage-db" aria-busy="true"><p class="lab-muted" role="status">${tr('스테이지 정보를 불러오는 중…','ステージ情報を読み込み中…','Loading stage details…')}</p></section>`;
 }
 async function hydrateStageInfo(content,key,star){
@@ -211,7 +209,6 @@ function renderStageInfo(host,d,selection,wanted){
   const additional=detail?.tokusyuZyoken||{};
   return kv([
    [tr('통솔력','統率力','Energy'),number(stats[0])],
-   [tr('난이도','難易度','Difficulty'),d.difficulty?'★ '+d.difficulty:'—'],
    [tr('스테이지 길이','ステージ幅','Stage width'),number(field[0])],
    [tr('적 성 체력','敵城体力','Base HP'),number(field[1])],
    [tr('적 출현 한도','敵出現上限','Enemy limit'),field[5]],
@@ -228,8 +225,7 @@ function renderStageInfo(host,d,selection,wanted){
  host.innerHTML=(cc!==wanted?'<p class="lab-muted">'+tr('해당 버전의 정보가 없어 일본판 데이터를 표시합니다.','日本版のデータを表示しています。','Showing Japanese data because this version is unavailable.')+'</p>':'')+
   crownPicker('db-stars',levels,crown)+
   panel(tr('기본 정보','基本情報','Stage overview'),overview())+
-  panel(tr('출현 적','出現する敵','Enemy spawns'),'<div class="db-clock"><small>30 fps</small>'+timePicker+'</div>'+enemyTable()+
-   '<p class="lab-muted">'+tr('좌우로 밀어 전체 출현 정보를 확인하세요.','横にスクロールして出現情報を確認できます。','Scroll across for all spawn details.')+'</p>')+
+  panel(tr('출현 적','出現する敵','Enemy spawns'),'<div class="db-clock"><small>30 fps</small>'+timePicker+'</div>'+enemyTable())+
   '<div class="db-details">'+details()+'</div>';
  if(!host.isConnected)return;
  const timeLabels=[tr('프레임','フレーム','Frames'),tr('초','秒','Seconds')];

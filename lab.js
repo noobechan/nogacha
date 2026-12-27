@@ -211,7 +211,6 @@ function labInlineApply(){
  animateFreshItems([trigger.querySelector('strong')]);
  // Update only the affected list. Keep the open panel, search field and
  // slider handles in place so a selection cannot flash the entire page.
- if(route.view==='tools'&&route.key==='schedule'){drawSchedule('filter');return}
  if(route.view==='tools'){labResults(true);return}
  if(route.view==='player'||route.view==='unit'){labDetail(route,true);return}
  const host=$('app').querySelector(progressiveSelector);
@@ -220,8 +219,6 @@ function labInlineApply(){
  const src=route.view==='decks'?stageRankSourceForPage():route.view==='units'?unitRankSourceForPage():playerRankSourceForPage();
  resetProgressiveTable(host,src,route.view==='decks'?4:3);
  if(route.view==='players')observePlayerAvatars(host);
- const field=$('app').querySelector('input[data-query]');
- if(field?.value)search(field);
  labListAnimate(before);
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&labInline){const trigger=labInline.trigger;labInlineClose();trigger.focus();e.preventDefault()}});
@@ -303,7 +300,21 @@ function labHistory(){
   '<a class="lab-action" href="'+href('tools','combo')+'">'+esc(tr('공략 찾아보기','攻略を探す','Find clears'))+'</a></div>';
 }
 function labPlayerView(scope){const cats=labCategories(labState({view:'players',key:'',star:''}).category),subset=scope==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;if(!cats.length)return null;let last=-1,rank=0;return subset.map(p=>({...p,count:p.posts.filter(r=>labCategoryMatch(r.category,cats)).length})).filter(p=>p.count>0).sort((a,b)=>b.count-a.count||Number(KOREAN_PLAYERS.has(b.key))-Number(KOREAN_PLAYERS.has(a.key))||a.name.localeCompare(b.name)).map((p,i)=>{if(p.count!==last){last=p.count;rank=i+1}return {...p,rank}})}
-function labStageRanking(){const cats=labCategories(labState({view:'decks',key:'',star:''}).category),ranked=stageRanking();if(!cats.length)return ranked;let prev=null,rank=0;return ranked.filter(({g})=>labCategoryMatch(g.row.category,cats)).map(({g},i)=>{if(g.best.slots!==prev){prev=g.best.slots;rank=i+1}return {g,rank}})}
+function labStageRanking(){
+ const f=labState({view:'decks',key:'',star:''}),cats=labCategories(f.category);
+ let ranked=stageRanking();
+ if(cats.length){
+  let prev=null,rank=0;
+  ranked=ranked.filter(({g})=>labCategoryMatch(g.row.category,cats)).map(({g},i)=>{
+   if(g.best.slots!==prev){prev=g.best.slots;rank=i+1}
+   return {g,rank};
+  });
+ }
+ // Keep the displayed record and competition ranks. Missing dates stay
+ // below known dates in both directions. Never sort the shared cache in place.
+ if(f.tieOrder!=='new')return ranked;
+ return ranked.slice().sort((a,b)=>a.rank-b.rank||labDate(b.g.best)-labDate(a.g.best));
+}
 
 function labRecordId(r){return String(r.id||JSON.stringify([r.category,r.map,r.stage,r.crown,r.player,r.url]))}
 function labPredicate(f){
@@ -358,9 +369,9 @@ function labFooterControls(){
  return link(href('tools','status'),tr('사이트 상태','サイト状態'))+link('https://github.com/noobechan/nogacha/tree/main/fonts',tr('라이선스','ライセンス'),true)+'<a class="lab-footer-control" href="#footer-install" role="button" data-lab-action="install">'+label(tr('앱으로 추가','アプリとして追加'))+'</a>';
 }
 function labEnhance(c,r){labInlineClose();const v=r.view,f=labState(r);labFitStageTitle(c);
- if(v==='')c.insertAdjacentHTML('beforeend','<section class="lab-home-tools"><div class="lab-home-grid">'+[['combo','search',tr('조건 검색','条件検索'),tr('덱 수 · 왕관 등으로 검색','枠数・冠などで検索')],['schedule','calendar',tr('일정 검색','開催スケジュール検索','Schedule search'),tr('한국판 · 일본판 · 영문판 일정','韓国版・日本版・英語版の開催情報','KR, JP and EN schedules')],['history','history',tr('최근 열람','閲覧履歴','Recently viewed'),tr('이전에 본 페이지로 이동','前に見たページへ','Revisit pages you opened')]].map(([key,icon,t,sub])=>'<a class="card lab-home-card" href="'+esc(href('tools',key))+'">'+labIcon(icon).replace('<svg ','<svg class="category-icon lab-home-icon" ')+'<span class="lab-tool-copy"><strong>'+esc(t)+'</strong><small>'+esc(sub)+'</small></span></a>').join('')+'</div></section>');
+ if(v==='')c.insertAdjacentHTML('beforeend','<section class="lab-home-tools"><div class="lab-home-grid">'+[['combo','search',tr('조건 검색','条件検索'),tr('일정 · 덱 수 · 왕관 등으로 검색','開催日程・枠数・冠などで検索','Filter by schedule, slots and crowns')],['history','history',tr('최근 열람','閲覧履歴','Recently viewed'),tr('이전에 본 페이지로 이동','前に見たページへ','Revisit pages you opened')]].map(([key,icon,t,sub])=>'<a class="card lab-home-card" href="'+esc(href('tools',key))+'">'+labIcon(icon).replace('<svg ','<svg class="category-icon lab-home-icon" ')+'<span class="lab-tool-copy"><strong>'+esc(t)+'</strong><small>'+esc(sub)+'</small></span></a>').join('')+'</div></section>');
  if(['unit','player'].includes(v)&&c.querySelector('.unit-detail-hero')){c.querySelector('.unit-detail-hero').insertAdjacentHTML('afterend','<div class="lab-detail-tools">'+labControls(r)+'</div>');labInitialDetail(c,r)}
- if(['players','units','decks'].includes(v)){const target=c.querySelector(v==='players'?'.player-ranking-table':v==='units'?'.unit-ranking-table':'.stage-ranking-table');target?.insertAdjacentHTML('beforebegin','<div class="lab-rank-filter'+(v==='players'?' lab-player-rank-filter':'')+'">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+'</div>');if(v==='players'){const tabs=c.querySelector('.player-tabs'),filter=c.querySelector('.lab-player-rank-filter');if(tabs&&filter)filter.append(tabs)}}
+ if(['players','units','decks'].includes(v)){const target=c.querySelector(v==='players'?'.player-ranking-table':v==='units'?'.unit-ranking-table':'.stage-ranking-table');target?.insertAdjacentHTML('beforebegin','<div class="lab-rank-filter'+(v==='units'?'':' lab-player-rank-filter')+'">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+'</div>');if(v!=='units'){const tabs=c.querySelector('.player-tabs'),filter=c.querySelector('.lab-player-rank-filter');if(tabs&&filter)filter.append(tabs)}}
  rememberPage(v==='map'&&f.mapCrown?{...r,star:String(f.mapCrown)}:r);
  if(v==='tools'&&r.key==='combo')labResults();
  if(v==='tools'&&r.key==='history')observePlayerAvatars(c);
@@ -368,9 +379,14 @@ function labEnhance(c,r){labInlineClose();const v=r.view,f=labState(r);labFitSta
 }
 
 function labPage(k){const f=labState(),h=t=>back('','',title(''))+heading(t);
- if(k==='combo')return h(tr('조건 검색','条件検索'))+'<div class="lab-panel lab-standard"><div class="lab-fields">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+labSelect('sort',tr('정렬','並び替え'),labSorts(),f.sort??'')+labRange('max',tr('덱 수 조건','枠数条件'),f.max)+labRange('crown',tr('왕관 조건','冠条件'),f.crown)+'</div></div><div id="lab-results"></div>';
+ if(k==='combo')return h(tr('조건 검색','条件検索'))+
+  '<div class="lab-panel lab-standard combo-controls">'+listQuery('stage')+editionControls(f)+
+  '<div class="lab-fields">'+labSelect('category',tr('스테이지 분류','ステージ区分'),labCats(),f.category)+
+  labSelect('sort',tr('정렬','並び替え'),labSorts(),f.sort??'')+
+  labRange('max',tr('덱 수 조건','枠数条件'),f.max)+labRange('crown',tr('왕관 조건','冠条件'),f.crown)+
+  labCheck('proven',tr('링크·유닛 정보가 있는 기록만','リンク・キャラ記録ありのみ','Only clears with a link and unit details'),f.proven)+
+  '</div></div><div id="lab-results"></div>';
  if(k==='history')return h(tr('최근 열람','閲覧履歴','Recently viewed'))+labHistory();
- if(k==='schedule')return h(tr('일정 검색','開催スケジュール検索','Schedule search'))+schedulePage(f);
  if(k==='status')return h(tr('사이트 상태','サイト状態'))+'<div class="lab-panel lab-status"><div class="lab-status-stamp"><small>'+esc(tr('마지막 새로고침','最終更新'))+'</small><strong>'+esc(syncTimestamp(updated)||'—')+'</strong></div><p>'+esc(tr('전체 원본 행','全データ行'))+' '+records.length+' · '+esc(tr('링크·유닛 정보 있음','リンク・キャラ記録あり'))+' '+records.filter(labProven).length+'</p><p>'+esc(tr('링크 없음·미확인','リンクなし・未確認'))+' '+records.filter(r=>!/^https?:\/\//i.test(String(r.url))).length+'</p><p class="lab-muted">'+esc(tr('외부 링크의 유효성을 보장하지 않습니다.','外部リンクの有効性は保証しません。'))+'</p>'+((bootCacheFallbacks.size>0)?'<p class="lab-muted" role="status">'+esc(tr('일부 자료를 저장된 이전 버전에서 불러왔습니다.','一部の資料は保存済みの旧バージョンから読み込まれています。'))+'</p>':'')+'<p class="lab-muted" role="status">'+esc(refreshNotice==='loading'?tr('최신 데이터 확인 중…','最新データを確認中…'):refreshNotice==='success'?tr('최신 공략 데이터 확인 완료','最新の攻略データを確認しました'):refreshNotice==='error'?tr('갱신 실패 · 기존 데이터 유지','更新失敗・現在のデータを保持'):'')+'</p>'+labBtn('retry',tr('데이터 다시 불러오기','データ再読み込み')).replace('type="button"',refreshNotice==='loading'?'type="button" disabled aria-busy="true"':'type="button"')+'</div>';
  if(k==='about'){
   const section=(title,body)=>'<section class="lab-panel lab-standard"><h2>'+esc(title)+'</h2>'+body+'</section>';
@@ -379,22 +395,49 @@ function labPage(k){const f=labState(),h=t=>back('','',title(''))+heading(t);
   return h(tr('사이트 정보','サイトについて'))+
    section(tr('사이트 소개','サイト概要'),para(tr('냥코대전쟁의 기캐플 공략 기록을 검색하고 비교하기 위한 비공식 팬 사이트입니다. PONOS와 제휴하거나 공식적으로 운영되는 사이트가 아닙니다.','にゃんこ大戦争の無課金攻略記録を検索・比較するための非公式ファンサイトです。ポノスとの提携・公式運営はありません。'))+para(tr('제작: 싱싱한뉴비','制作：싱싱한뉴비')))+
    section(tr('자료 출처 및 권리','出典と権利'),'<p>'+link('https://docs.google.com/spreadsheets/d/12bhVk1tfC9N-U2eU9xie-XoW2gw85acQAukR-W2k3KY/edit',tr('공략 기록 원본 스프레드시트','攻略記録の元スプレッドシート'))+' · '+link('https://github.com/JarJarBlink/JDB','JDB')+' · '+link('https://battlecats.anypupil.com/',tr('냥코대전쟁 DB','にゃんこ大戦争DB'))+' · '+link('https://unavatar.io','Unavatar')+'</p>'+para(tr('게임 이미지와 명칭, 공략 게시물 및 프로필 이미지의 권리는 각 권리자에게 있습니다. 출처 표시는 자료의 재사용 허락을 의미하지 않습니다.','ゲーム画像・名称、攻略投稿、プロフィール画像の権利は各権利者に帰属します。出典表記は再利用許諾を意味しません。'))+'<p>'+link('https://github.com/noobechan/nogacha/tree/main/fonts',tr('폰트 라이선스','フォントライセンス'))+'</p>')+
-   section(tr('집계 기준','集計基準'),para(tr('스테이지 랭킹은 원본 기록의 최대 덱 수를 기준으로 내림차순 정렬하며, 동률일 때 날짜가 빠른 기록을 우선 표시합니다. 미출현 표시는 집계 대상에서 제외합니다.','ステージランキングは元記録の最大枠数の降順で、同枠数の場合は日付の早い記録を優先表示します。未出の表示は集計から除外します。'))+para(tr('유닛 순위는 유효 기록별 등장 횟수로 계산하며 동일 유닛의 진화·별칭은 확인된 범위에서 통합합니다. 플레이어 순위는 원본 시트의 플레이어명 기록 수를 기준으로 집계합니다.','キャラ順位は有効記録ごとの登場回数を集計し、確認済みの進化形態・別名を統合します。プレイヤー順位は元シートのプレイヤー名の記録数を集計します。'))+para(tr('링크가 없거나 미확인인 기록도 원본에 따라 표시될 수 있으며, 외부 게시물의 유효성과 기록의 정확성을 보장하지 않습니다.','リンクなし・未確認の記録も元データに従い表示される場合があります。外部投稿の有効性や記録の正確性を保証するものではありません。')))+
+   section(tr('집계 기준','集計基準'),para(tr('스테이지 랭킹은 원본 기록의 최대 덱 수를 기준으로 내림차순 정렬하며, 동순위는 기본적으로 등록일이 빠른 순이며 최신순으로 바꿀 수 있습니다. 미출현 표시는 집계 대상에서 제외합니다.','ステージランキングは元記録の最大枠数の降順で、同順位は登録順と新着順を切り替えられます。未出の表示は集計から除外します。'))+para(tr('유닛 순위는 유효 기록별 등장 횟수로 계산하며 동일 유닛의 진화·별칭은 확인된 범위에서 통합합니다. 플레이어 순위는 원본 시트의 플레이어명 기록 수를 기준으로 집계합니다.','キャラ順位は有効記録ごとの登場回数を集計し、確認済みの進化形態・別名を統合します。プレイヤー順位は元シートのプレイヤー名の記録数を集計します。'))+para(tr('링크가 없거나 미확인인 기록도 원본에 따라 표시될 수 있으며, 외부 게시물의 유효성과 기록의 정확성을 보장하지 않습니다.','リンクなし・未確認の記録も元データに従い表示される場合があります。外部投稿の有効性や記録の正確性を保証するものではありません。')))+
    section(tr('데이터 및 브라우저 저장','データとブラウザ保存'),para(tr('공략은 공개 시트에서 갱신합니다. 최근 열람과 오프라인용 자료는 브라우저에 저장됩니다. 최근 열람에서 기록을 지울 수 있습니다. 일정과 이미지 조회 시 외부 서비스에 연결합니다.','公開シートから記録を更新します。閲覧履歴とオフライン用のデータはブラウザに保存されます。履歴は閲覧履歴ページで削除できます。日程や画像の表示には外部サービスを使用します。','Records come from the public sheet. Your browser stores page history and offline data. You can clear history in Recently viewed. Schedules and images use external services.')));
  }
  return h(tr('도구','ツール'))}
 const labResultLists=new WeakMap();
 function labResultCard(r){
- return '<article class="lab-panel lab-standard lab-result" data-lab-motion-key="'+esc(labRecordId(r))+'">'+stageMapLink(r,r)+'<div class="lab-muted">'+slotLabelFor(r.slots)+' · '+hanText(valueLabel(r.player))+' · '+esc(valueLabel(r.date))+' '+postLink(r.url)+'</div><div class="lab-result-units scroll-name">'+recordUnitKeys(r.units).map(u=>isUnit(u)?anchor('unit',u,unitLabel(u)):'<span class="unknown-unit">'+unitIcon(u)+esc(unitLabel(u))+'</span>').join(' · ')+'</div>'+(!labProven(r)?'<small class="lab-muted">'+esc(tr('미확인 기록','未確認記録'))+'</small>':'')+'</article>';
+ const link=/^https?:\/\//i.test(r.url)?postLink(r.url):'';
+ const team=previewUnits(r).map(u=>isUnit(u)?
+  '<a href="'+esc(href('unit',u))+'" title="'+esc(unitLabel(u))+'" aria-label="'+esc(unitLabel(u))+'">'+unitIcon(u)+'</a>':
+  '<span role="img" aria-label="'+esc(unitLabel(u))+'">'+unitIcon(u)+'</span>').join('');
+ return '<article class="lab-panel lab-standard lab-result" data-lab-motion-key="'+esc(labRecordId(r))+'">'+stageMapLink(r,r)+
+  '<div class="lab-muted result-meta">'+slotLabelFor(r.slots)+' · '+hanText(valueLabel(r.player))+' · '+esc(valueLabel(r.date))+(link?' '+link:'')+'</div>'+
+  '<div class="lab-result-units">'+team+'</div></article>';
+}
+// Intersect the text, category, deck and link filters with the actual
+// crown of each clear. Different editions can release crowns separately.
+function matchingRecords(f,clock){
+ const matches=labPredicate(f),ids=matchingIds('stage',f.q);
+ const timed=f.cc&&f.cc!=='all',feed=timed&&feedCache.get(f.cc);
+ if(timed&&!feed)return [];
+ if(timed)clock??=Calendar.clock(f.cc);
+ return records.filter(r=>validRecord(r)&&matches(r)&&(!ids||ids.has(stageKey(r)))&&
+  (!timed||Calendar.isOpen(stageIdentity(r),crownCount(r),feed,clock)));
 }
 function labResults(animate=false){
  const box=$('lab-results');if(!box)return;
- const before=animate?labListSnapshot():null,f=labState();
- const matches=labPredicate(f);
- const matched=records.filter(r=>validRecord(r)&&matches(r));
+ const f=labState(),timed=f.cc&&f.cc!=='all';
+ const missing=timed&&!feedCache.has(f.cc);
+ const matched=matchingRecords(f);
  const rs=labSort(matched,f.sort??''),lim=f.limit||40;
+ const old=labResultLists.get(box);
+ if(old&&rs.length===old.length&&rs.every((r,i)=>r===old[i])&&
+    box.dataset?.limit===String(lim)&&box.dataset?.resultEdition===String(f.cc||'all')&&!missing)return;
+ const before=animate?labListSnapshot():null;
+ if(box.dataset){box.dataset.limit=String(lim);box.dataset.resultEdition=f.cc||'all'}
+ if(missing){
+  labResultLists.delete(box);
+  box.innerHTML='<p class="lab-muted">'+esc(box.inert?tr('일정을 불러오는 중…','開催情報を読み込み中…','Loading schedule…'):tr('일정을 확인할 수 없습니다.','開催情報を取得できません。','Schedule unavailable.'))+'</p>';
+  return;
+ }
  labResultLists.set(box,rs);
- box.innerHTML='<p class="lab-muted" aria-live="polite">'+esc(tr('검색 결과 ','検索結果 '))+rs.length+'</p>'+
+ const source=timed?'<small class="edition-source"><a href="https://github.com/JarJarBlink/BE" target="_blank" rel="noopener">BE</a> · <a href="https://jarjarblink.github.io/JDB/event.html" target="_blank" rel="noopener">JDB</a></small>':'';
+ box.innerHTML='<p class="lab-muted result-count" aria-live="polite">'+esc(tr('검색 결과 ','検索結果 '))+rs.length+source+'</p>'+
   rs.slice(0,lim).map(labResultCard).join('')+
   (rs.length>lim?labBtn('more',tr('더 보기','もっと見る')):'')+
   (!rs.length?'<div class="lab-panel lab-standard lab-empty">'+esc(none())+'</div>':'');
@@ -403,6 +446,7 @@ function labResults(animate=false){
 function labAppendResults(button,f){
  const box=button.closest('#lab-results'),rs=labResultLists.get(box),start=f.limit||40;
  f.limit=start+40;
+ if(box.dataset)box.dataset.limit=String(f.limit);
  if(!rs){labResults(true);return}
  button.insertAdjacentHTML('beforebegin',rs.slice(start,f.limit).map(labResultCard).join(''));
  animateFreshItems(Array.from(box.querySelectorAll('.lab-result')).slice(start,f.limit));
