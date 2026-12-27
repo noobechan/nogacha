@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-26T23:56:32.320334+00:00",
+  "updated": "2026-12-27T04:53:11.629277+00:00",
   "source": "https://docs.google.com/spreadsheets/d/12bhVk1tfC9N-U2eU9xie-XoW2gw85acQAukR-W2k3KY/edit",
-  "total_rows": 2188,
-  "valid_rows": 2142,
+  "total_rows": 2184,
+  "valid_rows": 2138,
   "placeholders": 46,
   "unique_maps": 448,
   "missing_kr_stage_rows": 12,
@@ -18,7 +18,7 @@
     "強襲": 49,
     "超獣": 61,
     "開眼": 81,
-    "コラボ": 95,
+    "コラボ": 91,
     "他": 103
   },
   "jdb_overlay_available": true
