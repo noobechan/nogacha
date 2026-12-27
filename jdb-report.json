@@ -1,9 +1,9 @@
 {
   "source": "https://github.com/JarJarBlink/JDB",
-  "generatedUtc": "2026-12-27T02:52:41Z",
-  "rows": 2188,
+  "generatedUtc": "2026-12-27T07:50:34Z",
+  "rows": 2184,
   "mapCount": 448,
-  "unitCount": 139,
+  "unitCount": 136,
   "stageCount": 1488,
   "manualVersion": "20261205-manual-1",
   "excludedCount": {
@@ -13,10 +13,10 @@
   },
   "mapsMatched": 442,
   "stagesMatched": 1474,
-  "unitsMatched": 138,
+  "unitsMatched": 135,
   "before": {
-    "kr": 674,
-    "en": 674
+    "kr": 670,
+    "en": 670
   },
   "after": {
     "kr": 23,
@@ -34,15 +34,15 @@
       "tw": 1463
     },
     "stageRows": {
-      "kr": 2119,
-      "en": 2116,
-      "tw": 2117
+      "kr": 2115,
+      "en": 2112,
+      "tw": 2113
     },
     "units": {
-      "ja": 138,
-      "kr": 133,
-      "en": 133,
-      "tw": 137
+      "ja": 135,
+      "kr": 130,
+      "en": 130,
+      "tw": 134
     }
   },
   "reviewCount": {
