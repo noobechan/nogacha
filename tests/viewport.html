@@ -62,18 +62,19 @@ size.onchange=()=>{frame.width=size.value;requestAnimationFrame(inspect)};
 frame.addEventListener('load',()=>{
  const doc=frame.contentDocument;
  const report=document.getElementById('motion');
- // Compare the last interpolated height to the resting layout on real engines.
+ // Compare the last animated list position to the resting position.
  doc.addEventListener('click',e=>{
   const panel=e.target.closest('.lab-detail-tools summary')?.parentElement;
   if(!panel)return;
-  let last=panel.getBoundingClientRect().height,samples=0;
+  const list=panel.parentElement.nextElementSibling;
+  let last=list.getBoundingClientRect().top,samples=0;
   const sample=()=>{
    if(!panel.isConnected)return;
-   const height=panel.getBoundingClientRect().height;
+   const top=list.getBoundingClientRect().top;
    if(panel.hasAttribute('data-lab-expanded')&&samples<180){
-    samples++;last=height;requestAnimationFrame(sample);
+    samples++;last=top;requestAnimationFrame(sample);
    }else{
-    report.value='필터 마지막 프레임 '+Math.abs(height-last).toFixed(2)+'px ('+samples+'프레임)';
+    report.value='필터 마지막 프레임 '+Math.abs(top-last).toFixed(2)+'px ('+samples+'프레임)';
    }
   };
   requestAnimationFrame(sample);

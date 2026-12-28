@@ -69,7 +69,7 @@ function bootAssetSrc(url){
  return bootAssetUrls.get(url)||(bootAssetList().includes(url)?url:'');
 }
 function bootCategorySrc(url){return bootAssetSrc(url)||bootBlankImage}
-function bootIconFile(f,locale){const file=f?.icons?.[locale]||f?.icons?.ja||f?.icons?.kr;return typeof file==='string'&&/^uni\d{3,}_[fcsu]00\.png$/.test(file)&&file.startsWith('uni'+String(f.id).padStart(3,'0')+'_')?file:''}
+function bootIconFile(f,locale){const file=f?.icons?.[locale]||f?.icons?.ja||f?.icons?.kr||f?.icons?.en||f?.icons?.tw;return typeof file==='string'&&/^uni\d{3,}_[fcsu]00\.png$/.test(file)&&file.startsWith('uni'+String(f.id).padStart(3,'0')+'_')?file:''}
 function bootAvatarUrl(key){
  const url=avatarManifest[key]?.image;
  if(!trustedAvatarImage(url))return '';
@@ -242,7 +242,8 @@ async function bootJson(path,validate,{allowCache=true,rawFirst=false}={}){
  if(allowCache&&globalThis.navigator?.onLine===false){
   const saved=await readCache();if(saved){bootCacheFallbacks.add(path);return saved}
  }
- const direct=path==='data.json'&&allowCache?await readCache():null;
+ const overlay=path==='jdb-translations.json';
+ const direct=(path==='data.json'||overlay)&&allowCache?await readCache():null;
  const raw='https://raw.githubusercontent.com/noobechan/nogacha/main/'+path;
  const nonce=Date.now()+'-'+Math.random().toString(36).slice(2);
  for(const url of (rawFirst?[raw,path]:[path,raw])){
@@ -252,6 +253,7 @@ async function bootJson(path,validate,{allowCache=true,rawFirst=false}={}){
    if(!r.ok)continue;
    const copy=r.clone(),v=await r.json();if(!validate(v))continue;
    if(direct?.direct&&Date.parse(direct.updated)>Date.parse(v.updated))return direct;
+   if(overlay&&direct&&Date.parse(direct.report?.generatedUtc)>Date.parse(v.report?.generatedUtc))return direct;
    try{const cache=await caches.open(cacheName);await cache.put(path,copy)}catch(_){}
    bootCacheFallbacks.delete(path);return v;
   }catch(_){}finally{clearTimeout(timer)}
@@ -267,6 +269,28 @@ function bootMergeFamilies(seed,overlay){
   if(!Number.isInteger(f.rarity)&&Number.isInteger(prior.rarity))families[key]={...families[key],rarity:prior.rarity};
  }
  return families;
+}
+let familySeed={},lastLabelCheck=0;
+function validOverlay(v){
+ const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+ return object(v?.translations?.maps)&&object(v.translations.stages)&&object(v.translations.units)&&object(v.unitFamilies)&&
+  (!('unitCatalog' in v)||(object(v.unitCatalog)&&Object.keys(v.unitCatalog).length>=300&&
+   Object.entries(v.unitCatalog).every(([key,f])=>Number.isInteger(f?.id)&&key==='catalog:'+f.id&&object(f.final)&&Array.isArray(f.aliases))));
+}
+function installOverlay(overlay){
+ const published=window.NogachaJDBResult;
+ if(published?.report?.generatedUtc&&Date.parse(published.report.generatedUtc)>Date.parse(overlay.report?.generatedUtc))return false;
+ if(published?.report?.generatedUtc&&published.report.generatedUtc===overlay.report?.generatedUtc&&syncedCatalog===published.unitCatalog)return false;
+ syncedCatalog=overlay.unitCatalog||null;
+ jdb=overlay.translations;
+ jdbFamilies=bootMergeFamilies(familySeed,overlay.unitFamilies);
+ // Old sheet aliases and new, unused units resolve to the same localized ID.
+ for(const [key,family] of Object.entries(jdbFamilies)){
+  const current=syncedCatalog?.['catalog:'+family.id];
+  if(current)jdbFamilies[key]=current;
+ }
+ window.NogachaJDBResult={...overlay,unitFamilies:jdbFamilies};
+ return true;
 }
 function bootDirectImage(url,signal,priority='auto'){
  return new Promise(resolve=>{
@@ -392,7 +416,7 @@ function stageLink(r,cls='link',showMap=false,record=null,crowns=null){
 const stageMapLink=(r,record=null,crowns=null)=>stageLink(r,'stage-map-link',true,record,crowns);
 const unitIconRoot='https://jarjarblink.github.io/JDB/static/img/unit_icon/';
 function unitArtwork(u){
-  const f=unitFamily(canonicalUnit(u)),file=bootIconFile(f,lang==='jp'?'ja':'kr');
+  const f=unitFamily(canonicalUnit(u)),file=bootIconFile(f,lang==='jp'?'ja':lang);
   return file&&unitIconRoot+file;
 }
 function unitIcon(u,eager=false){
@@ -413,8 +437,8 @@ function unitRanking(){
   unitRankSource=units;
   return unitRankCache=sorted.map(([id,entry],i)=>{if(entry.count!==previous){previous=entry.count;rank=i+1}return {id,entry,rank:entry.count?rank:null};});
 }
-function playerRankingView(scope=region){
-  const custom=locationRoute().view==='players'?labPlayerView(scope):null;if(custom)return custom;
+function playerRankingView(scope=region,filtered=true){
+  const custom=filtered&&locationRoute().view==='players'?labPlayerView(scope):null;if(custom)return custom;
   const subset=scope==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;
   let previous=-1,rank=0;
   return subset.map((p,i)=>{if(p.count!==previous){previous=p.count;rank=i+1}return {...p,rank};});
@@ -435,7 +459,7 @@ function matchingIds(kind,q){
  const key=searchKey(q);
  if(!key)return null;
  const ids=new Set();
- for(const entry of searchIndex(kind))if(entry.keys.some(s=>s.includes(key)))ids.add(entry.item.id);
+ for(const entry of searchIndex(kind,true))if(entry.keys.some(s=>s.includes(key)))ids.add(entry.item.id);
  return ids;
 }
 function rankMatches(kind,items,id){
@@ -488,36 +512,61 @@ function typoDistance(query,limit){
     return best;
   };
 }
-// One bounded index per search field. A new rank source, locale, scope or
-// category selection replaces that index without invalidating other fields.
+// Keep the unfiltered text index when a leaderboard changes its visible
+// subset. Results are intersected with the ranked list or record predicate.
 const searchIndexes=new Map();
-function searchIndex(kind){
-  const view=locationRoute().view;
-  const filtered=kind==='stage'&&view==='decks'||kind==='player'&&view==='players'||kind==='unit'&&view==='units';
-  const scope=kind==='player'&&filtered?region:'all';
-  const cats=filtered?labCategories(labState().category):[];
-  const source=kind==='stage'?stages:kind==='unit'?units:players;
-  const key=JSON.stringify([lang,scope,cats]);
-  const prior=searchIndexes.get(kind);
-  if(prior&&prior.source===source&&prior.key===key)return prior.items;
-  const items=[];
+const searchSource=kind=>kind==='stage'?stages:kind==='unit'?units:players;
+function* searchEntries(kind,filtered=false,scope='all',cats=[]){
   const add=(id,label,fields,meta='',rank=null,korean=false,count=null)=>{
     const keys=[...new Set([label,...fields].map(searchKey).filter(Boolean))];
-    items.push({item:{id,label,meta,rank,korean,count},keys});
+    return {item:{id,label,meta,rank,korean,count},keys};
   };
   if(kind==='stage'){
     const ranks=new Map((filtered?labStageRanking():stageRanking()).map(({g,rank})=>[stageKey(g.row),rank]));
     for(const [id,{row:r}] of stages){
       if(cats.length&&!cats.includes(r.category))continue;
       const map=mapLabel(r),group=typeof mapFamily==='function'?mapFamily(r):null;
-      add(id,stageLabel(r),[group?.label(),r.subCategory,r.stage,r.names?.kr,r.names?.en,translated('stages',id),translated('stages',id,'en'),r.map,map,translated('maps',r.map),translated('maps',r.map,'en')],map,ranks.get(id)??null);
+      yield add(id,stageLabel(r),[group?.label(),r.subCategory,r.stage,r.names?.kr,r.names?.en,translated('stages',id),translated('stages',id,'en'),r.map,map,translated('maps',r.map),translated('maps',r.map,'en')],map,ranks.get(id)??null);
     }
   }else if(kind==='unit'){
-    for(const {id:u,rank,entry} of (filtered?labUnitRanking():unitRanking()))add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja'),...unitAliases(u)],'',rank,false,entry.count);
+    for(const {id:u,rank,entry} of (filtered?labUnitRanking():unitRanking()))yield add(u,unitLabel(u),[u,translated('units',u),translated('units',u,'ja'),...unitAliases(u)],'',rank,false,entry.count);
   }else if(kind==='player'){
-    for(const p of playerRankingView(scope))add(p.key,p.name,[p.key,...p.raws],'',p.rank,KOREAN_PLAYERS.has(p.key),p.count);
+    for(const p of playerRankingView(scope,filtered))yield add(p.key,p.name,[p.key,...p.raws],'',p.rank,KOREAN_PLAYERS.has(p.key),p.count);
   }
-  searchIndexes.set(kind,{key,source,items});return items;
+}
+function searchIndex(kind,all=false){
+ const view=all?'':locationRoute().view;
+ const filtered=kind==='stage'&&view==='decks'||kind==='player'&&view==='players'||kind==='unit'&&view==='units';
+ const scope=kind==='player'&&filtered?region:'all',cats=filtered?labCategories(labState().category):[];
+ const source=searchSource(kind),key=JSON.stringify([lang,scope,cats]);
+ const cacheKey=cats.length||scope!=='all'?kind+':subset':lang+':'+kind;
+ const prior=searchIndexes.get(cacheKey);
+ if(prior?.source===source&&prior.key===key)return prior.items;
+ const items=Array.from(searchEntries(kind,filtered,scope,cats));
+ searchIndexes.set(cacheKey,{key,source,items});return items;
+}
+// Break up normalization and Japanese word segmentation so the loader can
+// paint between chunks. Abandon work if a newer dataset or locale wins.
+async function warmSearch(){
+ if(typeof requestAnimationFrame!=='function'||document.hidden)return;
+ const locale=lang,key=JSON.stringify([locale,'all',[]]);
+ let start=performance.now();
+ for(const kind of ['stage','unit','player']){
+  const source=searchSource(kind),cacheKey=locale+':'+kind,items=[];
+  if(searchIndexes.get(cacheKey)?.source===source)continue;
+  for(const entry of searchEntries(kind)){
+   items.push(entry);
+   if(kind!=='player')wrapName(entry.item.label);
+   if(kind==='stage')wrapName(entry.item.meta);
+   if(items.length%16===0&&performance.now()-start>=7){
+    if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+    else await new Promise(resolve=>setTimeout(resolve,0));
+    if(lang!==locale||source!==searchSource(kind)||document.hidden)return;
+    start=performance.now();
+   }
+  }
+  searchIndexes.set(cacheKey,{key,source,items});
+ }
 }
 function searchResults(kind,input){
   const q=searchKey(input),direct=[],similar=[];
@@ -894,8 +943,9 @@ function unitRankSourceForPage(){return listSource(rankMatches('unit',labUnitRan
 function unitPage(){return heading(title('units'))+listQuery('unit')+progressiveTable('unit-ranking-table',['#',unitText(),tr('사용 횟수','使用回数')],unitRankSourceForPage())}
 function unitDetailSource(u,f){
  const info=units.get(canonicalUnit(u));if(!info)return listSource([],()=> '');
- const keys=[...info.stages].filter(key=>labCategoryMatch(stages.get(key)?.row.category,f.category));
- return listSource(keys,key=>{const r=stages.get(key).row;return row('<div class="map-scroll" tabindex="0" aria-label="'+esc(tr('맵 이름 가로 스크롤','マップ名の横スクロール'))+'">'+anchor('map',mapKey(r),mapLabel(r))+'</div>',stageLink(r,'link',false,null,info.stageCrowns.get(key)))});
+ const cats=labCategories(f.category),keys=[...info.stages];
+ const selected=cats.length?keys.filter(key=>cats.includes(stages.get(key)?.row.category)):keys;
+ return listSource(selected,key=>{const r=stages.get(key).row;return row('<div class="map-scroll" tabindex="0" aria-label="'+esc(tr('맵 이름 가로 스크롤','マップ名の横スクロール'))+'">'+anchor('map',mapKey(r),mapLabel(r))+'</div>',stageLink(r,'link',false,null,info.stageCrowns.get(key)))});
 }
 function unitDbHeading(u){
  const family=unitFamily(u),name=unitDisplayLabel(u);
@@ -903,7 +953,7 @@ function unitDbHeading(u){
  const preferred=lang==='jp'?'ja':lang;
  const locales=unitCatalog()['catalog:'+family.id]?.locales||[];
  // Region-exclusive units have no detail page in some languages.
- const cc=locales.length===1?locales[0]:preferred;
+ const cc=locales.length&&!locales.includes(preferred)?locales[0]:preferred;
  const form='fcsu'.indexOf(bootIconFile(family,cc).match(/_([fcsu])00\.png$/)?.[1]||'?');
  const url='https://jarjarblink.github.io/JDB/u000.html?cc='+cc+'&unit='+family.id+(form>=0?'&form='+form:'');
  return '<h1><a class="unit-db-link" href="'+esc(url)+'" target="_blank" rel="noopener" aria-label="'+esc(name+' · JDB')+'">'+wrapName(name)+'</a></h1>';
@@ -1531,6 +1581,7 @@ for(const l of ['kr','jp','en']) $(l).onclick=()=>{
     if(lang===l)return;
     lang=l;
     transitionPage('language');
+    setTimeout(()=>{if(lang===l)warmSearch()},400);
   };
   // Give the compositor a paint before generating a different locale's markup.
   if(reducedMotion.matches)commit();
@@ -1543,7 +1594,7 @@ for(const id of ['light','dark']) $(id).onclick=()=>{
 $('app').addEventListener('focusin',e=>{
   const field=e.target;
   if(!field.dataset.query)return;
-  requestAnimationFrame(()=>{if(field.isConnected&&field===document.activeElement)searchIndex(field.dataset.query)});
+  requestAnimationFrame(()=>{if(field.isConnected&&field===document.activeElement)searchIndex(field.dataset.query,true)});
 });
 let searchFrame=0;
 $('app').addEventListener('input',e=>{
@@ -1632,11 +1683,11 @@ document.addEventListener('click',e=>{
 });
 window.addEventListener('pagehide',saveHistoryPage);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveHistoryPage()});
-for(const event of ['input','change','click','pointerup','keyup'])document.addEventListener(event,()=>queueHistoryPageSave());
+for(const event of ['input','change','click','pointerup','keyup'])document.addEventListener(event,()=>queueHistoryPageSave(120));
 window.addEventListener('scroll',()=>queueHistoryPageSave(100),{passive:true});
 $('app').addEventListener('toggle',e=>{
   if(e.target.isConnected&&e.target.matches('.lab-detail-tools details')){
-    labState(renderedRoute).open=labPanelExpanded(e.target);queueHistoryPageSave();
+    labState(renderedRoute).open=labPanelExpanded(e.target);queueHistoryPageSave(420);
   }
 },true);
 window.receiveSheetData=data=>{
@@ -1668,12 +1719,30 @@ window.nogachaApplyJDBTranslations=(data,report,review,families)=>{
   clearPageMotion();++filterSerial;if(pendingRegion)region=pendingRegion;pendingRegion=null;filterAnimations.forEach(a=>a.cancel());filterAnimations=[];
   jdb=next;jdbFamilies=nextFamilies;rebuildUnitIndex();clearRenderCache();renderPreservingSearch();
 };
+// A scheduled bot commit can precede the Pages build. Read main first and
+// retain the most recent validated copy when the direct host is unavailable.
+let labelRequest=null;
+function refreshLabels(){
+ if(labelRequest)return labelRequest;
+ lastLabelCheck=Date.now();
+ labelRequest=bootJson('jdb-translations.json',validOverlay,{rawFirst:true}).then(overlay=>{
+  if(!installOverlay(overlay))return;
+  rebuildUnitIndex();clearRenderCache();
+  if(!refreshPromise){renderPreservingSearch();warmSearch()}
+ }).catch(error=>console.warn('[nogacha] retaining existing names',error)).finally(()=>{labelRequest=null});
+ return labelRequest;
+}
+function checkLabelsOnReturn(){
+ if(loaded&&!document.hidden&&Date.now()-lastLabelCheck>=30*60*1000)refreshLabels();
+}
+document.addEventListener('visibilitychange',checkLabelsOnReturn);
+window.addEventListener('pageshow',checkLabelsOnReturn);
 // Refresh the sheet snapshot without resetting the current page or boot animation.
 function refreshData(){
  if(!loaded)return load();
  if(refreshPromise)return refreshPromise;
  refreshNotice='loading';renderPreservingSearch();
- const wasCached=bootCacheFallbacks.has('data.json');
+ const wasCached=bootCacheFallbacks.has('data.json'),labels=refreshLabels();
  refreshPromise=(async()=>{
   try{
    const data=await SheetSource.load(categories,records,validSheetSnapshot);
@@ -1691,7 +1760,7 @@ function refreshData(){
    if(wasCached)bootCacheFallbacks.add('data.json');
    refreshNotice='error';console.warn('[nogacha] refresh failed',err);
   }finally{
-   refreshPromise=null;renderPreservingSearch();
+   await labels;refreshPromise=null;renderPreservingSearch();warmSearch();
    labToast(refreshNotice==='success'?tr('최신 공략 데이터를 확인했습니다.','最新の攻略データを確認しました。'):tr('갱신하지 못했습니다. 기존 데이터를 유지합니다.','更新できなかったため、現在のデータを保持します。'));
   }
  })();
@@ -1705,13 +1774,13 @@ function load(){
   try{
    render();
    let done=0;const serial=++startupSerial;
-   const get=(path,validate,optional=false)=>bootJson(path,validate).catch(err=>{if(optional)return {};throw err}).then(v=>{if(serial!==startupSerial||loadError)return v;done++;bootStageProgress(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),0,52,done,5);return v});
+   const get=(path,validate,optional=false)=>bootJson(path,validate,{rawFirst:path==='jdb-translations.json'}).catch(err=>{if(optional)return {};throw err}).then(v=>{if(serial!==startupSerial||loadError)return v;done++;bootStageProgress(tr('공략 데이터를 불러오는 중…','攻略データを読み込み中…'),0,52,done,5);return v});
    const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
    const snapshot=Promise.all([
     get('data.json',validSheetSnapshot),
     get('translations.json',object),
     get('unit-families.json',v=>object(v)&&Object.keys(v).length>0),
-    get('jdb-translations.json',v=>object(v?.translations?.maps)&&object(v?.unitFamilies)),
+    get('jdb-translations.json',validOverlay),
     get('player-avatars.json',v=>object(v?.players),true)
    ]);
    const media=Promise.allSettled([
@@ -1721,20 +1790,19 @@ function load(){
    const [data,labels,seed,overlay,avatars]=await snapshot;
    bootOverallProgress(tr('공략 데이터를 정리하는 중…','攻略データを整理中…'),52);
    await bootYieldPaint();
-   curated=labels;jdb=overlay.translations;jdbFamilies=bootMergeFamilies(seed,overlay.unitFamilies);
-   window.NogachaJDBResult={...overlay,unitFamilies:jdbFamilies};
+   curated=labels;familySeed=seed;installOverlay(overlay);lastLabelCheck=Date.now();
    avatarManifest=avatars.players||{};
    bootOverallProgress(tr('공략 데이터를 정리하는 중…','攻略データを整理中…'),60);
    await bootYieldPaint();
    rebuild(data.records);updated=data.updated||'';
    bootOverallProgress(tr('아이콘과 글꼴을 준비하는 중…','アイコンとフォントを準備中…'),68);
    bootMediaProgress('assets',0,1);
-   const artwork=warmRankingArtwork(serial);
+   clearRenderCache();unitRanking();stageRanking();
+   const artwork=Promise.all([warmRankingArtwork(serial),warmSearch()]);
    await media;
    bootOverallProgress(tr('유닛 이미지와 프로필을 준비하는 중…','キャラ画像とプロフィールを準備中…'),95);
    await artwork;
    await bootYieldPaint();
-   clearRenderCache();unitRanking();stageRanking();
    bootOverallProgress(tr('화면을 준비하는 중…','画面を準備中…'),98);
    loaded=true;render();
    await bootPrepareVisibleImages(serial);

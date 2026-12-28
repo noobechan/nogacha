@@ -1,21 +1,21 @@
 ﻿type,category,map,name,reason,candidates
-maps,,わくわくハードワーク,,ambiguous map IDs or locale missing,"[{""id"": 34038, ""count"": 6, ""names"": {""ja"": ""わくわくハードワーク""}}]"
-maps,,ブンガク山岳,,ambiguous map IDs or locale missing,"[{""id"": 34039, ""count"": 6, ""names"": {""ja"": ""ブンガク山岳""}}]"
-stages,零レ,わくわくハードワーク,ワンオペ荒野,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 0, ""names"": {""ja"": ""ワンオペ荒野""}}]"
-stages,零レ,わくわくハードワーク,暗がりオフィス,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 1, ""names"": {""ja"": ""暗がりオフィス""}}]"
-stages,零レ,わくわくハードワーク,幻影休暇村,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 2, ""names"": {""ja"": ""幻影休暇村""}}]"
-stages,零レ,わくわくハードワーク,ザンギョー山,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 3, ""names"": {""ja"": ""ザンギョー山""}}]"
-stages,零レ,わくわくハードワーク,デスク下野営地,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 4, ""names"": {""ja"": ""デスク下野営地""}}]"
-stages,零レ,わくわくハードワーク,禁忌の連勤術,locale missing / ambiguous ID,"[{""id"": 34038, ""index"": 5, ""names"": {""ja"": ""禁忌の連勤術""}}]"
-stages,零レ,ブンガク山岳,プロローグ案内所,locale missing / ambiguous ID,"[{""id"": 34039, ""index"": 0, ""names"": {""ja"": ""プロローグ案内所""}}]"
-stages,零レ,ブンガク山岳,びんびんフラッグ,locale missing / ambiguous ID,"[{""id"": 34039, ""index"": 1, ""names"": {""ja"": ""びんびんフラッグ""}}]"
-stages,零レ,ブンガク山岳,ご都合主義の泉,locale missing / ambiguous ID,"[{""id"": 34039, ""index"": 2, ""names"": {""ja"": ""ご都合主義の泉""}}]"
-stages,零レ,ブンガク山岳,クライマックス広場,locale missing / ambiguous ID,"[{""id"": 34039, ""index"": 3, ""names"": {""ja"": ""クライマックス広場""}}]"
-stages,零レ,ブンガク山岳,どんでん返しの坂,locale missing / ambiguous ID,"[{""id"": 34039, ""index"": 4, ""names"": {""ja"": ""どんでん返しの坂""}}]"
-stages,零レ,ブンガク山岳,エンディングゲート,locale missing / ambiguous ID,"[{""id"": 34039, ""index"": 5, ""names"": {""ja"": ""エンディングゲート""}}]"
-units,,,脱獄ちび,requires alias review / unavailable locale,"[{""id"": 885, ""form"": 1, ""jp"": ""脱獄ちびネコアーマー"", ""kr"": null, ""en"": null, ""score"": 0.77}, {""id"": 885, ""form"": 2, ""jp"": ""脱獄ちびネコアーマー"", ""kr"": null, ""en"": null, ""score"": 0.77}, {""id"": 885, ""form"": 0, ""jp"": ""監獄ちびネコ"", ""kr"": null, ""en"": null, ""score"": 0.6}, {""id"": 374, ""form"": 0, ""jp"": ""ちび桜"", ""kr"": ""꼬마 사쿠라"", ""en"": ""Li'l Sakura"", ""score"": 0.571}, {""id"": 750, ""form"": 0, ""jp"": ""ちび薫"", ""kr"": ""꼬맹이 카미야 카오루"", ""en"": ""Li'l Kaoru"", ""score"": 0.571}]"
+localeGaps,,,わくわくハードワーク,kr/en/tw,[]
+localeGaps,零レ,わくわくハードワーク,ワンオペ荒野,kr/en/tw,[]
+localeGaps,零レ,わくわくハードワーク,暗がりオフィス,kr/en/tw,[]
+localeGaps,零レ,わくわくハードワーク,幻影休暇村,kr/en/tw,[]
+localeGaps,零レ,わくわくハードワーク,ザンギョー山,kr/en/tw,[]
+localeGaps,零レ,わくわくハードワーク,デスク下野営地,kr/en/tw,[]
+localeGaps,零レ,わくわくハードワーク,禁忌の連勤術,kr/en/tw,[]
+localeGaps,,,ブンガク山岳,kr/en/tw,[]
+localeGaps,零レ,ブンガク山岳,プロローグ案内所,kr/en/tw,[]
+localeGaps,零レ,ブンガク山岳,びんびんフラッグ,kr/en/tw,[]
+localeGaps,零レ,ブンガク山岳,ご都合主義の泉,kr/en/tw,[]
+localeGaps,零レ,ブンガク山岳,クライマックス広場,kr/en/tw,[]
+localeGaps,零レ,ブンガク山岳,どんでん返しの坂,kr/en/tw,[]
+localeGaps,零レ,ブンガク山岳,エンディングゲート,kr/en/tw,[]
 localeGaps,,,狂乱のネコ降臨,tw,[]
 localeGaps,開眼,開眼のにゃんこカート襲来！,カート進化への道 超激ムズ,tw,[]
+localeGaps,,,脱獄ちび,kr/en/tw,[]
 localeGaps,コラボ,ワルプルギスの夜,舞台装置の魔女 XX週目,en/tw,[]
 localeGaps,他,蜜江と聖者,聖おねえさん 超極ムズ,en,[]
 localeGaps,他,宇宙編3章ゾンビ,宇宙編3章ゾンビ[フィリバスター],en/tw,[]

@@ -61,12 +61,12 @@ assert.equal((multi.match(/data-crown/g)||[]).length,3);
 assert.match(multi,/value="1" aria-pressed="true"/);
 assert.doesNotMatch(multi,/record-crown|value="0"|value="4"/);
 const preview=run("previewLineup({slots:7,units:['不明']})");
-assert.equal((preview.match(/unit-icon-placeholder/g)||[]).length,1);
-assert.doesNotMatch(preview,/has-more/);
+assert.equal((preview.match(/unit-icon-unknown/g)||[]).length,7);
+assert.match(preview,/has-more fade-end/);
 const full=run("previewLineup({slots:7,units:[...units.keys()].filter(isUnit).slice(0,7)})");
 assert.equal((full.match(/unit-icon-placeholder/g)||[]).length,7);
 assert.match(full,/has-more fade-end/);
-assert.doesNotMatch(preview,/\+4|<img/);
+assert.doesNotMatch(preview,/\+4|jarjarblink/);
 assert.doesNotMatch(run("previewLineup({slots:3,units:['不明']})"),/has-more/);
 assert.match(run("previewEntry([...stages.keys()][0],1)"),/<\/a><span class="preview-team/);
 assert.equal(run("searchCount('stage',{id:'missing'})"),'—');
@@ -186,4 +186,32 @@ if(process.env.NOGACHA_FIXTURES){
   }
   console.log('PASS: live dataset fixtures');
  })().catch(e=>{console.error(e);process.exitCode=1});
+}
+
+// A scheduled upload can introduce another locale and a never-used family
+// at the same time. Old English fallbacks must not mask published names.
+{
+ const fresh=JSON.parse(JSON.stringify(overlay));
+ const key=run('stages.keys().next().value'),first=run('stages.get(stages.keys().next().value).row');
+ fresh.report.generatedUtc='2099-01-01T00:00:00Z';
+ fresh.translations.stages[key].en='New official stage';
+ fresh.translations.maps[first.map].en='New official map';
+ const unit=fresh.unitCatalog['catalog:0'];
+ unit.final.en='New official form';
+ unit.aliases.push('New official form');
+ fresh.unitCatalog['catalog:1092']={id:1092,rarity:1,final:{ja:'未使用',en:'Test edition cat'},icons:{en:'uni1092_c00.png'},locales:['ja','en'],aliases:['未使用','Test edition cat']};
+ context.fresh=fresh;
+ const stats=run("records.length+'|'+stageRanking().length+'|'+unitRanking().filter(x=>x.entry.count).length");
+ assert(run('validOverlay(fresh)&&installOverlay(fresh)'));
+ run("rebuildUnitIndex();clearRenderCache();lang='en';location.hash='#/'");
+ assert.equal(run('stageLabel(stages.values().next().value.row)'),'New official stage');
+ assert.equal(run('mapLabel(stages.values().next().value.row)'),'New official map');
+ assert.equal(run("unitLabel('catalog:0')"),'New official form');
+ assert(run("searchResults('unit','Test edition cat').direct.some(x=>x.id==='catalog:1092'&&x.rank===null)"));
+ assert(run("searchResults('stage','New official stage').direct.length>0"));
+ assert(run("unitDetail('catalog:1092').includes('uni1092_c00.png')"));
+ assert.equal(run("records.length+'|'+stageRanking().length+'|'+unitRanking().filter(x=>x.entry.count).length"),stats);
+ assert(!run('installOverlay(overlay)'));
+ assert(run("unitRanking().every(({id,entry})=>entry.count===Array.from(entry.byCategory.values()).reduce((a,b)=>a+b,0))"));
+ console.log('PASS: published locale replaces fallback, stale overlay rejected, ranking counts unchanged');
 }

@@ -411,7 +411,6 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-s
  .lab-home-card>.lab-tool-copy strong{font-size:14px}
  .lab-home-card>.lab-tool-copy small{font-size:12px}
  .lab-rank-filter,.lab-rank-filter:has(>.lab-field:only-child){margin-block:14px 0}
- .lab-detail-tools .lab-body-clip{contain:layout}
  .lab-inline-option{padding-inline:13px}
 }
 @media(max-width:800px){
@@ -421,8 +420,8 @@ html[lang="ko"] .lab-home-card:first-child>.lab-tool-copy>small{padding-inline-s
  #lab-results{scroll-margin-top:calc(58px + env(safe-area-inset-top,0px))}
 }
 
-/* Animate the track to its natural height, including the last action margin. */
-.lab-detail-tools .lab-body-clip{display:grid;grid-template-rows:1fr;overflow-anchor:none}
+/* Keep controls at natural size throughout the compositor reveal. */
+.lab-detail-tools .lab-body-clip{display:grid;grid-template-rows:1fr;contain:layout;overflow-anchor:none}
 .lab-detail-tools .lab-body-clip>.lab-body{min-height:0;overflow:hidden;padding-top:0;display:flow-root}
 .lab-detail-tools .lab-body>.lab-fields{padding-top:15px}
 .lab-detail-tools details.lab-panel>summary:after{transition-duration:.376s}

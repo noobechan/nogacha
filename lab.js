@@ -87,6 +87,8 @@ function labListAnimate(before){
   }
  }
 }
+// Lay out the panel once at its natural height. Only the reveal boundary
+// and the position of the following content change during playback.
 const labPanelAnimations=new WeakMap();
 function labPanelExpanded(panel){return panel.dataset.labExpanded===undefined?panel.open:panel.dataset.labExpanded==='true'}
 function labTogglePanel(panel,next=!labPanelExpanded(panel)){
@@ -94,48 +96,41 @@ function labTogglePanel(panel,next=!labPanelExpanded(panel)){
  if(!clip||next===labPanelExpanded(panel))return;
  const running=labPanelAnimations.get(panel);
  labState(renderedRoute).open=next;
- if(reducedMotion.matches||typeof clip.animate!=='function'||typeof requestAnimationFrame!=='function'){
-  labPanelAnimations.delete(panel);
-  if(running){cancelAnimationFrame(running.frame);running.motion.cancel()}
-  delete panel.dataset.labExpanded;panel.open=next;queueHistoryPageSave();return;
- }
  panel.dataset.labExpanded=String(next);
- queueHistoryPageSave();
- if(running){running.direction*=-1;return}
+ queueHistoryPageSave(420);
+ if(reducedMotion.matches||typeof panel.animate!=='function'||!CSS.supports('clip-path','inset(0 round 10px)')){
+  if(running)running.finish();
+  else{panel.open=next;delete panel.dataset.labExpanded}
+  return;
+ }
+ if(running){for(const a of running.motions)a.reverse();return}
  panel.open=true;
- // Keep the original easing, but advance the layout track on painted frames.
- // A slow frame while a large detail list mounts must not skip the whole reveal.
- const rows=next?['0fr','1fr']:['1fr','0fr'];
- const duration=next?376:328;
- const motion=clip.animate(rows.map(gridTemplateRows=>({gridTemplateRows})),{
-  duration,easing:'cubic-bezier(.20,.70,.25,1)',fill:'both'
- });
- motion.pause();motion.currentTime=0;
- const run={motion,direction:1,frame:0};
- labPanelAnimations.set(panel,run);
- let last=performance.now(),time=0;
- const tick=now=>{
-  if(labPanelAnimations.get(panel)!==run)return;
-  // A reversed easing curve is fastest near zero. Taper the last steps so
-  // immediately tapping again also lands softly on the resting height.
-  const cap=run.direction<0?Math.min(32,Math.max(.35,time*.5)):32;
-  const step=Math.max(0,Math.min(now-last,cap));
-  last=now;
-  time=Math.max(0,Math.min(duration,time+run.direction*step));
-  const ended=run.direction>0?time===duration:time===0;
-  if(!ended&&panel.isConnected&&!reducedMotion.matches){
-   motion.currentTime=time;
-   run.frame=requestAnimationFrame(tick);
-   return;
-  }
-  // Rest on the identical grid track, without measuring zoomed CSS pixels.
+ const tools=panel.parentElement,list=tools.nextElementSibling,footer=panel.closest('.wrap')?.querySelector('.footer');
+ // CSS pixels, not the zoomed viewport rectangle (mobile .wrap uses zoom).
+ const height=parseFloat(getComputedStyle(clip).height);
+ if(!height){panel.open=next;delete panel.dataset.labExpanded;return}
+ const radius=getComputedStyle(panel).borderRadius;
+ const options={duration:next?376:328,easing:'cubic-bezier(.20,.70,.25,1)',fill:'both'};
+ const frames=(from,to)=>next?[from,to]:[to,from];
+ const reveal=panel.animate(frames({clipPath:'inset(0 0 '+height+'px 0 round '+radius+')'},
+  {clipPath:'inset(0 0 0px 0 round '+radius+')'}),options);
+ const motions=[reveal];
+ for(const element of [list,footer]){
+  if(!element)continue;
+  motions.push(element.animate(frames({transform:'translate3d(0,-'+height+'px,0)'},{transform:'translate3d(0,0px,0)'}),options));
+ }
+ const finish=()=>{
+  if(labPanelAnimations.get(panel)?.finish!==finish)return;
   labPanelAnimations.delete(panel);
   panel.open=labPanelExpanded(panel);
   delete panel.dataset.labExpanded;
-  motion.cancel();
-  if(panel.isConnected)queueHistoryPageSave();
+  for(const motion of motions)motion.cancel();
+  window.removeEventListener('resize',finish);
  };
- run.frame=requestAnimationFrame(tick);
+ labPanelAnimations.set(panel,{motions,finish});
+ reveal.onfinish=finish;
+ reveal.oncancel=finish;
+ window.addEventListener('resize',finish,{once:true});
 }
 
 document.addEventListener('click',e=>{
@@ -299,13 +294,13 @@ function labHistory(){
   '<small>'+esc(tr('스테이지, 유닛 또는 플레이어를 열면 여기에 표시됩니다.','ステージ・キャラ・プレイヤーを開くとここに表示されます。','Stages, units and players you open will appear here.'))+'</small>'+
   '<a class="lab-action" href="'+href('tools','combo')+'">'+esc(tr('공략 찾아보기','攻略を探す','Find clears'))+'</a></div>';
 }
-function labPlayerView(scope){const cats=labCategories(labState({view:'players',key:'',star:''}).category),subset=scope==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;if(!cats.length)return null;let last=-1,rank=0;return subset.map(p=>({...p,count:p.posts.filter(r=>labCategoryMatch(r.category,cats)).length})).filter(p=>p.count>0).sort((a,b)=>b.count-a.count||Number(KOREAN_PLAYERS.has(b.key))-Number(KOREAN_PLAYERS.has(a.key))||a.name.localeCompare(b.name)).map((p,i)=>{if(p.count!==last){last=p.count;rank=i+1}return {...p,rank}})}
+function labPlayerView(scope){const cats=labCategories(labState({view:'players',key:'',star:''}).category),subset=scope==='kr'?players.filter(p=>KOREAN_PLAYERS.has(p.key)):players;if(!cats.length)return null;let last=-1,rank=0;return subset.map(p=>({...p,count:p.posts.filter(r=>cats.includes(r.category)).length})).filter(p=>p.count>0).sort((a,b)=>b.count-a.count||Number(KOREAN_PLAYERS.has(b.key))-Number(KOREAN_PLAYERS.has(a.key))||a.name.localeCompare(b.name)).map((p,i)=>{if(p.count!==last){last=p.count;rank=i+1}return {...p,rank}})}
 function labStageRanking(){
  const f=labState({view:'decks',key:'',star:''}),cats=labCategories(f.category);
  let ranked=stageRanking();
  if(cats.length){
   let prev=null,rank=0;
-  ranked=ranked.filter(({g})=>labCategoryMatch(g.row.category,cats)).map(({g},i)=>{
+  ranked=ranked.filter(({g})=>cats.includes(g.row.category)).map(({g},i)=>{
    if(g.best.slots!==prev){prev=g.best.slots;rank=i+1}
    return {g,rank};
   });
@@ -337,10 +332,14 @@ function labDetail(r=locationRoute(),animate=false){const before=animate?labList
 function labUnitRanking(){
  const cat=labCategories(labState({view:'units',key:'',star:''}).category);
  if(!cat.length)return unitRanking();
- const m=new Map();
- for(const x of records)if(validRecord(x)&&cat.includes(x.category))for(const u of recordUnitKeys(x.units).filter(isUnit))m.set(u,(m.get(u)||0)+1);
+ const selected=new Set(cat);
+ const countFor=u=>{
+  const counts=units.get(u).byCategory;
+  let count=0;for(const key of selected)count+=counts.get(key)||0;
+  return count;
+ };
  let last=-1,rank=0;
- return [...units.keys()].map(u=>[u,m.get(u)||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([id,count],i)=>{if(count!==last){last=count;rank=i+1}return {id,entry:{count},rank:count?rank:null}});
+ return [...units.keys()].map(u=>[u,countFor(u)]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([id,count],i)=>{if(count!==last){last=count;rank=i+1}return {id,entry:{count},rank:count?rank:null}});
 }
 function labPlayerPosts(p,f){return labSort(p.posts.filter(labPredicate(f)),f.sort||'recent')}
 function labInitialDetail(c,r){

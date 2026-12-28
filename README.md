@@ -18,6 +18,15 @@ When changing static assets, keep versioned resource URLs in index.html and the 
 
 The PNG and WebP files in `assets/categories` are the original artwork. To rebuild the high-density SVG display files, run `node scripts/build-category-icons.cjs` with `sharp` installed (tested with 0.35.6). Only the build uses this package.
 
+## Automatic names and unit eligibility
+
+The existing JDB workflow checks for changes at minutes 08 and 38 of each hour (UTC). GitHub may delay scheduled runs. Run `python build_jdb_translations.py` to reproduce the update. It reads the sheet snapshot and writes the labels, eligibility list and unit forms together to `jdb-translations.json`. The browser checks the published branch on startup, manual refresh and return to the site after 30 minutes. It keeps the newest validated snapshot locally.
+
+- JDB map IDs and stage positions, or unit IDs and evolution forms, join the JA, KR, EN and TW tables. A name in only one language is enough to retain an identity. A new locale becomes searchable on the next successful refresh. User corrections take precedence and old forms stay searchable.
+- `unit-catalog.js` and `unit-catalog-audit.json` are the historical baseline. See `jdb-report.json` for the live counts, evidence for additions and exclusions from the baseline. A zero-use family receives no rank. The original clears remain unchanged.
+- [JDB](https://github.com/JarJarBlink/JDB) supplies normal, event and rare capsule pools, missions and Cat Food unlocks. [Battle Cats DB](https://battlecats-db.com/unit/list/unlock/character-sale.html) supplies sale, stage, login and exploration lists. [Battle Cats Info](https://github.com/battlecatsinfo/battlecatsinfo.github.io/blob/master/data/cat.tsv) supplies regional unlocks and external promotion flags. An independently verified free in-game path can qualify an old promotional unit. Explicit exclusions, rare pools, rare-draw bonuses and paid sales are blocked.
+- New IDs without positive evidence go into `jdb-review.csv` and are reevaluated on each run. Unknown IDs, invalid forms and numeric placeholders never qualify by rarity alone. An unavailable eligibility feed preserves the previous approved list and emits an Actions warning. Missing source translations retain a known label for the same ID or use the available language.
+
 ## Rights and corrections
 
 This is an unofficial fan project, not affiliated with PONOS. Game assets, player posts, avatars, fonts and third-party datasets remain subject to their respective rights. Attribution is not permission; redistribution and reuse permissions must be confirmed separately. No general license for this repository is granted by this notice. Report corrections and takedown requests via GitHub Issues; avoid posting personal information in public issues.

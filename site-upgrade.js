@@ -52,13 +52,16 @@ function formatStageLabel(value) {
 }
 function stageLabel(r) {
   if(lang==='en')return formatStageLabel(translated('stages',stageKey(r),'en')||r.names?.en||Reference.stages[stageKey(r)]||r.stage);
-  const label=lang === 'jp' ? (JP_STAGE_OVERRIDES[stageKey(r)]||r.stage) : correctKrLabel(manual.translations.stages[stageKey(r)]?.kr ||
-    r.names?.kr || translated('stages',stageKey(r)) || r.stage);
+  const key=stageKey(r),regional=window.NogachaJDBResult?.meta?.stages?.[key]?.rule==='regional-pair';
+  const label=lang === 'jp' ? (JP_STAGE_OVERRIDES[key]||(regional&&translated('stages',key,'ja'))||r.stage) :
+    correctKrLabel(manual.translations.stages[key]?.kr || (r.names?.kr!==r.stage&&r.names?.kr) ||
+      translated('stages',key) || r.stage);
   return formatStageLabel(label);
 }
 function mapLabel(r) {
-  if(lang==='en')return Reference.maps[r.map]||translated('maps',mapKey(r),'en')||translated('maps',r.map,'en')||r.map;
-  return lang === 'jp' ? r.map : manual.translations.maps[r.map]?.kr ||
+  if(lang==='en')return translated('maps',mapKey(r),'en')||translated('maps',r.map,'en')||Reference.maps[r.map]||r.map;
+  if(lang==='jp')return window.NogachaJDBResult?.meta?.maps?.[r.map]?.rule==='regional-pair'?translated('maps',r.map,'ja')||r.map:r.map;
+  return manual.translations.maps[r.map]?.kr ||
     translated('maps',mapKey(r)) || translated('maps',r.map) || r.map;
 }
 function valueLabel(v) {
@@ -66,7 +69,8 @@ function valueLabel(v) {
   return (lang === 'kr' && ({'推定':'추정','不明':'불명'})[v]) || v || '—';
 }
 // Group only verified identical JDB IDs. Unknown source keys remain separate.
-const unitCatalog=()=>window.NogachaUnitCatalog||{};
+let syncedCatalog=null;
+const unitCatalog=()=>syncedCatalog||window.NogachaUnitCatalog||{};
 const correctedUnitKey=u=>['キュウべぇ','キュゥべえ','キュゥべえ＆ネコ','キュウべぇ＆ネコ','큐베&고양이','catalog:293'].includes(u)?'タンクキュウべぇ':u;
 function unitFamily(u){u=correctedUnitKey(u);return jdbFamilies[u]||unitCatalog()[u]||unitCatalog()['catalog:'+UNIT_SEARCH_ALIAS_IDS[u]];}
 function unitIdentity(u){const id=unitFamily(u)?.id;return Number.isInteger(id)&&id>=0?'id:'+id:'raw:'+u}
@@ -74,10 +78,10 @@ function canonicalUnit(u){u=correctedUnitKey(u);return unitRepresentatives.get(u
 function unitLabel(u) {
   u=canonicalUnit(u);
   const locale=lang==='jp'?'ja':'kr', family=unitFamily(u);
-  if(lang==='en')return Reference.units[family?.id]?.at(-1)||translated('units',u,'en')||
-    (u==='脱獄ちび'?"Prison Break Li'l Cat":family?.final?.ja||valueLabel(u));
+  if(lang==='en')return family?.final?.en||Reference.units[family?.id]?.at(-1)||translated('units',u,'en')||
+    (u==='脱獄ちび'?"Prison Break Li'l Cat":family?.final?.ja||family?.final?.kr||family?.final?.tw||valueLabel(u));
   const fixed=manual.translations.units?.[u]?.[locale];
-  const label=fixed || family?.final?.[locale] || family?.final?.ja || family?.final?.kr || translated('units',u,locale) || valueLabel(u);
+  const label=fixed || family?.final?.[locale] || family?.final?.ja || family?.final?.kr || family?.final?.en || family?.final?.tw || translated('units',u,locale) || valueLabel(u);
   return locale==='kr'?correctKrLabel(label):label;
 }
 // Community and user-supplied aliases, keyed by stable JDB unit ID. Search only; never changes labels or rankings.
@@ -347,13 +351,14 @@ function rebuildUnitIndex(){
   }
   for(const r of records)if(validRecord(r)){
     for(const u of new Set(r.units.filter(isUnit).map(canonicalUnit))){
-      if(!units.has(u))units.set(u,{count:0,stages:new Set(),stageCrowns:new Map()});
+      if(!units.has(u))units.set(u,{count:0,stages:new Set(),stageCrowns:new Map(),byCategory:new Map()});
       const entry=units.get(u),key=stageKey(r);entry.count++;entry.stages.add(key);
+      entry.byCategory.set(r.category,(entry.byCategory.get(r.category)||0)+1);
       if(!entry.stageCrowns.has(key))entry.stageCrowns.set(key,new Set());
       entry.stageCrowns.get(key).add(Number(r.crown)||1);
     }
   }
-  for(const u of Object.keys(unitCatalog())){const key=canonicalUnit(u);if(!units.has(key))units.set(key,{count:0,stages:new Set(),stageCrowns:new Map()});}
+  for(const u of Object.keys(unitCatalog())){const key=canonicalUnit(u);if(!units.has(key))units.set(key,{count:0,stages:new Set(),stageCrowns:new Map(),byCategory:new Map()});}
 }
 // Sorting and filtering repeatedly ask for the same sheet dates.
 const dateValues=new Map();

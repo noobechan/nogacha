@@ -8,6 +8,7 @@ Requires Python 3.11+ and internet access for initial download.
 from __future__ import annotations
 
 import csv
+import jdb_catalog as catalog
 import json
 import re
 import time
@@ -40,17 +41,32 @@ def normalize(value):
 
 def usable(value):
     s = str(value or '').strip()
-    return bool(s and s not in {'＠','@','?','-'} and not re.fullmatch(r'\d{3,}-\d\d', s))
+    return bool(s and s not in {'＠','@','?','-'} and not re.fullmatch(r'\d{3,}[-_]\d{1,2}', s))
 
 
-def download(locale, path):
-    last_error = None
+def read_url(url):
+    req = urllib.request.Request(url, headers={'User-Agent': 'Nogacha-JDB-Translation/1.0'})
+    with urllib.request.urlopen(req, timeout=22) as resp:
+        return resp.read().decode('utf-8-sig')
+
+
+def jdb_revision():
+    # Pin all names and pool tables to the same revision when GitHub is available.
+    try:
+        rev = json.loads(read_url('https://api.github.com/repos/JarJarBlink/JDB/commits/main'))['sha']
+        if re.fullmatch(r'[0-9a-f]{40}', rev):
+            return rev
+    except (OSError, ValueError, KeyError):
+        pass
+    return 'main'
+
+
+def download(locale, path, revision='main'):
     for base in BASES:
-        url = base + locale + '/' + path
+        url = base.replace('main/', revision + '/') + locale + '/' + path
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': 'Nogacha-JDB-Translation/0.5'})
-            with urllib.request.urlopen(req, timeout=40) as resp:
-                return json.load(resp)
+            text = read_url(url)
+            return json.loads(text) if path.endswith('.json') else text
         except (OSError, ValueError) as ex:
             last_error = ex
     raise RuntimeError(f'Cannot fetch JDB resource {locale}/{path}: {last_error}')
@@ -144,7 +160,7 @@ def unit_guesses(raw, candidates):
 
 
 def build(records, file_map, udata, aliases=None, alias_reviews=None,
-          map_aliases=None, stage_aliases=None, manual=None):
+          map_aliases=None, stage_aliases=None, manual=None, previous=None):
     manual=manual or {}
     aliases=aliases or {}
     alias_reviews=alias_reviews or {}
@@ -185,7 +201,7 @@ def build(records, file_map, udata, aliases=None, alias_reviews=None,
             common=locale_consensus(options)
             if any(common.get(cc) for cc in ('kr','en','tw')):
                 chosen={**options[0],'names':common,'consensus':True}
-        if chosen and any(chosen['names'].get(cc) for cc in ('kr','en','tw')):
+        if chosen and chosen['names']:
             trans['maps'][map_jp]=chosen['names']
             meta['maps'][map_jp]={'id':chosen['id'],'rule':'locale-consensus-map' if chosen.get('consensus') else 'exact-map'}
             missing=[cc for cc in ('kr','en','tw') if not chosen['names'].get(cc)]
@@ -213,7 +229,7 @@ def build(records, file_map, udata, aliases=None, alias_reviews=None,
                 common=locale_consensus(found)
                 if any(common.get(cc) for cc in ('kr','en','tw')):
                     stage={**found[0],'names':common,'consensus':True}
-            if stage and any(stage['names'].get(cc) for cc in ('kr','en','tw')):
+            if stage and stage['names']:
                 trans['stages'][key]=stage['names']
                 meta['stages'][key]={'id':stage['id'],'index':stage['index'],'rule':'locale-consensus-stage' if stage.get('consensus') else 'exact-stage'}
                 missing=[cc for cc in ('kr','en','tw') if not stage['names'].get(cc) and not r.get('names',{}).get(cc)]
@@ -223,6 +239,36 @@ def build(records, file_map, udata, aliases=None, alias_reviews=None,
                 review['stages'].append({'category':r['category'],'map':r['map'],'stage':r['stage'],
                    'reason':'JP stage not found' if not found else 'locale missing / ambiguous ID',
                    'candidates':found[:5]})
+
+    # For a regional first release, pair the map AND stage in the same
+    # edition. Never attach a JP label using a shared stage title alone.
+    for key, r in {'|'.join((r['category'],r['map'],r['stage'])):r for r in records}.items():
+        if key in trans['stages'] or not normalize(r['stage']):
+            continue
+        hits=set()
+        parent=meta['maps'].get(r['map'],{}).get('id')
+        for cc in CC[1:]:
+            for mid, label in m_names[cc].items():
+                if parent is not None and parent != mid:
+                    continue
+                if not usable(label) or normalize(label)!=normalize(r['map']):
+                    continue
+                for pos, name in enumerate(stage_parts(file_map[cc],cc,mid,cache)):
+                    if usable(name) and normalize(name)==normalize(r['stage']):
+                        hits.add((mid,pos))
+        if len(hits)!=1:
+            continue
+        mid,pos=hits.pop()
+        local=safe_names({cc: (stage_parts(file_map[cc],cc,mid,cache)+['']*(pos+1))[pos] for cc in CC})
+        trans['stages'][key]=local
+        meta['stages'][key]={'id':mid,'index':pos,'rule':'regional-pair'}
+        trans['maps'].setdefault(r['map'],safe_names({cc:m_names[cc].get(mid) for cc in CC}))
+        meta['maps'].setdefault(r['map'],{'id':mid,'rule':'regional-pair'})
+        missing=[cc for cc in CC if cc not in local and not r.get('names',{}).get(cc)]
+        if missing:
+            review['localeGaps'].append({'kind':'stage','category':r['category'],'map':r['map'],
+                                        'name':r['stage'],'missing':missing})
+    review['maps']=[row for row in review['maps'] if row['map'] not in trans['maps']]
 
     # A stage can reappear in different maps (advent, carnivals, combined challenges).
     # Reuse a cross-map localization ONLY if all same-JP-name JDB occurrences have
@@ -280,7 +326,7 @@ def build(records, file_map, udata, aliases=None, alias_reviews=None,
             continue
         local=safe_names({cc:(stage_parts(file_map[cc],cc,mid,cache)+['']*(position+1))[position]
                           for cc in CC})
-        if any(local.get(cc) for cc in ('kr','en','tw')):
+        if local:
             trans['stages'][key]=local
             meta['stages'][key]={'id':mid,'index':position,'rule':'curated-stage-alias'}
     # Any cases resolved by safe cross-map reuse are no longer unmatched entries.
@@ -288,18 +334,24 @@ def build(records, file_map, udata, aliases=None, alias_reviews=None,
                       if '|'.join((x['category'],x['map'],x['stage'])) not in trans['stages']]
 
     by_id={cc:{int(x['id']):x for x in udata[cc]} for cc in CC}
-    exact=defaultdict(list)
+    exact,regional=defaultdict(list),defaultdict(list)
     all_units=[]
-    for e in udata['ja']:
-        id=int(e['id'])
-        for index, form in enumerate(e.get('forms', [])):
-            name=form.get('name')
-            if not usable(name):
-                continue
-            localized=safe_names({cc: next((v.get('name') for i, v in enumerate(by_id.get(cc,{}).get(id,{}).get('forms',[]))
-                                            if i==index),'') for cc in CC})
-            entry={'id':id,'form':index,'jp':name,'names':localized}
-            exact[normalize(name)].append(entry)
+    for uid in sorted(set().union(*by_id.values())):
+        # Match by form code when present, including regions with fewer forms.
+        forms=defaultdict(dict)
+        for cc in CC:
+            for i, form in enumerate(by_id[cc].get(uid,{}).get('forms',[])):
+                name,code=form.get('name'),form.get('form')
+                if not usable(name) or form.get('valid') is False:
+                    continue
+                idx=('f','c','s','u').index(code) if code in ('f','c','s','u') else i
+                forms[idx][cc]=name.strip()
+        for index,localized in forms.items():
+            entry={'id':uid,'form':index,'jp':localized.get('ja',''),'names':localized}
+            if entry['jp']:
+                exact[normalize(entry['jp'])].append(entry)
+            for name in set(normalize(v) for k,v in localized.items() if k!='ja'):
+                regional[name].append(entry)
             all_units.append(entry)
     source_units={v.strip() for r in records for cell in r.get('units',[]) for v in re.split(r'[,，]',cell) if usable(v) and v.strip() not in REGION_ONLY}
     for unit in sorted(source_units):
@@ -315,18 +367,35 @@ def build(records, file_map, udata, aliases=None, alias_reviews=None,
             aid, af = aliases[unit]
             matched=next((x for x in all_units if x['id']==aid and x['form']==af),None)
             if matched: rule='reviewed-alias-unit'
+        if not matched and not candidates and n and len(regional[n])==1:
+            matched=regional[n][0]
+            rule='regional-exact-unit'
         if not matched and not candidates and len(n)>=4:
             subs=[x for x in all_units if n in normalize(x['jp'])]
             if len(subs)==1:
                 matched=subs[0];rule='unique-substring-unit'
-        if matched and matched['names'].get('ja'):
+        if matched and matched['names']:
             trans['units'][unit]=matched['names']
             meta['units'][unit]={'id':matched['id'],'nameIndex':matched['form'],'rule':rule}
-            missing=[cc for cc in ('kr','en','tw') if not matched['names'].get(cc)]
+            missing=[cc for cc in CC if not matched['names'].get(cc)]
             if missing: review['localeGaps'].append({'kind':'unit','name':unit,'missing':missing})
         else:
             review['units'].append({'unit':unit,'reason':'requires alias review / unavailable locale',
                                     'candidates':unit_guesses(unit,all_units)})
+    # A delayed regional upload may temporarily blank a locale. Carry over
+    # published values only for the same verified map/stage/character form.
+    for kind, entries in (previous or {}).get('meta', {}).items():
+        if kind not in meta:
+            continue
+        for key, old in entries.items():
+            current=meta[kind].get(key)
+            if not current or 'id' not in current or old.get('manualKr'):
+                continue
+            if any(current.get(k)!=old.get(k) for k in ('id','index','nameIndex')):
+                continue
+            for cc, label in previous['translations'][kind].get(key, {}).items():
+                if usable(label):
+                    trans[kind][key].setdefault(cc, label)
     source_keys_by_kind={'maps':set(grouped),'stages':source_keys,'units':source_units}
     for kind, entries in manual.get('translations',{}).items():
         for key, names in entries.items():
@@ -373,39 +442,62 @@ def build(records, file_map, udata, aliases=None, alias_reviews=None,
     result['report']={'source':'https://github.com/JarJarBlink/JDB',
                       'generatedUtc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),
                       'rows':len(records),'mapCount':len(grouped),'unitCount':len(source_units),
-                      'stageCount':len({'|'.join((r['category'],r['map'],r['stage'])) for r in valid}),
+                      'stageCount':len(source_keys),'recordedStageCount':len(unique_stages),
                       'manualVersion':manual.get('version'), 'excludedCount':{k:len(v & source_keys_by_kind[k]) for k,v in excluded.items()},
                       'mapsMatched':len(trans['maps']),'stagesMatched':len(trans['stages']),
                       'unitsMatched':len(trans['units']),'before':before,'after':after,'coverage':coverage,
                       'reviewCount':{k:len(v) for k,v in review.items()}}
-    families={}
+    result['unitFamilies'] = {}
     for key, match in meta['units'].items():
-        if 'id' not in match: continue
-        final, alias_names, icons = {}, [], {}
-        for locale in ('ja','kr'):
-            for form in by_id.get(locale,{}).get(match['id'],{}).get('forms',[]):
-                name=form.get('name')
-                if form.get('valid') is False or not usable(name): continue
-                final[locale]=name.strip()
-                code=form.get('form')
-                if code in ('f','c','s','u'): icons[locale]=f"uni{match['id']:03d}_{code}00.png"
-                else: icons.pop(locale,None)
-                if name.strip() not in alias_names: alias_names.append(name.strip())
-        if 'ja' in final:
-            families[key]={'id':match['id'],'final':final,'aliases':alias_names,'icons':icons}
-            rarity=by_id['ja'].get(match['id'],{}).get('rarity')
-            if isinstance(rarity,int) and 0<=rarity<=5: families[key]['rarity']=rarity
-    result['unitFamilies']=families
+        if 'id' in match:
+            family = catalog.official_family(match['id'], by_id, usable)
+            if family:
+                result['unitFamilies'][key] = family
     return result
 
 
+def attach_catalog(out, udata, prior, sources):
+    seed, denied = catalog.seed_data()
+    regions = {cc: {int(row['id']): row for row in udata[cc]} for cc in CC}
+    families = {uid: f for uid in set().union(*regions.values())
+                if (f := catalog.official_family(uid, regions, usable))}
+    previous = prior.get('unitCatalog', {})
+    # A source outage must never reintroduce an already rejected seed entry.
+    if sources is None:
+        if not previous:
+            raise RuntimeError('Cannot initialize a catalog without acquisition evidence')
+        entries = {key: catalog.merge_family(old, families[old['id']]) if old['id'] in families else old
+                   for key, old in previous.items()}
+        report = prior['report']['catalog']
+        pending = prior['review']['catalog']
+    else:
+        entries, report, pending = catalog.compile_catalog(families, seed, previous, denied, sources)
+    if len(entries) < max(300, len(previous) * .92):
+        raise RuntimeError('Unexpected catalog shrinkage, retaining last good snapshot')
+    out['unitCatalog'] = entries
+    out['report']['catalog'] = report
+    out['review']['catalog'] = pending
+    out['report']['reviewCount']['catalog'] = len(pending)
+    for key, family in out['unitFamilies'].items():
+        entry = entries.get('catalog:' + str(family['id']))
+        if entry:
+            out['unitFamilies'][key] = entry
+
+
 def save_report(out):
-    (ROOT/'jdb-translations.json').write_text(json.dumps(out,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
+    # Avoid a commit (and redundant client refresh) for a timestamp alone.
+    path = ROOT/'jdb-translations.json'
+    if path.exists():
+        previous = json.loads(path.read_text(encoding='utf-8'))
+        previous['report']['generatedUtc'] = out['report']['generatedUtc']
+        if previous == out and all((ROOT / f).exists() for f in ('jdb-report.json', 'jdb-review.csv')):
+            return
+    path.write_text(json.dumps(out,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
     (ROOT/'jdb-report.json').write_text(json.dumps(out['report'],ensure_ascii=False,indent=2),encoding='utf-8')
     with (ROOT/'jdb-review.csv').open('w',encoding='utf-8-sig',newline='') as f:
-        w=csv.writer(f)
+        w=csv.writer(f, lineterminator='\n')
         w.writerow(['type','category','map','name','reason','candidates'])
-        for t in ('maps','stages','units','localeGaps','aliasReview'):
+        for t in out['review']:
             for row in out['review'][t]:
                 w.writerow([t,row.get('category',''),row.get('map',''),row.get('stage',row.get('unit',row.get('name',''))),
                             row.get('reason','/'.join(row.get('missing',[]))),
@@ -414,9 +506,13 @@ def save_report(out):
 
 def run():
     data=json.loads((ROOT/'data.json').read_text(encoding='utf-8'))
+    prior=json.loads((ROOT/'jdb-translations.json').read_text(encoding='utf-8'))
+    revision=jdb_revision()
+    def read_jdb(cc, path):
+        return download(cc, path, revision)
     def fetch(cc):
-        shared=download(cc,'MapData/_shared.json')
-        units=download(cc,'UnitData/search.json')
+        shared=read_jdb(cc,'MapData/_shared.json')
+        units=read_jdb(cc,'UnitData/search.json')
         if shared.get('v')!=1 or not isinstance(shared.get('files'),dict) or not isinstance(units,list):
             raise ValueError('Unknown JDB data schema for '+cc)
         return cc,shared['files'],units
@@ -429,10 +525,20 @@ def run():
     map_aliases=json.loads((ROOT/'jdb-map-aliases.json').read_text(encoding='utf-8'))
     stage_aliases=json.loads((ROOT/'jdb-stage-aliases.json').read_text(encoding='utf-8'))
     manual=json.loads((ROOT/'manual-review.json').read_text(encoding='utf-8'))
-    output=build(data['records'],file_map,udata,aliases,alias_reviews,map_aliases,stage_aliases,manual)
+    output=build(data['records'],file_map,udata,aliases,alias_reviews,map_aliases,stage_aliases,manual,prior)
+    if len(data['records']) > 1000 and any(len(map_names(file_map[cc],cc)) < 300 or
+            sum(any(usable(f.get('name')) and f.get('valid') is not False for f in u.get('forms',[]))
+                for u in udata[cc]) < 600 for cc in CC):
+        raise RuntimeError('Incomplete regional feed, retaining the previous snapshot')
     if len(data['records']) > 1000 and (output['report']['mapsMatched'] < 300 or
               output['report']['stagesMatched'] < 900 or output['report']['unitsMatched'] < 80):
         raise RuntimeError('JDB matches fell below baseline; preserving previous translations')
+    try:
+        sources = catalog.acquisition(CC, read_jdb, read_url)
+    except (OSError, RuntimeError, ValueError, KeyError) as exc:
+        print(f'::warning::New unit eligibility deferred. Existing labels will still refresh. {exc}')
+        sources = None
+    attach_catalog(output, udata, prior, sources)
     save_report(output)
     print(json.dumps(output['report'],ensure_ascii=False,indent=2))
 

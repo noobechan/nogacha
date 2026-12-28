@@ -115,7 +115,7 @@ assert(uirun("rankPage().includes('stage-map-name')&&playerDetail(players[0].key
 console.log('PASS: final forms, evolution aliases, fuzzy aliases and paired stage names');
 
 assert(uirun("unitIcon('狂乱ゴム').includes('uni092_s00.png')"));
-assert(uirun("unitIcon('Not Found').includes('unit-icon-placeholder')&&!unitIcon('Not Found').includes('<img')"));
+assert(uirun("unitIcon('Not Found').includes('unit-icon-unknown')&&unitIcon('Not Found').includes('assets/unknown-unit.png')&&!unitIcon('Not Found').includes(unitIconRoot)"));
 assert(uirun("unitPage().includes('unit-ranking-link')&&unitPage().includes('uni092_s00.png')"));
 assert(uirun("unitDetail('狂乱ゴム').includes('unit-detail-hero')&&unitDetail('狂乱ゴム').includes('uni092_s00.png')"));
 assert(uirun("Array.from(stages).some(([k,g])=>g.best&&stagePage(k,g.best.crown).includes('unit-visual-link'))"));

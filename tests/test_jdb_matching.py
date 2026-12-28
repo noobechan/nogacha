@@ -193,3 +193,65 @@ if __name__=='__main__':
     assert result['translations']['units']['店長']['ja']=='ネコ店長＆ネコ店員'
     assert result['report']['coverage']['units']['ja']==1
     print('PASS: Japanese-only official unit name')
+
+
+def test_regional_rollout_and_recovery():
+    from copy import deepcopy
+    files,units,records=dataset()
+    key='旧レ|伝説のはじまり|大地を揺るがす'
+    late,late_units=deepcopy(files),deepcopy(units)
+    for cc in ('kr','en','tw'):
+        late[cc]={k:'' for k in files[cc]}
+        late_units[cc]=[]
+    first=build(records,late,late_units)
+    assert first['meta']['stages'][key]['id']==0
+    assert first['unitFamilies']['ネコ']['final']=={'ja':'ネコモヒカン'}
+    second=build(records,files,units,previous=first)
+    assert second['translations']['stages'][key]['kr']=='대지를 흔들다'
+    assert second['unitFamilies']['ネコ']['final']['en']=='Mohawk Cat'
+    assert build(records,late,late_units,previous=second)['translations']['stages'][key]['kr']=='대지를 흔들다'
+    records[0].update(map='The Legend Begins', stage='Earthshaker', units=['Cat'])
+    before=build(records,{**files,'ja':{k:'' for k in files['ja']}},{**units,'ja':[]})
+    assert before['unitFamilies']['Cat']['final']['kr']=='고양이 모히칸'
+    refreshed=build(records,files,units,previous=before)
+    pair='旧レ|The Legend Begins|Earthshaker'
+    assert refreshed['translations']['stages'][pair]['ja']=='大地を揺るがす'
+    assert refreshed['translations']['maps']['The Legend Begins']['kr']=='전설의 시작'
+    assert refreshed['unitFamilies']['Cat']['final']['ja']=='ネコモヒカン'
+
+
+def test_verified_catalog():
+    from build_jdb_translations import usable
+    from jdb_catalog import compile_catalog, official_family, region_sources, seed_data, unlock_ids
+    assert not any(usable(x) for x in ['354_3','741-2','＠','004-01',''])
+    families={}
+    for uid in range(1000,1007):
+        row={'id':uid,'rarity':1,'forms':[{'name':'試験'+str(uid),'form':'f'},
+             {'name':'354_3','form':'s'},{'name':'Bad','form':'u','valid':False}]}
+        families[uid]=official_family(uid,{'ja':{uid:row}},usable)
+    _,blocked=seed_data()
+    assert {28,29,45,62,140,293,498,499,500,624,721,874}<=blocked
+    tables={'GatyaDataSetE1':','.join(map(str,range(970,1001)))+',-1',
+            'GatyaDataSetN1':'0,1,2,3,4,5,6,7,8,-1',
+            'GatyaDataSetR1':','.join(map(str,range(550,1000)))+',1002,-1',
+            'Mission_Data':'item_category,item\n1,1001\n0,1006\n',
+            'unitbuy':('0,'*14+'0\n')*1003+'0,'*12+'1,1,1\n'}
+    rare,methods=region_sources(tables)
+    assert 1002 in rare and methods['ticket'] >= {1000} and methods['mission']=={1001}
+    assert methods['catfood']=={1003}
+    paid=unlock_ids('<tr data-list-row data-list-number="1004">')
+    sources=rare,paid,{1000:['ticket'],1001:['mission'],1002:['stage'],1003:['catfood'],1004:['login']}
+    entries,report,pending=compile_catalog(families,{}, {},blocked|{1005},sources)
+    assert set(entries)=={'catalog:1000','catalog:1001','catalog:1003'}
+    assert [x['unitId'] for x in pending]==[1006]
+    assert entries['catalog:1000']['icons']['ja']=='uni1000_f00.png'
+    families[1000]=official_family(1000,{'kr':{1000:{'forms':[{'name':'추가 번역','form':'c'}]}}},usable)
+    updated,_,_=compile_catalog(families,{},entries,blocked|{1005},sources)
+    assert updated['catalog:1000']['final']=={'ja':'試験1000','kr':'추가 번역'}
+    assert len(updated)==report['count']
+
+
+if __name__=='__main__':
+    test_regional_rollout_and_recovery()
+    test_verified_catalog()
+    print('PASS: late locales, regional first release, zero-use units and acquisition exclusions')
