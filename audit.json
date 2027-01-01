@@ -1,14 +1,14 @@
 {
-  "updated": "2027-01-01T10:08:02.506976+00:00",
+  "updated": "2027-01-01T18:15:01.964670+00:00",
   "source": "https://docs.google.com/spreadsheets/d/12bhVk1tfC9N-U2eU9xie-XoW2gw85acQAukR-W2k3KY/edit",
   "total_rows": 2184,
-  "valid_rows": 2141,
-  "placeholders": 43,
+  "valid_rows": 2142,
+  "placeholders": 42,
   "unique_maps": 448,
   "missing_kr_stage_rows": 12,
   "missing_en_stage_rows": 15,
   "missing_kr_maps": 2,
-  "missing_post_links": 459,
+  "missing_post_links": 458,
   "categories": {
     "旧レ": 324,
     "真レ": 843,
